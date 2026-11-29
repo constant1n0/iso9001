@@ -4,7 +4,8 @@ Inclusive survey cohort: fecha_encuesta. Received cohort: fecha_recepcion,
 counted by CURRENT state (open = recibida/respondida; cancelled is separate).
 Response cohort: fecha_respuesta, irrespective of receipt date; mean calendar
 days from fecha_recepcion to fecha_respuesta, not closing time. Customer rows
-include anyone in any of these cohorts. No observations or snapshots are stored.
+include anyone in any of these cohorts. This service stores no observations;
+management reviews freeze its output with their other inputs when held.
 """
 from decimal import Decimal
 
@@ -13,6 +14,17 @@ from sqlalchemy import or_, select
 from ..models import Cliente, EstadoReclamacion as State, Reclamacion, SatisfaccionCliente
 from . import policy, satisfaction_targets
 from .policy import Action, Resource
+
+FIGURES = (
+    ('encuestas', 'Número de encuestas'),
+    ('media_encuestas', 'Media de encuestas'),
+    ('recibidas', 'Reclamaciones recibidas'),
+    ('abiertas', 'Abiertas actualmente'),
+    ('cerradas', 'Cerradas actualmente'),
+    ('canceladas', 'Canceladas actualmente'),
+    ('respuestas', 'Respuestas del periodo'),
+    ('plazo_respuesta', 'Plazo medio de respuesta (días)'),
+)
 
 
 def _mean(values):
@@ -46,6 +58,15 @@ def analyse(session, actor, periodo_desde, periodo_hasta):
     for resource in (Resource.CUSTOMER_SATISFACTION, Resource.COMPLAINTS,
                      Resource.SATISFACTION_TARGETS, Resource.CUSTOMERS):
         policy.require(actor, Action.READ, resource)
+    return in_period(session, periodo_desde, periodo_hasta)
+
+
+def in_period(session, periodo_desde, periodo_hasta):
+    """The same analysis for adapters that own authorization (review/monthly report).
+
+    Like conformity_analysis.in_period, this does not require the underlying
+    registers' grants: the enclosing review/report owns its read access.
+    """
     satisfaction_targets.validate_period(periodo_desde, periodo_hasta)
     surveys = list(session.scalars(select(SatisfaccionCliente).where(
         SatisfaccionCliente.fecha_encuesta.between(periodo_desde, periodo_hasta))))
@@ -67,7 +88,10 @@ def analyse(session, actor, periodo_desde, periodo_hasta):
     real_values = {'media_encuestas': metrics['media_encuestas'],
                    'numero_reclamaciones': metrics['recibidas'] if received else None,
                    'plazo_respuesta': metrics['plazo_respuesta']}
-    for target in satisfaction_targets.list_(session, actor, retirada=False):
+    spec = satisfaction_targets.SPEC
+    targets = session.scalars(select(spec.model).where(
+        *satisfaction_targets._conditions(retirada=False)).order_by(*spec.order_by))
+    for target in targets:
         if not target.periodo_desde <= periodo_desde <= periodo_hasta <= target.periodo_hasta:
             continue
         real = real_values[target.indicador.name]

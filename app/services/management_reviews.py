@@ -85,7 +85,7 @@ from ..models import (
 from . import (
     audit, conformity_analysis, context_issues, crud, fields, people, policy,
     providers, qms_changes, risk_effectiveness,
-    quality_objectives, risks,
+    quality_objectives, risks, satisfaction_analysis,
 )
 from .actor import Actor
 from .attribution import stamp_created, stamp_updated
@@ -652,6 +652,11 @@ def inputs(session: Session, actor: Actor, desde: date, hasta: date, *, today: d
       froze neither.
     - ``satisfaccion`` (9.3.2 c 1): surveys in the period and their average
       score (``None`` without surveys).
+    - ``analisis_satisfaccion`` (9.3.2 c 1, 9.1.2): the shared satisfaction
+      analysis (surveys, complaints, response time, customers and targets).
+      Full inclusive period; current complaint states. Customer and target
+      lists are bounded by ``LIST_LIMIT``, names by ``SHORT_TEXT``; counts
+      retain the full list sizes. Older reviews froze no such section.
     - ``objetivos`` (9.3.2 c 2): objectives whose period overlaps the review's,
       except cancelled ones, judged on their measurements up to the cut-off
       (``quality_objectives.summary``): ``en_meta``, ``fuera_de_meta`` and
@@ -752,6 +757,7 @@ def _inputs(session: Session, desde: date, hasta: date, *, today: date,
             "oportunidades": _opportunities(session, desde, hasta),
         },
         "satisfaccion": _satisfaction(session, desde, hasta),
+        "analisis_satisfaccion": _satisfaction_analysis(session, desde, hasta),
         "objetivos": _objectives(session, desde, hasta, cut_off),
         "indicadores": _indicators(session, desde, hasta),
         "no_conformidades": _nonconformities(session, desde, hasta),
@@ -891,6 +897,17 @@ def _satisfaction(session: Session, desde: date, hasta: date) -> dict[str, Any]:
         select(func.count(), func.avg(SatisfaccionCliente.puntuacion))
         .where(SatisfaccionCliente.fecha_encuesta.between(desde, hasta))).one()
     return {"encuestas": surveys, "media": None if average is None else round(float(average), 2)}
+
+
+def _satisfaction_analysis(session: Session, desde: date, hasta: date) -> dict[str, Any]:
+    """Bound the shared analysis like conformity, without changing its metrics."""
+    found = satisfaction_analysis.in_period(session, desde, hasta)
+    found['numero_clientes'] = len(found['clientes'])
+    found['numero_metas'] = len(found['metas'])
+    found['clientes'] = [row | {'cliente': _short(row['cliente'])}
+                         for row in found['clientes'][:LIST_LIMIT]]
+    found['metas'] = found['metas'][:LIST_LIMIT]
+    return found
 
 
 def _objectives(session: Session, desde: date, hasta: date, cut_off: date) -> dict[str, Any]:

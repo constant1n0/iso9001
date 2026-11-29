@@ -71,7 +71,7 @@ from ..models import (
     ResultadoEvaluacion, RevisionDireccion, TipoAccionRevision, TipoContexto, TipoHallazgo,
 )
 from ..services import management_reviews as mr
-from ..services import conformity_analysis, people, risk_effectiveness
+from ..services import conformity_analysis, people, risk_effectiveness, satisfaction_analysis
 from ..services.actor import Actor
 from ..services.errors import NotFound, PermissionDenied
 from ..utils.pdf import pdf_response, render_pdf
@@ -197,6 +197,7 @@ def input_sections(datos: Mapping[str, Any]) -> list[dict[str, Any]]:
     (input c, 9.1.3 a) likewise appears only with ``conformidad``; the same
     blocks render both on screen and in the minutes. Risk/opportunity action
     effectiveness (input e, 9.1.3 e) appears only with ``eficacia_riesgos``.
+    Satisfaction analysis (input c 1) appears only with ``analisis_satisfaccion``.
     """
     def n(*path: str) -> str:
         return _number(_at(datos, *path))
@@ -290,6 +291,33 @@ def input_sections(datos: Mapping[str, Any]) -> list[dict[str, Any]]:
         ('Encuestas en el periodo', n('satisfaccion', 'encuestas')),
         ('Puntuación media', n('satisfaccion', 'media')),
     ])
+    satisfaction_blocks = []
+    if isinstance(_at(datos, 'analisis_satisfaccion'), Mapping):
+        analysis = datos['analisis_satisfaccion']
+        metrics = satisfaction_analysis.FIGURES
+
+        def value(raw):
+            return 'sin datos' if raw is None else _number(raw)
+
+        satisfaction_blocks = [
+            _block('Análisis de satisfacción del cliente', [
+                (label, value(analysis['totales'][key])) for key, label in metrics],
+                nota='Encuestas por fecha de encuesta; recibidas por recepción y estado actual. '
+                     'Plazo por respuestas del periodo, aunque se recibieran antes.'),
+            _block('Satisfacción por cliente', [], ('Cliente', *(label for _, label in metrics)),
+                   ((row['cliente'], *(value(row['metricas'][key]) for key, _ in metrics))
+                    for row in rows('analisis_satisfaccion', 'clientes')),
+                   _cut(datos, ('analisis_satisfaccion', 'numero_clientes'),
+                        ('analisis_satisfaccion', 'clientes'), 'primeros por nombre')),
+            _block('Metas de satisfacción', [],
+                   ('Indicador', 'Inicio', 'Fin', 'Sentido', 'Objetivo', 'Valor real', 'Resultado'),
+                   ((row['etiqueta'], _day(row['periodo_desde']), _day(row['periodo_hasta']),
+                     'Mínimo' if row['sentido'] == 'minimo' else 'Máximo',
+                     _number(row['valor_objetivo']), value(row['valor_real']), row['resultado'])
+                    for row in rows('analisis_satisfaccion', 'metas')),
+                   _cut(datos, ('analisis_satisfaccion', 'numero_metas'),
+                        ('analisis_satisfaccion', 'metas'), 'primeros del registro')),
+        ]
     objetivos = _block('Objetivos de la calidad', [
         ('Objetivos del periodo', n('objetivos', 'total')),
         ('En meta', n('objetivos', 'en_meta')),
@@ -413,8 +441,9 @@ def input_sections(datos: Mapping[str, Any]) -> list[dict[str, Any]]:
     blocks = {
         'comentario_acciones_previas': [previas],
         'comentario_contexto': contexto,
-        'comentario_desempeno': [satisfaccion, objetivos, indicadores, no_conformidades,
-                                 auditorias, *proveedores, *conformity_blocks, *cambios],
+        'comentario_desempeno': [satisfaccion, *satisfaction_blocks, objetivos, indicadores,
+                                 no_conformidades, auditorias, *proveedores,
+                                 *conformity_blocks, *cambios],
         'comentario_recursos': [capacitaciones],
         'comentario_riesgos': effectiveness,
         'comentario_mejora': [mejoras],
