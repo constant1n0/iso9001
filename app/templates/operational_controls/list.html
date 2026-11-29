@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_partials/ui.html" import page_header, empty_state %}
+{% block title %}Controles operacionales{% endblock %}
+{% block content %}
+{% call page_header('8.1 · Planificación y control', 'Controles operacionales') %}
+{% if can('create', 'operational_controls') %}<a class="btn btn--primary" href="{{ url_for('operational_controls.new_item') }}">Nuevo control</a>{% endif %}
+{% endcall %}
+<form method="get">
+  <label for="proceso_id">Proceso</label><select name="proceso_id" id="proceso_id"><option value="">Todos</option>{% for process in processes %}<option value="{{ process.id_proceso }}" {% if proceso_id == process.id_proceso %}selected{% endif %}>{{ process.proceso }}</option>{% endfor %}</select>
+  <label for="retirado">Estado</label><select name="retirado" id="retirado"><option value="">Todos</option><option value="0" {% if retirado == '0' %}selected{% endif %}>En uso</option><option value="1" {% if retirado == '1' %}selected{% endif %}>Retirados</option></select>
+  <label for="vencida">Plazo</label><select name="vencida" id="vencida"><option value="">Todos</option><option value="1" {% if vencida == '1' %}selected{% endif %}>Vencidos</option><option value="0" {% if vencida == '0' %}selected{% endif %}>No vencidos</option></select>
+  <button class="btn" type="submit">Filtrar</button>
+</form>
+{% if items %}
+<div class="table-wrap"><table><thead><tr><th>Control</th><th>Proceso</th><th>Criterio</th><th>Próxima fecha</th><th>Estado</th></tr></thead>
+<tbody>{% for item in items %}<tr><td><a href="{{ url_for('operational_controls.show_item', item_id=item.id) }}">{{ item.descripcion }}</a></td><td><a href="{{ url_for('proceso.show_process', process_id=item.proceso_id) }}">{{ item.process.proceso }}</a></td><td>{{ item.criterio }}</td><td>{{ item.fecha_proxima }}</td><td>{{ 'Retirado' if item.retirado else 'Vencido' if late[item.id] else 'En plazo' }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}{{ empty_state('No hay controles que coincidan.') }}{% endif %}
+<nav class="pagination" aria-label="Páginas de controles operacionales">
+{% if page > 1 %}<a href="{{ url_for('operational_controls.list_items', retirado=retirado, vencida=vencida, proceso_id=proceso_id, page=page-1, per_page=per_page) }}">Anterior</a>{% endif %}
+<span>Página {{ page }} · {{ total }} controles</span>
+{% if page * per_page < total %}<a href="{{ url_for('operational_controls.list_items', retirado=retirado, vencida=vencida, proceso_id=proceso_id, page=page+1, per_page=per_page) }}">Siguiente</a>{% endif %}
+</nav>
+{% endblock %}

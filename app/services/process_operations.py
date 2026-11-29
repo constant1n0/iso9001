@@ -58,7 +58,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import (
-    CondicionAmbiente, NoConformidad, ObjetivoCalidad, Oportunidad, ProcesoOperacion, Riesgo, TipoProceso, cambio_procesos,
+    CondicionAmbiente, ControlOperacional, NoConformidad, ObjetivoCalidad, Oportunidad,
+    ProcesoOperacion, Riesgo, TipoProceso, cambio_procesos,
     proceso_relaciones, proveedor_procesos,
 )
 from . import audit, crud, fields, nonconformities, people, policy, quality_objectives, risks
@@ -125,6 +126,7 @@ LINKED_TO_PROVIDERS = (
 )
 LINKED_TO_CHANGES = "No se puede eliminar un proceso afectado por cambios en el SGC."
 CITED_BY_ENVIRONMENT = 'No se puede eliminar un proceso con condiciones de ambiente.'
+CITED_BY_CONTROLS = 'No se puede eliminar un proceso con controles operacionales.'
 CITED_BY_NONCONFORMITIES = (
     "No se puede eliminar un proceso al que se refieren no conformidades; "
     "quítalo antes de esos registros."
@@ -323,6 +325,8 @@ def delete(session: Session, actor: Actor, record_id: int) -> None:
         raise Conflict(CITED_BY_NONCONFORMITIES)
     if session.scalar(select(exists().where(CondicionAmbiente.proceso_id == found.id_proceso))):
         raise Conflict(CITED_BY_ENVIRONMENT)
+    if session.scalar(select(exists().where(ControlOperacional.proceso_id == found.id_proceso))):
+        raise Conflict(CITED_BY_CONTROLS)
     try:
         crud.delete(SPEC, session, actor, found.id_proceso)
     except Conflict as exc:
@@ -454,7 +458,8 @@ RELATIONS_FKS = frozenset(fk.constraint.name for fk in proceso_relaciones.foreig
 _CITED_BY = {OBJECTIVES_FK: CITED_BY_OBJECTIVES, **dict.fromkeys(RISKS_FKS, CITED_BY_RISKS),
              **dict.fromkeys(RELATIONS_FKS, HAS_RELATIONS), PROVIDERS_FK: LINKED_TO_PROVIDERS,
              CHANGES_FK: LINKED_TO_CHANGES, NONCONFORMITIES_FK: CITED_BY_NONCONFORMITIES,
-             _foreign_key(CondicionAmbiente): CITED_BY_ENVIRONMENT}
+             _foreign_key(CondicionAmbiente): CITED_BY_ENVIRONMENT,
+             _foreign_key(ControlOperacional): CITED_BY_CONTROLS}
 
 
 def _violated_constraint(exc: BaseException | None) -> str | None:

@@ -280,7 +280,16 @@ INFRASTRUCTURE = dict(codigo='INF-NEW', nombre='Prensa', tipo='equipo_proceso',
 ENVIRONMENT = dict(proceso_id='2', factor='fisico', descripcion='Temperature', criterio='18–25 °C',
                    frecuencia='Monthly', fecha_proxima='2099-01-01', responsable_id='')
 
+CONTROL = dict(proceso_id='2', descripcion='Inspection', criterio='1 mm', frecuencia='Every batch',
+               registro_esperado='Report', fecha_proxima='2099-01-01', responsable_id='')
+
 ENDPOINTS = [
+    *_html('OPERATIONAL_CONTROLS', '/controles/', ('nuevo', CONTROL),
+           ('1/editar', CONTROL), '1/eliminar'),
+    Endpoint('OPERATIONAL_CONTROLS', 'read', 'GET', '/controles/1', 200),
+    Endpoint('OPERATIONAL_CONTROLS', 'create', 'POST', '/controles/1/ejecuciones/nueva',
+             302, dict(fecha='2020-01-01', resultado='conforme', realizado_por='Ana',
+                       evidencia='Report R-1', fecha_proxima='2099-01-01', no_conformidad_id='')),
     *_html('PROCESS_ENVIRONMENT', '/ambiente/', ('nuevo', ENVIRONMENT),
            ('1/editar', ENVIRONMENT), '1/eliminar'),
     Endpoint('PROCESS_ENVIRONMENT', 'read', 'GET', '/ambiente/1', 200),
@@ -519,6 +528,7 @@ ADMIN_AUDITOR = {ADMIN, AUDITOR}
 ALL = set(RoleEnum)
 JSON_REGISTER = (ALL, ADMIN_AUDITOR, {ADMIN})
 ALLOWED = {
+    'OPERATIONAL_CONTROLS': JSON_REGISTER,
     'PROCESS_ENVIRONMENT': JSON_REGISTER,
     'INFRASTRUCTURE': JSON_REGISTER,
     'CUSTOMER_ORDER': JSON_REGISTER,    'RELEASE': JSON_REGISTER,
@@ -702,6 +712,9 @@ class AccessCharacterizationTestCase(unittest.TestCase):
                 title='Quality results', content='Explain performance', scope=CommunicationScope.ambas,
                 channel=CommunicationChannel.web, owner_id=1, frequency='Every month',
                 next_date=date(2026, 12, 1), audience_text='All staff'))
+            from app.models import ControlOperacional
+            db.session.add(ControlOperacional(proceso_id=2, descripcion='Inspection', criterio='1 mm',
+                frecuencia='Every batch', registro_esperado='Report', fecha_proxima=date(2026, 12, 1)))
             from app.models import CondicionAmbiente, FactorAmbiente
             db.session.add(CondicionAmbiente(proceso_id=2, factor=FactorAmbiente.fisico,
                 descripcion='Temperature', criterio='18–25 °C', frecuencia='Monthly',

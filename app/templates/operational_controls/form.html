@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "_partials/ui.html" import page_header, form_card %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{{ page_header('8.1 · Control operacional', title) }}
+<p>Indica la próxima fecha explícitamente. Una ejecución no conforme requiere las acciones realizadas. La fecha no puede ser futura ni anterior a la última ejecución; la nueva próxima fecha debe ser posterior. El historial no se modifica: registra una nueva ejecución. La cita de una NC existente es opcional y manual; no se crea ninguna automáticamente.</p>
+{{ form_card(form, url_for('operational_controls.list_items'), 'Guardar') }}
+<section aria-label="Referencia de los procesos disponibles">
+{% for process in processes %}{% include "operational_controls/_process_reference.html" %}{% endfor %}
+</section>
+{% endblock %}

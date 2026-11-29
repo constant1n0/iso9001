@@ -352,6 +352,29 @@ class ProcessEnvironmentCheckForm(BaseForm):
     submit = SubmitField('Registrar comprobación')
 
 
+class OperationalControlForm(BaseForm):
+    proceso_id = SelectField('Proceso', coerce=optional_id, choices=[], validators=[DataRequired()])
+    descripcion = TextAreaField('Qué se controla', validators=[DataRequired()])
+    criterio = TextAreaField('Criterio de aceptación del control', validators=[DataRequired()])
+    frecuencia = TextAreaField('Frecuencia', validators=[DataRequired()])
+    responsable_id = person_field('Responsable')
+    registro_esperado = TextAreaField('Registro esperado', validators=[DataRequired()])
+    fecha_proxima = DateField('Próxima fecha', validators=[DataRequired()])
+    retirado = BooleanField('Retirado')
+    submit = SubmitField('Guardar')
+
+
+class OperationalControlExecutionForm(BaseForm):
+    fecha = DateField('Fecha', validators=[DataRequired()])
+    resultado = SelectField('Resultado', choices=[(m.name, m.value) for m in ResultadoMantenimiento])
+    realizado_por = StringField('Realizado por', validators=[DataRequired(), Length(max=200)])
+    evidencia = TextAreaField('Evidencia o referencia', validators=[DataRequired()])
+    acciones = TextAreaField('Acciones realizadas (obligatorias si no conforme)')
+    no_conformidad_id = SelectField('No conformidad existente (opcional)', coerce=optional_id, choices=[])
+    fecha_proxima = DateField('Nueva próxima fecha', validators=[DataRequired()])
+    submit = SubmitField('Registrar ejecución')
+
+
 class InfrastructureForm(BaseForm):
     codigo = StringField('Código', validators=[DataRequired(), Length(max=50)])
     nombre = StringField('Nombre', validators=[DataRequired(), Length(max=200)])
