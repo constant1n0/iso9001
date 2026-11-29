@@ -1580,7 +1580,14 @@ Para añadir un proceso, pulse **+ Nuevo proceso** y rellene:
   personas responsables de algún proceso).
 - **La página de un proceso** muestra todos sus campos, sus **Procesos
   relacionados** y los **Registros que citan el proceso**: **Objetivos de
-  calidad**, **Riesgos** y **Oportunidades**, cada uno con su enlace.
+  calidad**, **Riesgos** y **Oportunidades**, cada uno con su enlace. También
+  muestra su **Plan de control operacional · 8.1** y sus condiciones de ambiente.
+  La tarjeta **Cambios en el SGC · 6.3** lista los cambios existentes que lo
+  citan, con título, estado y enlace, por fecha de propuesta más reciente y,
+  en caso de empate, último registrado, como el registro de cambios. Es de
+  solo consulta y respeta el permiso de lectura de los cambios; no crea
+  registros nuevos. Sin citas, muestra **Ningún cambio en el SGC cita este proceso.**
+  Un proceso citado por un cambio no ofrece **Eliminar**.
 - **Eliminación**: solo se puede eliminar un proceso que no tiene procesos
   relacionados y al que no cita ningún objetivo, riesgo ni oportunidad. En otro
   caso, su página no muestra **Eliminar** y el sistema rechaza la eliminación
@@ -1593,6 +1600,7 @@ Para añadir un proceso, pulse **+ Nuevo proceso** y rellene:
     oportunidades; quítalo antes de esos registros.**
   - **No se puede eliminar un proceso vinculado a proveedores externos;
     quítalo antes de esos proveedores.**
+  - **No se puede eliminar un proceso afectado por cambios en el SGC.**
 
 ## Riesgos y oportunidades
 
