@@ -315,6 +315,42 @@ Los procesos y personas citados no se pueden eliminar, incluso tras la retirada.
 La organización decide la suficiencia de los criterios, realiza las comprobaciones
 y custodia la evidencia; registrar condiciones no prueba que se hayan comprobado.
 
+## Controles operacionales
+
+En **Calidad → Controles operacionales** (`/controles/`), conserva el plan de
+control de cada proceso (8.1). Todos consultan; Administrador y Auditor crean,
+editan, retiran y registran ejecuciones. También puedes abrir los controles desde
+la ficha del proceso o pulsar allí **Nuevo control**.
+
+1. Elige exactamente un **Proceso** e indica **Qué se controla**, el **Criterio
+   de aceptación del control**, la **Frecuencia** libre, el **Registro esperado**
+   en texto y la **Próxima fecha**, todos obligatorios. **Responsable** es opcional
+   y debe ser una persona activa al elegirla; su vínculo se conserva si después
+   se desactiva. El formulario muestra los criterios existentes de los procesos
+   como referencia de solo consulta; la ficha muestra los del proceso elegido.
+   No se modifican los criterios ni las columnas del proceso.
+2. Desde la ficha, pulsa **Registrar ejecución**. Indica una fecha no futura ni
+   anterior a la última ejecución, resultado **Conforme** o **No conforme**,
+   quién la realizó y evidencia o referencia textual obligatoria (no un fichero).
+   **No conforme** exige explicar las acciones realizadas. Puedes citar una
+   **No conformidad existente**, elegida manualmente; nunca se crea una NC
+   automáticamente y la cita no modifica la NC.
+3. Indica la **Nueva próxima fecha**, obligatoria y posterior a la ejecución.
+   Se conserva en el historial y actualiza y audita el control en la misma
+   transacción. No se calcula a partir de la frecuencia.
+
+La lista filtra por proceso, estado y plazo; ignora selectores desconocidos.
+**Vencido** significa no retirado con próxima fecha anterior a hoy: la fecha es
+válida durante todo ese día. No se envían notificaciones.
+
+El historial es inmutable en web y MCP: no se edita ni elimina. Para rectificar,
+registra otra ejecución; se admiten varias el mismo día, por orden de registro.
+Un control **Retirado** conserva el historial y no admite ejecuciones nuevas.
+Solo Administrador web elimina controles sin historial; con historial, retíralos.
+Los procesos, personas responsables y NC citados no se pueden eliminar, incluso
+tras la retirada. La organización define criterios suficientes, realiza los
+controles y custodia la evidencia; un plan sin ejecuciones no demuestra su cumplimiento.
+
 ## Equipos y calibraciones
 
 En **Medición → Equipos y calibraciones** (`/equipos/`), registra el código

@@ -1,0 +1,6 @@
+<article class="card" aria-label="Criterios del proceso (solo consulta)">
+<h2>Referencia del proceso · {{ process.proceso }}</h2>
+<p>Solo consulta; el control conserva su propio criterio de aceptación.</p>
+<dl><dt>Criterios de operación</dt><dd>{{ process.criterio_calidad or 'Sin indicar' }}</dd>
+<dt>Criterios de aceptación de las salidas</dt><dd>{{ process.criterios_aceptacion or 'Sin indicar' }}</dd></dl>
+</article>

@@ -95,6 +95,7 @@ class Resource(StrEnum):
     DESIGN = "design"
     COMMUNICATION = "communication"
     KNOWLEDGE = "knowledge"
+    OPERATIONAL_CONTROLS = "operational_controls"
     PROCESS_ENVIRONMENT = "process_environment"
     INFRASTRUCTURE = "infrastructure"
     MEASURING_EQUIPMENT = "measuring_equipment"
@@ -155,6 +156,7 @@ _MATRIX: dict[Resource, Grant] = {
     Resource.DESIGN: Grant(_ALL, _ADMIN_AUDITOR, _ADMIN),
     Resource.COMMUNICATION: Grant(_ALL, _ADMIN_AUDITOR, _ADMIN),
     Resource.KNOWLEDGE: Grant(_ALL, _ADMIN_AUDITOR, _ADMIN),
+    Resource.OPERATIONAL_CONTROLS: _JSON_REGISTER,
     Resource.PROCESS_ENVIRONMENT: Grant(_ALL, _ADMIN_AUDITOR, _ADMIN),
     Resource.INFRASTRUCTURE: Grant(_ALL, _ADMIN_AUDITOR, _ADMIN),
     Resource.MEASURING_EQUIPMENT: Grant(_ALL, _ADMIN_AUDITOR, _ADMIN),

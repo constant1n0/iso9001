@@ -56,6 +56,10 @@ SEEDS = {
     "roles_responsabilidades": {"rol": "Director"},
     "recursos_capacitacion": {"recurso_necesario": "Formacion"},
     "procesos": {"proceso": "Compras"},
+    'controles_operacionales': {'proceso_id': 1, 'descripcion': 'Inspection', 'criterio': '1 mm',
+        'frecuencia': 'Every batch', 'registro_esperado': 'Report', 'fecha_proxima': '2020-01-01'},
+    'ejecuciones_control': {'control_id': 1, 'fecha': '2020-01-01', 'resultado': 'conforme',
+        'realizado_por': 'Ana', 'evidencia': 'Report R-1', 'fecha_proxima': '2099-01-01'},
     'condiciones_ambiente': {'proceso_id': 1, 'factor': 'fisico', 'descripcion': 'Temperature',
         'criterio': '18–25 °C', 'frecuencia': 'Monthly', 'fecha_proxima': '2020-01-01'},
     'comprobaciones_ambiente': {'condicion_id': 1, 'fecha': '2020-01-01', 'resultado': 'conforme',
@@ -213,10 +217,14 @@ class McpDbCase(unittest.IsolatedAsyncioTestCase):
     def seed(self, slug: str, **overrides) -> int:
         """Create a record through its service (as an administrator) and return its id."""
         module = MODULES[slug]
-        if slug == 'condiciones_ambiente':
+        if slug in ('condiciones_ambiente', 'controles_operacionales'):
             from app.models import ProcesoOperacion
             if db.session.get(ProcesoOperacion, 1) is None:
                 self.seed('procesos')
+        if slug == 'ejecuciones_control':
+            from app.models import ControlOperacional
+            if db.session.get(ControlOperacional, 1) is None:
+                self.seed('controles_operacionales')
         if slug == 'comprobaciones_ambiente':
             from app.models import CondicionAmbiente
             if db.session.get(CondicionAmbiente, 1) is None:

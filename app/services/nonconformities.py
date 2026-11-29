@@ -79,7 +79,7 @@ from ..models import (
     NoConformidad, OrigenNoConformidad, ProcesoOperacion, Proveedor, ResultadoVerificacion,
     RoleEnum, TratamientoSalidaNoConforme, KnowledgeItem, Mejora, Reclamacion,
     ProductionControlRecord, ProductionPreservationRecord, PropertyIncident,
-    PostDeliveryActivity, MantenimientoInfraestructura,
+    PostDeliveryActivity, MantenimientoInfraestructura, EjecucionControl,
 )
 from . import audit, crud, fields, people, policy
 from .actor import Actor
@@ -126,6 +126,7 @@ REFERENCES = (
     Reclamacion.no_conformidad_id, ProductionControlRecord.nonconformity_id,
     ProductionPreservationRecord.nonconformity_id, PropertyIncident.nonconformity_id,
     PostDeliveryActivity.nonconformity_id, MantenimientoInfraestructura.no_conformidad_id,
+    EjecucionControl.no_conformidad_id,
 )
 
 

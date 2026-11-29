@@ -72,6 +72,15 @@
     {% endfor %}
 </section>
 
+<section aria-labelledby="controles">
+    <div class="section-header"><h2 id="controles">Plan de control operacional · 8.1</h2></div>
+    {% if can('create', 'operational_controls') %}<a class="btn" href="{{ url_for('operational_controls.new_item', proceso_id=proceso.id_proceso) }}">Nuevo control</a>{% endif %}
+    {% call(control) registros_card('controles-operacionales', 'Controles', controls, 'No hay controles operacionales registrados.') %}
+    <a class="list__primary" href="{{ url_for('operational_controls.show_item', item_id=control.id) }}">{{ control.descripcion }}</a>
+    <span class="list__secondary">{{ 'Retirado' if control.retirado else 'En uso' }} · {{ control.criterio }} · {{ control.fecha_proxima }}</span>
+    {% endcall %}
+</section>
+
 <section aria-labelledby="ambiente">
     <div class="section-header"><h2 id="ambiente">Ambiente para la operación del proceso · 7.1.4</h2></div>
     {% call(condition) registros_card('condiciones-ambiente', 'Condiciones de ambiente', environment, 'No hay condiciones de ambiente registradas.') %}

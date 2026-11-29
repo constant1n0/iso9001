@@ -2409,6 +2409,51 @@ class ComprobacionAmbiente(RecordMetadataMixin, db.Model):
     fecha_proxima = db.Column(db.Date, nullable=False)
 
 
+class ControlOperacional(RecordMetadataMixin, db.Model):
+    """Control plan for exactly one process (ISO 9001 8.1)."""
+
+    __tablename__ = 'controles_operacionales'
+    id = db.Column(db.Integer, primary_key=True)
+    proceso_id = db.Column(db.Integer, db.ForeignKey(
+        'procesos_operacion.id_proceso', name='fk_controles_operacionales_proceso_id',
+        ondelete='RESTRICT', onupdate='RESTRICT'), nullable=False, index=True)
+    descripcion = db.Column(db.Text, nullable=False)
+    criterio = db.Column(db.Text, nullable=False)
+    frecuencia = db.Column(db.Text, nullable=False)
+    responsable_id = person_link('controles_operacionales', 'responsable_id')
+    registro_esperado = db.Column(db.Text, nullable=False)
+    fecha_proxima = db.Column(db.Date, nullable=False)
+    retirado = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    process = db.relationship('ProcesoOperacion', lazy='selectin')
+
+
+class EjecucionControl(RecordMetadataMixin, db.Model):
+    """Immutable execution evidence, optionally citing an existing NC."""
+
+    __tablename__ = 'ejecuciones_control'
+    __table_args__ = (
+        db.CheckConstraint('length(trim(evidencia)) > 0', name='ck_ejec_control_evidencia'),
+        db.CheckConstraint('fecha_proxima > fecha', name='ck_ejec_control_proxima'),
+        db.CheckConstraint("resultado = 'conforme' OR (acciones IS NOT NULL AND "
+                           "length(trim(acciones)) > 0)", name='ck_ejec_control_acciones'),
+        db.Index('ix_ejec_control_historial', 'control_id', 'fecha', 'id'),
+        db.Index('ix_ejec_control_no_conformidad_id', 'no_conformidad_id'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    control_id = db.Column(db.Integer, db.ForeignKey(
+        'controles_operacionales.id', name='fk_ejec_control_control_id',
+        ondelete='RESTRICT', onupdate='RESTRICT'), nullable=False)
+    fecha = db.Column(db.Date, nullable=False)
+    resultado = db.Column(text_enum(ResultadoMantenimiento, 'ck_ejec_control_resultado'), nullable=False)
+    realizado_por = db.Column(db.String(200), nullable=False)
+    evidencia = db.Column(db.Text, nullable=False)
+    acciones = db.Column(db.Text)
+    no_conformidad_id = db.Column(db.Integer, db.ForeignKey(
+        'no_conformidades.id', name='fk_ejec_control_no_conformidad_id',
+        ondelete='RESTRICT', onupdate='RESTRICT'))
+    fecha_proxima = db.Column(db.Date, nullable=False)
+
+
 class TipoComprobacionEquipo(enum.Enum):
     calibracion = 'Calibración'
     verificacion = 'Verificación'

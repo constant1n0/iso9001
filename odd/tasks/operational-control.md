@@ -1,0 +1,29 @@
+# Operational planning and control (ISO 9001 8.1)
+
+Objective: give each process a control plan (what is controlled, acceptance criterion, frequency, responsible, expected record, next date) and an immutable history of control executions that demonstrates the process is carried out as planned, optionally citing an existing nonconformity; the process page shows the planned changes (6.3) that cite it. Branches: one per slice from the then-current main (`feat/operational-controls` for T1, `feat/operational-control-close` for T2) · Baseline: `c918fe6` · Delivery: `stacked-to-main` (two slices, each ≤ ~1,300 changed lines so native review fits) · Runner: `/home/dcm/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m unittest discover -s tests -p '...'` (PostgreSQL tests skip locally; a disposable `postgres:16.13` container on 127.0.0.1:55433 runs them).
+
+## Specs
+
+- **S1** — User: «me da igual el orden, decidelo tu»; the parent chose 8.1 (order 8.1 → 9.1.2 → 7.3 → 5.2). Gap analysis `docs/analisis-brechas-iso-9001.md:142` (8.1, P): «Sin plan operacional ni registros que demuestren que los procesos se llevan a cabo según sus criterios. Los cambios planificados se controlan en el registro de cambios (6.3), que cita los procesos que afectan; los procesos contratados externamente se controlan en el registro de proveedores (8.4)».
+- **S2** — Selected «Plan de control por proceso (Recomendada)»: «Cada proceso tiene sus controles: qué se controla, criterio de aceptación, frecuencia, responsable, registro esperado y próxima fecha, con retirada. Usa los criterios que ya tiene ProcesoOperacion.»
+- **S3** — Selected «Registro de ejecuciones (Recomendada)»: «Cada control tiene un historial inmutable de ejecuciones: fecha, resultado conforme/no conforme, quién, evidencia, acciones si no conforme y próxima fecha explícita, como en 7.1.4.»
+- **S4** — Selected «Cita opcional a una NC (Recomendada)»: «La ejecución puede citar una no conformidad ya existente, elegida a mano; no se crea nada automáticamente (como en 7.1.3).»
+- **S5** — Selected «Mostrar los cambios existentes (Recomendada)»: «La ficha del proceso lista los cambios del registro 6.3 que lo citan; sin registro nuevo.»
+- Assumptions (not user requirements; follow the 7.1.3/7.1.4 registers in `app/services/infrastructure.py` and `app/services/process_environment.py`):
+  - «Usa los criterios que ya tiene ProcesoOperacion» = the control form and detail show the process's existing `criterio_calidad` and `criterios_aceptacion` as reference; the control keeps its own acceptance criterion; `ProcesoOperacion` columns stay unchanged.
+  - Same permissions, attribution, audit, MCP and list-filter conventions as the environment register (everyone reads; admins/auditors maintain; list filters ignore unknown values; immutable history, no edit/delete on web or MCP; FK RESTRICT; retirement instead of deletion once history exists; cited processes, people and NCs protected from deletion).
+  - A control belongs to exactly one process; frequency is free text; the responsible person is an active `Person` when chosen; «registro esperado» is free text.
+  - Execution: date not future and not before the latest; retired controls take no executions; actions required when «no conforme»; explicit next date after the execution applied in the same audited transaction; overdue next dates flagged.
+  - S5 is read-only: the process page lists the 6.3 changes citing the process with state and link; nothing new is recorded.
+  - Gap analysis 8.1 row and summary closed in T2.
+
+## Tasks
+
+- **T1** [S1, S2, S3, S4] delegated (context backstop: parent context past 150k) — implemented; parent review/commit pending — operational controls per process + immutable execution history with optional existing NC citation; web screens, process page section, MCP; migration; docs (8.1 row text, stays P).
+- **T2** [S1, S5] delegated (context backstop) — pending — process page lists the 6.3 changes that cite it; gap analysis 8.1 → C (or residual organizational gap) and summary counts; fix the stale «33 módulos» sentence at `docs/analisis-brechas-iso-9001.md:73` only if T2 touches that summary (advisory from the 7.1 feature).
+
+## Log
+
+- **L1** Original user request: «me da igual el orden, decidelo tu» (2026-11-29), answering «¿Cuál de los parciales quieres abordar a continuación?». Parent chose 8.1 because it is the core operational clause with the largest residual gap. Production runs cedcaaa at d5f7a9b1c3e6; main c918fe6.
+- **L2** Product decisions S2–S5 taken by the user in one questionnaire (2026-11-29). Two slices T1–T2.
+- **L3** T1 implemented (2026-11-29), S1–S4: `ControlOperacional` per process and immutable `EjecucionControl`, manual optional existing-NC citation, active responsible selection, explicit next date through the audited master update, lock/refreshed control and locked NC, retirement/history and process/person/NC deletion guards. Web `/controles/`, process criteria read-only references, process section/navigation, MCP `controles_operacionales` and `ejecuciones_control`; additive migration `e6a8b0c2d4f7` after `d5f7a9b1c3e6`. Docs updated; 8.1 remains P and summary counts unchanged pending T2/S5. RED: focused suite before implementation failed with missing service/model, unknown modules and absent routes (4 failures, 9 errors, 3 PostgreSQL skips). GREEN: focused 16 tests (3 skips), including public-interface rejection snapshots and byte-identical rollback after a flushed history row. Touched suites: MCP 102, process 90 (7 skips), NC 93, people 39, attribution 9, policy 17, access characterization 5; all passed. Full authorized suite: 2383 tests in 765.837 s, no failures/errors, 142 skips. PostgreSQL contention and migration-chain execution remain unverified locally because `TEST_POSTGRES_URI` is unset. Parent owns review and commit.

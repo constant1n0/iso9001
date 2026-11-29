@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_partials/ui.html" import page_header, delete_form %}
+{% block title %}{{ item.descripcion }}{% endblock %}
+{% block content %}
+{% call page_header('8.1 · Control operacional', item.descripcion) %}
+{% if can('update', 'operational_controls') %}<a class="btn" href="{{ url_for('operational_controls.edit_item', item_id=item.id) }}">Editar control</a>{% endif %}
+{% if can('create', 'operational_controls') and not item.retirado %}<a class="btn btn--primary" href="{{ url_for('operational_controls.new_execution', item_id=item.id) }}">Registrar ejecución</a>{% endif %}
+{% if can('delete', 'operational_controls') and total == 0 %}{{ delete_form(url_for('operational_controls.delete_item', item_id=item.id), '¿Eliminar el control?') }}{% endif %}
+{% endcall %}
+<article class="card"><h2>{{ 'Retirado' if item.retirado else 'Vencido' if late else 'En plazo' }}</h2>
+<dl><dt>Proceso</dt><dd><a href="{{ url_for('proceso.show_process', process_id=item.proceso_id) }}">{{ item.process.proceso }}</a></dd>
+{% for label, value in [('Criterio de aceptación del control', item.criterio), ('Responsable', owners.get(item.responsable_id)), ('Frecuencia', item.frecuencia), ('Registro esperado', item.registro_esperado), ('Próxima fecha', item.fecha_proxima)] %}<dt>{{ label }}</dt><dd>{{ value or '—' }}</dd>{% endfor %}</dl></article>
+{% with process=item.process %}{% include "operational_controls/_process_reference.html" %}{% endwith %}
+<h2>Ejecuciones</h2>
+<p>Historial inmutable: no se edita ni se elimina. Cada ejecución indica una nueva próxima fecha explícita; no se calcula a partir de la frecuencia. Un control retirado impide registrar ejecuciones nuevas.</p>
+{% for entry in entries %}
+<article class="card"><h3>{{ entry.fecha.strftime('%d/%m/%Y') }} · {{ entry.resultado.value }}</h3>
+<dl>{% for label, value in [('Realizado por', entry.realizado_por), ('Evidencia', entry.evidencia), ('Acciones realizadas', entry.acciones), ('Nueva próxima fecha', entry.fecha_proxima)] %}<dt>{{ label }}</dt><dd>{{ value or '—' }}</dd>{% endfor %}
+{% if entry.no_conformidad_id %}<dt>No conformidad citada</dt><dd><a href="{{ url_for('no_conformidad.ver_no_conformidad', id=entry.no_conformidad_id) }}">NC-{{ entry.no_conformidad_id }}</a></dd>{% endif %}</dl></article>
+{% else %}<p>No hay ejecuciones registradas.</p>{% endfor %}
+<nav class="pagination" aria-label="Historial de ejecuciones">
+{% if page > 1 %}<a href="{{ url_for('operational_controls.show_item', item_id=item.id, page=page-1, per_page=per_page) }}">Anterior</a>{% endif %}
+<span>Página {{ page }} · {{ total }} ejecuciones</span>
+{% if page * per_page < total %}<a href="{{ url_for('operational_controls.show_item', item_id=item.id, page=page+1, per_page=per_page) }}">Siguiente</a>{% endif %}
+</nav>
+{% endblock %}

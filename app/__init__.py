@@ -59,7 +59,7 @@ from .routes import (
     change_routes,
     design_routes, production_routes, release_routes, customer_order_routes,
     confirmacion_lectura_routes, equipment_routes, knowledge_routes, communication_routes,
-    infrastructure_routes, process_environment_routes,
+    infrastructure_routes, process_environment_routes, operational_control_routes,
 )
 from .utils.error_handlers import register_error_handlers
 from .utils.permissions import can
@@ -189,6 +189,7 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
     app.register_blueprint(equipment_routes.bp)
     app.register_blueprint(infrastructure_routes.bp)
     app.register_blueprint(process_environment_routes.bp)
+    app.register_blueprint(operational_control_routes.bp)
     app.register_blueprint(knowledge_routes.bp)
     app.register_blueprint(communication_routes.bp)
 
