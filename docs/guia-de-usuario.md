@@ -603,7 +603,7 @@ puede consultar.
 | (arriba) | **Panel** |
 | **Contexto** | **Contexto** 4.1, **Partes interesadas** 4.2, **Alcance del SGC** 4.3 |
 | **Calidad** | **Procesos** 4.4, **Riesgos** 6.1, **Oportunidades** 6.1, **Objetivos de calidad** 6.2, **Diseño y desarrollo** 8.3, **Indicadores de auditoría** 9.1, **Auditorías** 9.2, **Programas de auditoría** 9.2.2, **Revisión por la dirección** 9.3, **No conformidades** 10.2, **Mejoras** 10.3 |
-| **Clientes** | **Pedidos y contratos** 8.2, **Cliente** 8.2, **Reclamaciones** 9.1.2, **Satisfacción** 9.1.2 |
+| **Clientes** | **Pedidos y contratos** 8.2, **Cliente** 8.2, **Reclamaciones** 9.1.2, **Satisfacción** 9.1.2, **Metas de satisfacción** 9.1.2, **Análisis de satisfacción** 9.1.2 |
 | **Infraestructura** | **Infraestructura** 7.1.3, **Ambiente de los procesos** 7.1.4 |
 | **Personas y competencia** | **Roles y responsabilidades** 5.3, **Personas** 7.2, **Competencias requeridas** 7.2, **Matriz de competencias** 7.2, **Capacitaciones** 7.2, **Confirmaciones de lectura** 7.3, **Plan de comunicación** 7.4, **Recursos de capacitación** 7.1 |
 | **Documentación** | **Documentos** 7.5 |
@@ -680,6 +680,8 @@ aprobar en cada módulo.
 | Clientes | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar |
 | Pedidos y contratos | Consultar y mantener borradores; revisar, cancelar y eliminar borradores únicos desde la web | Consultar y mantener borradores | Consultar |
 | Reclamaciones | Consultar, crear, editar; responder, cerrar, cancelar y reabrir | Consultar, crear, editar; responder, cerrar y cancelar | Consultar, crear, editar; responder, cerrar y cancelar |
+| Metas de satisfacción | Consultar, crear, editar y retirar; nunca eliminar | Consultar, crear, editar y retirar | Consultar, crear, editar y retirar |
+| Análisis de satisfacción | Consultar | Consultar | Consultar |
 | Mejoras, satisfacción del cliente, partes interesadas | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar, crear, editar |
 | Procesos, roles, recursos de capacitación, indicadores de auditoría | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar |
 
@@ -2567,7 +2569,8 @@ no un nombre en texto libre. Son obligatorios el **Tipo de encuesta** (Postventa
 Periódica, Puntual u Otra), el **Canal**, la **Fecha de Encuesta** y la
 **Puntuación (1-10)**. **Comentarios** es opcional. Las listas se filtran por
 cliente, tipo, canal y puntuación mínima; el PDF muestra también estos datos.
-Las metas se siguen definiendo en los objetivos de la calidad.
+Las metas específicas se registran en **Metas de satisfacción**, sin sustituir
+los objetivos de la calidad.
 
 Al actualizar la base de datos, cada nombre antiguo distinto y no vacío crea
 un cliente y sus encuestas quedan vinculadas a él, con tipo Otra y canal Otro.
@@ -2576,6 +2579,62 @@ corregirse antes de migrar; no se inventa un cliente ni se descarta una encuesta
 La migración inversa recupera los nombres, pero elimina los datos de los nuevos
 registros; se rechaza si un nombre usado supera los 100 caracteres del campo
 antiguo, para evitar truncarlo. Haga una copia de seguridad antes de migrar.
+
+### Metas de satisfacción (9.1.2)
+
+En **Clientes → Metas de satisfacción** (`/metas-satisfaccion/`), todos los roles
+pueden consultar, crear, editar y retirar metas. Pulse **+ Nueva meta** e indique:
+
+- **Inicio del periodo** y **Fin del periodo**, ambas fechas incluidas. Se admite
+  un solo día; un fin anterior se rechaza: **El fin del periodo no puede ser anterior al inicio.**
+- **Indicador**: **Puntuación media de encuestas**, **Número de reclamaciones**
+  o **Plazo medio de respuesta a reclamaciones**.
+- **Valor objetivo**: puntuación entre 1 y 10, número de reclamaciones entero no
+  negativo o plazo no negativo en días. Se admiten números finitos con hasta ocho
+  cifras enteras, redondeados a cuatro decimales.
+- **Sentido**: **Mínimo** exige valor real ≥ objetivo; **Máximo**, valor real ≤
+  objetivo. La igualdad cumple en ambos sentidos.
+- **Responsable** opcional, persona activa al elegirla. Se conserva si después
+  se desactiva; una persona citada no se elimina. **Notas** es opcional.
+
+La lista filtra por indicador, estado y responsable, ignorando valores desconocidos;
+por defecto incluye vigentes y retiradas. **Editar** permite marcar **Retirada**.
+No hay eliminación: una retirada conserva datos, autoría y auditoría y deja de
+compararse. Las metas siguen siendo editables; no se crea historial inmutable
+de resultados. Guardar sin cambios no añade auditoría y un rechazo no modifica nada.
+
+### Análisis de satisfacción (9.1.2)
+
+**Clientes → Análisis de satisfacción** (`/analisis-satisfaccion/`), también
+accesible desde **Reclamaciones**, permite a todos los roles elegir inicio y fin
+y pulsar **Analizar**. Por defecto abarca el año natural hasta hoy. Un periodo
+invertido o una fecha inválida muestra un aviso sin calcular resultados.
+
+Las cifras se calculan al consultar, nunca se guardan ni modifican registros:
+
+| Métrica | Definición |
+|---|---|
+| Número y puntuación media de encuestas | Encuestas cuya `fecha_encuesta` cae en el periodo inclusivo; media aritmética de `puntuacion`, escala 1–10 |
+| Reclamaciones recibidas | Reclamaciones cuya `fecha_recepcion` cae en el periodo, incluidas las canceladas |
+| Abiertas actualmente | Entre las recibidas en el periodo, estado actual `recibida` o `respondida` |
+| Cerradas actualmente | Entre las recibidas en el periodo, estado actual `cerrada` |
+| Canceladas actualmente | Entre las recibidas en el periodo, estado actual `cancelada`; no cuentan como abiertas ni cerradas |
+| Respuestas del periodo y plazo medio de respuesta | Reclamaciones con `fecha_respuesta` dentro del periodo, aunque se recibieran antes; media de días naturales de `fecha_recepcion` a `fecha_respuesta`, no hasta `fecha_cierre` |
+
+El desglose por cliente repite las métricas e incluye clientes con encuestas,
+recepciones o respuestas en el periodo. Los estados son los actuales, no una
+reconstrucción histórica al final del periodo. El plazo puede incluir reclamaciones
+no contadas como recibidas; una respuesta el día de recepción tiene plazo cero.
+
+Solo se comparan metas no retiradas cuyo periodo coincide con el analizado o lo
+contiene por completo. Cada una muestra objetivo, valor real y **cumplida**,
+**no cumplida** o **sin datos**. Las medias se comparan antes de redondear para
+presentarlas. Sin encuestas o respuestas, la media es **Sin datos**. Si no hay
+reclamaciones recibidas, el recuento es cero, pero la meta de número de reclamaciones
+se muestra **sin datos**, nunca cumplida por ausencia de observaciones.
+Las pantallas y PDF existentes, la media actual de la revisión y el gráfico mensual
+conservan sus cálculos; la incorporación de este análisis a revisión e informe
+mensual se realiza por separado.
 
 ## Mejoras
 

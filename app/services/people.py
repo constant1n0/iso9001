@@ -74,6 +74,7 @@ from ..models import (
     Capacitacion, CompetenceRecord, ConfirmacionLectura, CuestionContexto, Document, DocumentRevision,
     EvaluacionProveedor, MedicionObjetivo, Mejora, NoConformidad, ObjetivoCalidad, Oportunidad,
     ParteInteresada, Person, ProcesoOperacion, ProgramaAuditoria, Proveedor, RevisionDireccion,
+    MetaSatisfaccion,
     Riesgo, RolResponsabilidad, TareaCambio, User, auditoria_equipo, revision_asistentes,
 )
 from . import audit, crud, fields, policy
@@ -125,6 +126,7 @@ REFERENCES = (
     Auditoria.responsable_area_id, auditoria_equipo.c.persona_id,
     ProgramaAuditoria.aprobado_por_id,
     ObjetivoCalidad.responsable_id, MedicionObjetivo.registrado_por_id,
+    MetaSatisfaccion.responsable_id,
     revision_asistentes.c.persona_id, RevisionDireccion.celebrada_por_id,
     AccionRevision.responsable_id,
     Riesgo.responsable_id, Oportunidad.responsable_id, AccionRiesgo.responsable_id,

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_partials/ui.html" import page_header, empty_state %}
+{% block title %}Análisis de satisfacción{% endblock %}
+{% block crumb %}Clientes · Análisis de satisfacción{% endblock %}
+{% set labels = [('encuestas', 'Número de encuestas'), ('media_encuestas', 'Puntuación media de encuestas'), ('recibidas', 'Reclamaciones recibidas'), ('abiertas', 'Abiertas actualmente'), ('cerradas', 'Cerradas actualmente'), ('canceladas', 'Canceladas actualmente'), ('respuestas', 'Respuestas del periodo'), ('plazo_respuesta', 'Plazo medio de respuesta (días)')] %}
+{% macro value(v) %}{{ 'Sin datos' if v is none else v }}{% endmacro %}
+{% block content %}
+{% call page_header('Cláusula 9.1.2 · Satisfacción', 'Análisis de satisfacción') %}
+<a class="btn" href="{{ url_for('satisfaction_targets.list_targets') }}">Metas de satisfacción</a>
+{% endcall %}
+<form method="get" class="filters__body">
+<div class="field"><label for="periodo_desde">Inicio del periodo</label><input type="date" id="periodo_desde" name="periodo_desde" value="{{ start }}" required></div>
+<div class="field"><label for="periodo_hasta">Fin del periodo</label><input type="date" id="periodo_hasta" name="periodo_hasta" value="{{ end }}" required></div>
+<div class="filters__actions"><button class="btn btn--primary" type="submit">Analizar</button></div>
+</form>
+<p class="muted">Fechas incluidas. Encuestas por fecha de encuesta; reclamaciones por recepción y estado actual. Abiertas: recibidas o respondidas; las canceladas se cuentan aparte. El plazo es la media de días entre recepción y respuesta para las respuestas del periodo, aunque la recepción sea anterior. No es el plazo de cierre.</p>
+{% if result %}
+<h2>Totales del periodo</h2>
+<dl>{% for key, label in labels %}<dt>{{ label }}</dt><dd>{{ value(result.totales[key]) }}</dd>{% endfor %}</dl>
+<h2>Desglose por cliente</h2>
+{% if result.clientes %}<div class="table-wrap"><table><thead><tr><th scope="col">Cliente</th>{% for key, label in labels %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+<tbody>{% for c in result.clientes %}<tr><th scope="row">{{ c.cliente }}</th>{% for key, label in labels %}<td>{{ value(c.metricas[key]) }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+{% else %}{{ empty_state('Sin datos de clientes en el periodo.') }}{% endif %}
+<h2>Metas frente al valor real</h2>
+<p class="muted">Solo metas no retiradas que contienen todo el periodo. Una métrica sin observaciones se muestra sin datos, nunca cumplida.</p>
+{% if result.metas %}<div class="table-wrap"><table><thead><tr><th scope="col">Indicador</th><th scope="col">Periodo de la meta</th><th scope="col">Objetivo</th><th scope="col">Valor real</th><th scope="col">Resultado</th></tr></thead>
+<tbody>{% for m in result.metas %}<tr><th scope="row">{{ m.etiqueta }}</th><td>{{ m.periodo_desde }} – {{ m.periodo_hasta }}</td><td>{{ 'Mínimo' if m.sentido == 'minimo' else 'Máximo' }} {{ m.valor_objetivo }}</td><td>{{ value(m.valor_real) }}</td><td>{{ m.resultado }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}{{ empty_state('Sin metas aplicables al periodo.') }}{% endif %}
+{% endif %}
+{% endblock %}

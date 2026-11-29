@@ -27,7 +27,7 @@ from app.models import (
     CambioSGC,
     Capacitacion,
     Cliente,
-    Reclamacion,
+    Reclamacion, MetaSatisfaccion, IndicadorSatisfaccion, SentidoMetaSatisfaccion,
     CategoriaCuestion,
     CompetenceRecord,
     CompetenceRequirement,
@@ -283,7 +283,13 @@ ENVIRONMENT = dict(proceso_id='2', factor='fisico', descripcion='Temperature', c
 CONTROL = dict(proceso_id='2', descripcion='Inspection', criterio='1 mm', frecuencia='Every batch',
                registro_esperado='Report', fecha_proxima='2099-01-01', responsable_id='')
 
+SATISFACTION_TARGET = dict(periodo_desde='2026-01-01', periodo_hasta='2026-12-31',
+                           indicador='media_encuestas', valor_objetivo='8', sentido='minimo')
+
 ENDPOINTS = [
+    *_html('SATISFACTION_TARGETS', '/metas-satisfaccion/', ('nueva', SATISFACTION_TARGET),
+           ('1/editar', SATISFACTION_TARGET), None),
+    Endpoint('CUSTOMER_SATISFACTION', 'read', 'GET', '/analisis-satisfaccion/', 200),
     *_html('OPERATIONAL_CONTROLS', '/controles/', ('nuevo', CONTROL),
            ('1/editar', CONTROL), '1/eliminar'),
     Endpoint('OPERATIONAL_CONTROLS', 'read', 'GET', '/controles/1', 200),
@@ -540,6 +546,7 @@ ALLOWED = {
     "NONCONFORMITIES": (ALL, ALL, {ADMIN}),
     "IMPROVEMENTS": (ALL, ALL, {ADMIN}),
     "CUSTOMER_SATISFACTION": (ALL, ALL, {ADMIN}),
+    "SATISFACTION_TARGETS": (ALL, ALL, {ADMIN}),
     "CUSTOMERS": JSON_REGISTER,
     "COMPLAINTS": (ALL, ALL, {ADMIN}),
     "TRAINING": (ALL, ALL, {ADMIN}),
@@ -618,6 +625,9 @@ class AccessCharacterizationTestCase(unittest.TestCase):
                     SatisfaccionCliente(
                         **survey_values("C"), fecha_encuesta=date(2026, 10, 5), puntuacion=5
                     ),
+                    MetaSatisfaccion(periodo_desde=date(2026, 1, 1), periodo_hasta=date(2026, 12, 31),
+                        indicador=IndicadorSatisfaccion.media_encuestas, valor_objetivo=8,
+                        sentido=SentidoMetaSatisfaccion.minimo),
                     Capacitacion(tema="T", fecha=date(2026, 10, 5), personal="P"),
                     ParteInteresada(nombre="Seed"),
                     AuditoriaIndicador(area_auditoria="Seed"),

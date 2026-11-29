@@ -29,8 +29,8 @@ nunca puede eliminar.
 - `app/mcp_server/` es un adaptador sobre `app/services/` (véase la
   [capa de servicios](architecture/services.md), en inglés). El paquete no se
   llama `mcp` para no ocultar el SDK (`mcp==2.3.0`).
-- Cinco herramientas genéricas, con el módulo como parámetro, mantienen
-  reducido el contexto del agente:
+- Cinco herramientas genéricas, con el módulo como parámetro, y una lectura
+  específica de análisis mantienen reducido el contexto del agente (seis herramientas):
 
   | Herramienta | Finalidad |
   |---|---|
@@ -39,6 +39,7 @@ nunca puede eliminar.
   | `qms_get` | Un registro por su `id` |
   | `qms_create` | Crea un registro |
   | `qms_update` | Sobrescribe los campos indicados de un registro |
+  | `qms_satisfaction_analysis` | Calcula el análisis de satisfacción para un periodo inclusivo, sin guardar resultados |
 
   No existe ninguna herramienta de eliminación. Los registros nunca incluyen
   campos de contraseña ni de token.
@@ -61,7 +62,7 @@ nunca puede eliminar.
 
 `qms_modules` enumera los módulos: `controles_operacionales`, `ejecuciones_control`, `condiciones_ambiente`, `comprobaciones_ambiente`, `infraestructura`, `mantenimientos_infraestructura`, `customer_orders`, `customer_order_revisions`, `product_releases`, `release_verifications`, `post_delivery_activities`, `customer_property`, `property_incidents`, `production_changes`, `production_control_records`, `production_preservation_records`, `production_orders`, `design_changes`, `design_projects`, `design_stages`, `design_inputs`, `design_outputs`, `design_planned_controls`, `design_control_records`, `communication`, `communication_log`, `knowledge`, `equipos_medicion`, `comprobaciones_equipo`, `no_conformidades`, `auditorias`,
 `programas_auditoria`, `hallazgos_auditoria`, `documentos`,
-`capacitaciones`, `satisfaccion_clientes`, `partes_interesadas`, `mejoras`,
+`capacitaciones`, `satisfaccion_clientes`, `metas_satisfaccion`, `partes_interesadas`, `mejoras`,
 `roles_responsabilidades`, `recursos_capacitacion`, `procesos`,
 `indicadores_auditoria`, `personas`, `competencias_requeridas`,
 `competencias_acreditadas`, `acciones_correctivas`, `objetivos_calidad`,
@@ -674,6 +675,44 @@ Clientes, reclamaciones y satisfacción (cláusulas 8.2 y 9.1.2):
   y `otro`. Los valores de escritura y de filtro son nombres de miembro;
   los registros devuelven las etiquetas en español, por ejemplo `"Teléfono"`
   o `"Respondida"`. Ningún token elimina clientes, reclamaciones o encuestas.
+
+Metas y análisis de satisfacción (9.1.2):
+
+- `metas_satisfaccion`: `periodo_desde` y `periodo_hasta` (YYYY-MM-DD,
+  inclusivos, fin ≥ inicio), `indicador` (`media_encuestas`, `numero_reclamaciones`,
+  `plazo_respuesta`), `valor_objetivo` y `sentido` (`minimo` o `maximo`) obligatorios.
+  Puntuación entre 1 y 10; número de reclamaciones entero no negativo; plazo
+  no negativo en días. Valor finito, hasta ocho cifras enteras, normalizado a
+  cuatro decimales y devuelto como texto decimal. `minimo`: real ≥ objetivo;
+  `maximo`: real ≤ objetivo; la igualdad cumple ambos.
+- Opcionales: `responsable_id` (persona activa al elegirla; `null` quita el vínculo),
+  `retirada` (booleano, falso por defecto) y `notas`. Se conserva una persona ya
+  citada aunque se desactive; no puede eliminarse mientras esté citada.
+  Todos los roles leen con `read`, crean y actualizan con `write`, incluida
+  retirada con `{"retirada": true}`. No hay borrado; no-ops y rechazos no auditan.
+- Filtros combinables: `indicador`, `retirada`, `responsable_id`; orden por inicio
+  de periodo e id descendentes. Incluye retiradas por defecto. Como en los demás
+  módulos, MCP valida los tipos y enumerados contra `qms_modules`; los selectores
+  web ignoran valores desconocidos. Los registros devuelven etiquetas españolas.
+- `qms_satisfaction_analysis` es de solo lectura y exige actor autenticado con
+  ámbito `read`, con los mismos permisos de consulta de encuestas, reclamaciones,
+  metas y clientes. Parámetros obligatorios `periodo_desde` y `periodo_hasta`
+  (YYYY-MM-DD); rechaza fechas inválidas o fin anterior al inicio.
+  Ejemplo de argumentos: `{"periodo_desde": "2026-01-01", "periodo_hasta": "2026-01-31"}`.
+- Devuelve fechas, `totales`, `clientes` (cada fila: `cliente_id`, `cliente`,
+  `metricas`) y `metas`. Métricas: `encuestas`, `media_encuestas` por fecha de
+  encuesta; `recibidas` por recepción inclusiva; `abiertas` (`recibida`/`respondida`),
+  `cerradas` y `canceladas` por estado actual entre las recibidas; `respuestas` y
+  `plazo_respuesta` por fecha de respuesta inclusiva, aunque la recepción sea
+  anterior. Plazo = media de días naturales de `fecha_recepcion` a `fecha_respuesta`,
+  nunca hasta cierre. Sin observaciones, medias `null` y recuentos cero.
+- Cada meta no retirada que contiene todo el periodo devuelve id, indicador,
+  etiqueta, periodo, sentido, objetivo, `valor_real` y `resultado`: `cumplida`,
+  `no cumplida` o `sin datos`. Sin observaciones para su indicador, incluido
+  ningún recibido para el número de reclamaciones, valor real `null` y `sin datos`.
+  Las comparaciones incluyen igualdad y usan medias sin redondear. Todo se calcula
+  al consultar; no persiste resultados ni altera registros. Véanse las
+  [definiciones de la guía](guia-de-usuario.md#análisis-de-satisfacción-912).
 
 No conformidades y acciones correctivas (cláusulas 8.7 y 10.2 de ISO 9001):
 
@@ -1476,11 +1515,11 @@ que pueda leer no conformidades:
    ejecute `qms_modules` y que después enumere las no conformidades.
 2. **Codex:** `codex mcp list` muestra el servidor; pídale que llame a
    `qms_modules`.
-3. **Pi:** abra el panel MCP (`/mcp`) y compruebe las cinco herramientas
+3. **Pi:** abra el panel MCP (`/mcp`) y compruebe las seis herramientas
    `qms_*`; llame a `qms_modules`.
 4. **OpenCode:** `opencode mcp list` muestra `iso9001` conectado; llame a
    `qms_modules`.
-5. **OpenClaw:** compruebe que el servidor aparece con las cinco herramientas;
+5. **OpenClaw:** compruebe que el servidor aparece con las seis herramientas;
    llame a `qms_modules`.
 6. **Claude Desktop:** reinícielo, compruebe que el icono de herramientas
    incluye `iso9001` y pídale los módulos.

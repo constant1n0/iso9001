@@ -34,7 +34,7 @@ LATER_AUDITED_TABLES = frozenset(
      "acciones_riesgo", "proveedores", "evaluaciones_proveedor", "cuestiones_contexto",
      'infraestructura', 'mantenimientos_infraestructura',
      'condiciones_ambiente', 'comprobaciones_ambiente',
-     'controles_operacionales', 'ejecuciones_control',
+     'controles_operacionales', 'ejecuciones_control', 'metas_satisfaccion',
      "equipos_medicion", "comprobaciones_equipo", "alcances_sgc", "clientes", "reclamaciones", "cambios_sgc", "tareas_cambio",
      "confirmaciones_lectura", "knowledge_items", "communication_plan", "communication_log",
      'design_projects', 'design_stages', 'design_inputs', 'design_outputs',
@@ -78,6 +78,41 @@ class MigrationsTestCase(unittest.TestCase):
                 connection, opts={"compare_type": True}
             )
             return compare_metadata(context, db.metadata)
+
+    def test_satisfaction_targets_upgrade_downgrade_preserves_existing_records(self):
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='e6a8b0c2d4f7')
+            self._insert_legacy_user_and_nc(estado='abierta')
+            before = self._rows('SELECT * FROM no_conformidades')
+            upgrade(directory=MIGRATIONS_DIR)
+            info = inspect(db.engine)
+            table = 'metas_satisfaccion'
+            self.assertIn(table, info.get_table_names())
+            keys = {fk['name']: (fk['referred_table'], fk['options'].get('ondelete'))
+                    for fk in info.get_foreign_keys(table)}
+            self.assertEqual(('personas', 'RESTRICT'), keys['fk_metas_satisfaccion_responsable_id_personas'])
+            self.assertEqual(('users', 'SET NULL'), keys['fk_metas_satisfaccion_created_by_id_users'])
+            with db.engine.begin() as connection:
+                connection.execute(text("INSERT INTO metas_satisfaccion (periodo_desde, periodo_hasta, "
+                    "indicador, valor_objetivo, sentido) VALUES "
+                    "('2026-01-01','2026-12-31','media_encuestas',8,'minimo')"))
+            self.assertEqual([(False,)], self._rows('SELECT retirada FROM metas_satisfaccion'))
+            for statement in ("UPDATE metas_satisfaccion SET periodo_hasta='2025-01-01'",
+                              "UPDATE metas_satisfaccion SET valor_objetivo=11",
+                              "UPDATE metas_satisfaccion SET indicador='unknown'",
+                              "UPDATE metas_satisfaccion SET sentido='unknown'",
+                              "UPDATE metas_satisfaccion SET indicador='numero_reclamaciones', valor_objetivo=1.5",
+                              "UPDATE metas_satisfaccion SET indicador='plazo_respuesta', valor_objetivo=-1"):
+                with self.subTest(statement=statement), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(statement))
+            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self.assertEqual([], self._schema_differences())
+            downgrade(directory=MIGRATIONS_DIR, revision='e6a8b0c2d4f7')
+            self.assertNotIn(table, inspect(db.engine).get_table_names())
+            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
 
     def test_migrations_at_head_match_the_models(self) -> None:
         with self.app.app_context():

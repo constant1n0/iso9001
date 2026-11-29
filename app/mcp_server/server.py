@@ -1,14 +1,16 @@
-"""The MCP server: five generic tools over the service layer."""
+"""The MCP server: five generic CRUD tools plus read-only satisfaction analysis."""
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from flask import Flask
 from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 
-from ..services import policy
+from ..services import policy, satisfaction_analysis
+from ..services.errors import ValidationError
 from ..services.policy import Action
 from . import context, operations
 from .registry import MODULES, FieldDef
@@ -125,5 +127,23 @@ def build_server(app: Flask) -> MCPServer:
             return operations.update_record(
                 session, actor, operations.get_module(module), id, data
             )
+
+    @mcp.tool(
+        name='qms_satisfaction_analysis',
+        title='Analyse customer satisfaction for a period',
+        description=(
+            'Read-only surveys, complaints, response days, customer breakdown and applicable '
+            'targets. periodo_desde and periodo_hasta are inclusive YYYY-MM-DD dates; '
+            'end must not precede start. Computed on request, never stored.'
+        ),
+        annotations=READ_ONLY,
+    )
+    def qms_satisfaction_analysis(periodo_desde: str, periodo_hasta: str) -> dict[str, Any]:
+        with context.unit_of_work(app) as (session, actor):
+            try:
+                start, end = date.fromisoformat(periodo_desde), date.fromisoformat(periodo_hasta)
+            except ValueError:
+                raise ValidationError('Las fechas del periodo deben tener formato AAAA-MM-DD.') from None
+            return satisfaction_analysis.analyse(session, actor, start, end)
 
     return mcp

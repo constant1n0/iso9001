@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_partials/ui.html" import page_header, empty_state %}
+{% block title %}Metas de satisfacción{% endblock %}
+{% block crumb %}Clientes · Metas de satisfacción{% endblock %}
+{% block content %}
+{% call page_header('Cláusula 9.1.2 · Satisfacción', 'Metas de satisfacción') %}
+<a class="btn" href="{{ url_for('satisfaction_analysis.show_analysis') }}">Análisis del periodo</a>
+{% if can('create', 'satisfaction_targets') %}<a class="btn btn--primary" href="{{ url_for('satisfaction_targets.new_target') }}">+ Nueva meta</a>{% endif %}
+{% endcall %}
+<form method="get" class="filters__body">
+    <div class="field"><label for="indicador">Indicador</label><select name="indicador" id="indicador"><option value="">Todos</option>{% for m in indicators %}<option value="{{ m.name }}"{% if chosen.get('indicador') == m.name %} selected{% endif %}>{{ m.value }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="retirada">Estado</label><select name="retirada" id="retirada"><option value="">Todos</option><option value="0"{% if chosen.get('retirada') is sameas false %} selected{% endif %}>Vigente</option><option value="1"{% if chosen.get('retirada') is sameas true %} selected{% endif %}>Retirada</option></select></div>
+    <div class="field"><label for="responsable_id">Responsable</label><select name="responsable_id" id="responsable_id"><option value="">Todos</option>{% for p in persons %}<option value="{{ p.id }}"{% if chosen.get('responsable_id') == p.id %} selected{% endif %}>{{ p.nombre }}</option>{% endfor %}</select></div>
+    <div class="filters__actions"><button class="btn btn--primary" type="submit">Buscar</button><a class="btn" href="{{ url_for('satisfaction_targets.list_targets') }}">Limpiar</a></div>
+</form>
+{% if rows %}
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">Periodo</th><th scope="col">Indicador</th><th scope="col">Objetivo</th><th scope="col">Responsable</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+<tbody>{% for r in rows %}<tr>
+<td>{{ r.periodo_desde.strftime('%d/%m/%Y') }} – {{ r.periodo_hasta.strftime('%d/%m/%Y') }}</td>
+<td>{{ r.indicador.value }}</td><td>{{ r.sentido.value }} {{ r.valor_objetivo }}</td>
+<td>{{ names.get(r.responsable_id, '—') }}</td><td>{{ 'Retirada' if r.retirada else 'Vigente' }}</td>
+<td>{% if can('update', 'satisfaction_targets') %}<a href="{{ url_for('satisfaction_targets.edit_target', target_id=r.id) }}">Editar</a>{% endif %}</td>
+</tr>{% endfor %}</tbody></table></div>
+{% else %}{{ empty_state('No hay metas que coincidan con los filtros.') }}{% endif %}
+<nav class="pagination" aria-label="Páginas de metas">
+{% if page > 1 %}<a class="btn" href="{{ url_for('satisfaction_targets.list_targets', page=page-1, per_page=per_page, indicador=chosen.get('indicador', ''), retirada=request.args.get('retirada', ''), responsable_id=chosen.get('responsable_id', '')) }}">Anterior</a>{% endif %}
+<span>Página {{ page }} · {{ total }} registros</span>
+{% if page * per_page < total %}<a class="btn" href="{{ url_for('satisfaction_targets.list_targets', page=page+1, per_page=per_page, indicador=chosen.get('indicador', ''), retirada=request.args.get('retirada', ''), responsable_id=chosen.get('responsable_id', '')) }}">Siguiente</a>{% endif %}
+</nav>
+{% endblock %}

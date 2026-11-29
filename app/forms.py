@@ -19,6 +19,7 @@ from decimal import Decimal
 from markupsafe import Markup
 
 from .models import (
+    IndicadorSatisfaccion, SentidoMetaSatisfaccion,
     CATEGORIAS_POR_TIPO, CHANGE_LINKS, ESCALA_MAX, ESCALA_MIN, CanalContacto, CompetenceEvaluation,
     CompetenceType, DecisionOportunidad, DocumentCategory, EfectoCuestion, EficaciaAccion,
     EficaciaCambio, EstadoAccionRevision, EstadoAccionRiesgo, EstadoAuditoriaEnum,
@@ -82,6 +83,19 @@ class BaseForm(FlaskForm):
 
     class Meta:
         locales = ('es_ES', 'es')
+
+
+class SatisfactionTargetForm(BaseForm):
+    """Period target; the service validates indicator-specific domains."""
+
+    periodo_desde = DateField('Inicio del periodo', validators=[DataRequired()])
+    periodo_hasta = DateField('Fin del periodo', validators=[DataRequired()])
+    indicador = SelectField('Indicador', choices=[(m.name, m.value) for m in IndicadorSatisfaccion])
+    valor_objetivo = DecimalField('Valor objetivo', places=4, validators=[InputRequired()])
+    sentido = SelectField('Sentido', choices=[(m.name, m.value) for m in SentidoMetaSatisfaccion])
+    responsable_id = person_field('Responsable')
+    retirada = BooleanField('Retirada')
+    notas = TextAreaField('Notas')
 
 
 class ProductReleaseForm(BaseForm):

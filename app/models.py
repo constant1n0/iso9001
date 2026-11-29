@@ -852,6 +852,43 @@ class SatisfaccionCliente(RecordMetadataMixin, db.Model):
     comentarios = db.Column(db.Text)
     customer = db.relationship('Cliente', lazy='selectin')
 
+class IndicadorSatisfaccion(enum.Enum):
+    media_encuestas = 'Puntuación media de encuestas'
+    numero_reclamaciones = 'Número de reclamaciones'
+    plazo_respuesta = 'Plazo medio de respuesta a reclamaciones'
+
+
+class SentidoMetaSatisfaccion(enum.Enum):
+    minimo = 'Mínimo'
+    maximo = 'Máximo'
+
+
+class MetaSatisfaccion(RecordMetadataMixin, db.Model):
+    """Editable period target (9.1.2); retire instead of deleting."""
+
+    __tablename__ = 'metas_satisfaccion'
+    __table_args__ = (
+        db.CheckConstraint('periodo_hasta >= periodo_desde', name='ck_metas_satisfaccion_periodo'),
+        db.CheckConstraint('valor_objetivo >= 0', name='ck_metas_satisfaccion_valor'),
+        db.CheckConstraint("indicador <> 'media_encuestas' OR valor_objetivo BETWEEN 1 AND 10",
+                           name='ck_metas_satisfaccion_escala'),
+        db.CheckConstraint("indicador <> 'numero_reclamaciones' OR valor_objetivo = floor(valor_objetivo)",
+                           name='ck_metas_satisfaccion_entero'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    periodo_desde = db.Column(db.Date, nullable=False)
+    periodo_hasta = db.Column(db.Date, nullable=False)
+    indicador = db.Column(text_enum(IndicadorSatisfaccion, 'ck_metas_satisfaccion_indicador', 25),
+                          nullable=False)
+    valor_objetivo = db.Column(db.Numeric(12, 4), nullable=False)
+    sentido = db.Column(text_enum(SentidoMetaSatisfaccion, 'ck_metas_satisfaccion_sentido'),
+                        nullable=False)
+    responsable_id = person_link('metas_satisfaccion', 'responsable_id')
+    retirada = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    notas = db.Column(db.Text)
+
+
 # Modelo para registrar Capacitaciones del Personal
 class Capacitacion(RecordMetadataMixin, db.Model):
     __tablename__ = 'capacitaciones'
