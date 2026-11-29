@@ -53,9 +53,9 @@ from ..extensions import db
 from ..forms import NO_MANAGER, ProcesoForm, RolForm, person_choices
 from ..models import ProcesoOperacion, RolResponsabilidad, TipoProceso
 from ..services import (people, operational_controls, process_environment,
-                        process_operations, roles_responsibilities)
+                        process_operations, qms_changes, roles_responsibilities)
 from ..services.actor import Actor
-from ..utils.permissions import require_permission
+from ..utils.permissions import can, require_permission
 from ..utils.web_actor import current_actor
 from .auditoria_routes import committed
 from .people_routes import all_roles, form_data, saved
@@ -122,13 +122,16 @@ def show_process(process_id: int) -> ResponseReturnValue:
     citas = process_operations.cited_by(db.session, actor, process_id)
     environment = process_environment.items.list_(db.session, actor, proceso_id=process_id)
     controls = operational_controls.items.list_(db.session, actor, proceso_id=process_id)
+    changes = (qms_changes.changes.list_(db.session, actor, proceso_id=process_id)
+               if can('read', 'qms_changes') else None)
     cited = citas.objetivos or citas.riesgos or citas.oportunidades or environment or controls
     return render_template(
         'procesos/detail.html', proceso=proceso, relacionados=relacionados, citas=citas,
-        environment=environment, controls=controls,
+        environment=environment, controls=controls, changes=changes,
         responsable=people.names(db.session, actor, [proceso.responsable_id]).get(
             proceso.responsable_id),
-        eliminable=not relacionados and not cited)
+        # Unknown change citations are not proof that deletion is safe.
+        eliminable=not relacionados and not cited and changes is not None and not changes)
 
 
 def _process_form(actor: Actor, proceso: ProcesoOperacion | None = None) -> ProcesoForm:
