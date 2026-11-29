@@ -71,7 +71,7 @@ Estos son los hallazgos que un auditor plantearía con más probabilidad en la r
 
 **Implicación para el trabajo MCP:**
 
-- El servidor MCP está entregado: 62 módulos a través de cinco herramientas genéricas (`app/mcp_server/registry.py`, `_MODULES`). Cada registro de la fase 2 añade una entrada `Module` sobre su servicio.
+- El servidor MCP está entregado: 63 módulos a través de cinco herramientas genéricas (`app/mcp_server/registry.py`, `_MODULES`) y una herramienta de solo lectura para el análisis de satisfacción del periodo (`qms_satisfaction_analysis`). Cada registro de la fase 2 añade una entrada `Module` sobre su servicio.
 - Los cuatro registros que solo tenían API JSON (roles, recursos de capacitación, procesos, indicadores de auditoría) tienen ahora pantallas web, siguen siendo módulos MCP y conservan sus endpoints JSON por compatibilidad.
 
 ## Norma de referencia
