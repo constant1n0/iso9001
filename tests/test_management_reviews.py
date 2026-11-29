@@ -1199,7 +1199,8 @@ class McpTestCase(McpDbCase):
             denied = await self.call(mcp_actor(OPERATIVO), "qms_list",
                                      {"module": "revisiones_direccion"})
             self.assertTrue(denied.is_error)
-        self.assertEqual({"qms_modules", "qms_list", "qms_get", "qms_create", "qms_update"},
+        self.assertEqual({"qms_modules", "qms_list", "qms_get", "qms_create", "qms_update",
+                          "qms_satisfaction_analysis"},
                          {tool.name for tool in await self.list_tools()})
         modules = (await self.call(mcp_actor(OPERATIVO), "qms_modules")).structured_content
         described = {m["slug"]: m for m in modules["modules"]}

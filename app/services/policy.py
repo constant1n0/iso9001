@@ -102,6 +102,7 @@ class Resource(StrEnum):
     NONCONFORMITIES = "nonconformities"
     IMPROVEMENTS = "improvements"
     CUSTOMER_SATISFACTION = "customer_satisfaction"
+    SATISFACTION_TARGETS = "satisfaction_targets"
     CUSTOMERS = "customers"
     COMPLAINTS = "complaints"
     TRAINING = "training"
@@ -163,6 +164,7 @@ _MATRIX: dict[Resource, Grant] = {
     Resource.NONCONFORMITIES: _OPEN_REGISTER,
     Resource.IMPROVEMENTS: _OPEN_REGISTER,
     Resource.CUSTOMER_SATISFACTION: _OPEN_REGISTER,
+    Resource.SATISFACTION_TARGETS: _OPEN_REGISTER,  # service retires instead of deleting
     Resource.CUSTOMERS: Grant(_ALL, _ADMIN_AUDITOR, _ADMIN),
     Resource.COMPLAINTS: _OPEN_REGISTER,
     Resource.TRAINING: _OPEN_REGISTER,

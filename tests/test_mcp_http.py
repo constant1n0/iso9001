@@ -182,7 +182,7 @@ class TransportTestCase(HttpCase):
                     listed = await self.post(client, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
                                              token=good, **{"Mcp-Protocol-Version": version})
                     names = {t["name"] for t in listed.json()["result"]["tools"]}
-                    self.assertEqual({"qms_modules", "qms_list", "qms_get", "qms_create", "qms_update"}, names)
+                    self.assertEqual({"qms_modules", "qms_list", "qms_get", "qms_create", "qms_update", "qms_satisfaction_analysis"}, names)
 
     async def test_stateless_2026_07_28_requests_are_answered(self) -> None:
         good, _, _ = self.issue_token()
@@ -192,13 +192,13 @@ class TransportTestCase(HttpCase):
                 "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {"_meta": MODERN_META}},
                 token=good, **modern, **{"Mcp-Method": "tools/list"})
             self.assertEqual(200, listed.status_code)
-            self.assertEqual(5, len(listed.json()["result"]["tools"]))
+            self.assertEqual(6, len(listed.json()["result"]["tools"]))
             body = call_body("qms_modules")
             body["params"]["_meta"] = MODERN_META
             called = await self.post(client, body, token=good, **modern,
                                      **{"Mcp-Method": "tools/call", "Mcp-Name": "qms_modules"})
             self.assertEqual(200, called.status_code)
-            self.assertEqual(62, len(called.json()["result"]["structuredContent"]["modules"]))
+            self.assertEqual(63, len(called.json()["result"]["structuredContent"]["modules"]))
 
 
 if __name__ == "__main__":

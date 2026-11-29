@@ -22,7 +22,7 @@ SLUGS = {
     "communication", "communication_log", "knowledge",
     "equipos_medicion", "comprobaciones_equipo",
     "no_conformidades", "auditorias", "documentos", "capacitaciones",
-    "satisfaccion_clientes", "partes_interesadas", "mejoras",
+    "satisfaccion_clientes", "metas_satisfaccion", "partes_interesadas", "mejoras",
     "roles_responsabilidades", "recursos_capacitacion",
     "procesos", "indicadores_auditoria", "personas",
     "competencias_requeridas", "competencias_acreditadas", "acciones_correctivas",

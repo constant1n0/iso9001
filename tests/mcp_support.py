@@ -48,6 +48,8 @@ SEEDS = {
         'received_date': '2020-01-01', 'requirements': 'Containers'},
     'customer_order_revisions': {'order_id': 1, 'requirements': 'Changed',
         'change_reason': 'New needs', 'communicated_to': 'Customer'},
+    "metas_satisfaccion": {"periodo_desde": "2026-01-01", "periodo_hasta": "2026-12-31",
+                            "indicador": "media_encuestas", "valor_objetivo": 8, "sentido": "minimo"},
     "reclamaciones": {"cliente_id": 1, "descripcion": "Entrega retrasada"},
     "satisfaccion_clientes": {"cliente_id": 1, "tipo_encuesta": "otra", "canal": "otro",
                               "fecha_encuesta": "2026-10-01", "puntuacion": 8},

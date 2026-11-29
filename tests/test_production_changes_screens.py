@@ -159,5 +159,6 @@ class ChangeMcp(McpDbCase):
                     {'module': slug, 'id': rid, 'data': data})
                 self.assertTrue(result.is_error)
                 self.assertEqual(before, hashes())
-        self.assertEqual({'qms_create', 'qms_update', 'qms_get', 'qms_list', 'qms_modules'},
+        self.assertEqual({'qms_create', 'qms_update', 'qms_get', 'qms_list', 'qms_modules',
+                          'qms_satisfaction_analysis'},
                          {t.name for t in await self.list_tools()})

@@ -33,10 +33,10 @@ def audit_rows():
 
 
 class WriteToolsRegistrationTestCase(McpDbCase):
-    async def test_exposes_exactly_the_five_tools_and_no_delete(self) -> None:
+    async def test_exposes_exactly_the_six_tools_and_no_delete(self) -> None:
         tools = {t.name: t for t in await self.list_tools()}
         self.assertEqual(
-            {"qms_modules", "qms_list", "qms_get", "qms_create", "qms_update"}, set(tools))
+            {"qms_modules", "qms_list", "qms_get", "qms_create", "qms_update", "qms_satisfaction_analysis"}, set(tools))
         create, update = tools["qms_create"].annotations, tools["qms_update"].annotations
         self.assertEqual((False, False, False), (
             create.read_only_hint, create.destructive_hint, create.idempotent_hint))

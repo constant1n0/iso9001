@@ -4,6 +4,7 @@
 {% block crumb %}Clientes · Reclamaciones{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 9.1.2 · Reclamaciones', 'Reclamaciones') %}
+    <a class="btn" href="{{ url_for('satisfaction_analysis.show_analysis') }}">Análisis de satisfacción</a>
     {% if can('create', 'complaints') %}<a class="btn btn--primary" href="{{ url_for('reclamacion.new_reclamacion') }}">+ Nueva reclamación</a>{% endif %}
 {% endcall %}
 <details class="filters"{% if elegidos %} open{% endif %}>

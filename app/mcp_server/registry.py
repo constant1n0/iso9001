@@ -17,7 +17,7 @@ from sqlalchemy.orm import object_session
 from ..audit_notifications import local_today
 from ..models import (
     CATEGORIAS_POR_TIPO, CambioSGC, CanalContacto, CategoriaCuestion, CompetenceEvaluation, CompetenceType,
-    EstadoReclamacion, TipoConfirmacion, TipoEncuesta,
+    EstadoReclamacion, TipoConfirmacion, TipoEncuesta, IndicadorSatisfaccion, SentidoMetaSatisfaccion,
     DecisionOportunidad, DocumentCategory, EfectoCuestion, EficaciaAccion, EstadoAccionCorrectiva,
     EstadoAccionRevision, EstadoAccionRiesgo, EstadoAlcance, EstadoAuditoriaEnum, EstadoCambio,
     EstadoCuestion, EstadoMejora, OrigenMejora, EstadoNoConformidad, EstadoObjetivo, EstadoOportunidad,
@@ -42,7 +42,7 @@ from ..services import (
     quality_objectives, risks, roles_responsibilities, satisfaction, stakeholders, training,
     training_resources, design, design_changes, design_controls, design_io, production,
     production_records, production_changes, production_property, production_post_delivery, product_release,
-    customer_orders,
+    customer_orders, satisfaction_targets,
 )
 from ..services.policy import Resource
 
@@ -907,6 +907,20 @@ _MODULES = (
         _legacy_name("personal", "persona_id"),
         _f("duracion_horas", "integer"), _f("evaluacion_final"), _f("persona_id", "integer"),
     ), (_f("tema"), _f("fecha", "date"), _f("personal"))),
+    Module('metas_satisfaccion', 'Customer satisfaction targets', Resource.SATISFACTION_TARGETS,
+           satisfaction_targets, (
+        _f('periodo_desde', 'date', True),
+        _f('periodo_hasta', 'date', True, note='Inclusive; not before periodo_desde.'),
+        _f('indicador', 'enum', True, members=IndicadorSatisfaccion),
+        _f('valor_objetivo', 'number', True, note=(
+            'Survey mean: 1–10; complaint count: nonnegative integer; response days: nonnegative.')),
+        _f('sentido', 'enum', True, members=SentidoMetaSatisfaccion,
+           note='minimo: real >= target; maximo: real <= target; equality meets both.'),
+        _f('responsable_id', 'integer', note='Optional person, active when newly chosen.'),
+        _f('retirada', 'boolean', note='False by default; retire instead of deleting.'),
+        _f('notas'),
+    ), (_f('indicador', 'enum', members=IndicadorSatisfaccion),
+        _f('retirada', 'boolean'), _f('responsable_id', 'integer'))),
     *_customer_modules(),
     *_CUSTOMER_ORDER_MODULES,
     Module("satisfaccion_clientes", "Customer satisfaction", Resource.CUSTOMER_SATISFACTION,
