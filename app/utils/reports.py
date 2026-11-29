@@ -28,7 +28,7 @@ from ..models import (
     EstadoObjetivo, HallazgoAuditoria, MedicionObjetivo, NoConformidad, ObjetivoCalidad,
     ResultadoVerificacion, SatisfaccionCliente, TipoHallazgo,
 )
-from ..services import conformity_analysis, quality_objectives
+from ..services import conformity_analysis, quality_objectives, satisfaction_analysis
 from .pdf import render_pdf
 
 E = TypeVar("E", bound=Enum)
@@ -112,6 +112,9 @@ def _monthly_report_context(fecha: date, *, today: date | None = None) -> dict:
     decisions, their verifications and distinct dated production NC citations,
     with every process/customer group (unlike the bounded review lists).
 
+    Satisfaction uses the same full-month analysis as the review, with all
+    customer and target rows and no change to the existing satisfaction KPI.
+
     ``today`` is the day the report is generated, its ``generado`` date; it
     defaults to the local date in ``APP_TIMEZONE``. ``periodo`` names the month.
     """
@@ -139,6 +142,9 @@ def _monthly_report_context(fecha: date, *, today: date | None = None) -> dict:
         generado=today,
         conformidad=conformity_analysis.in_period(db.session, start, end - timedelta(days=1)),
         conformity_figures=conformity_analysis.FIGURES,
+        analisis_satisfaccion=satisfaction_analysis.in_period(
+            db.session, start, end - timedelta(days=1)),
+        satisfaction_figures=satisfaction_analysis.FIGURES,
         total_auditorias=Auditoria.query.filter(in_month(Auditoria.fecha)).count(),
         auditorias_completadas=Auditoria.query.filter(
             in_month(Auditoria.fecha), Auditoria.estado == EstadoAuditoriaEnum.COMPLETADA

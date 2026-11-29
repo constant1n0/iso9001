@@ -2367,7 +2367,10 @@ registros del periodo, junto a su comentario:
   alcance del SGC y su fecha de aprobación; y los riesgos y oportunidades:
   registrados, nuevos y modificados en el periodo, los riesgos por nivel con
   los altos o críticos abiertos y las oportunidades por prioridad;
-- **c)** la satisfacción del cliente (encuestas y puntuación media), los
+- **c)** la satisfacción del cliente (encuestas y puntuación media), junto al
+  **Análisis de satisfacción del cliente** (9.3.2 c 1): encuestas, reclamaciones,
+  plazo de respuesta, desglose por cliente y metas frente a sus valores reales
+  para el periodo revisado, según las [definiciones del análisis](#análisis-de-satisfacción-912); los
   objetivos de la calidad (que cumplen la meta, que no la cumplen, sin
   medición, con una medición vencida, por estado), el desempeño de los
   procesos (registros de indicadores de auditoría), las no conformidades
@@ -2408,6 +2411,16 @@ en el momento y
 se marcan como **Datos provisionales**. Celebrar la revisión las congela, de
 modo que la revisión y su acta siguen mostrando lo que se presentó aunque los
 registros cambien después.
+
+El **Análisis de satisfacción del cliente** conserva la media anterior como
+entrada independiente. La revisión y su acta muestran hasta diez clientes por
+nombre y diez metas en el orden del registro, con aviso si hay más; los nombres
+se limitan a 120 caracteres y los totales no se recortan. Las medias sin
+observaciones y las metas sin valor real indican **sin datos**, nunca
+**cumplida**. Al celebrar la revisión se congelan las cifras, los estados,
+los nombres y las comparaciones con las metas, también para la vista previa MCP;
+cerrar no recalcula nada. Las revisiones antiguas sin esta entrada no la añaden.
+El informe mensual muestra el mismo análisis para su mes, sin recortar listas.
 
 #### Conformidad de productos y servicios (9.1.3 a)
 
@@ -2610,7 +2623,8 @@ accesible desde **Reclamaciones**, permite a todos los roles elegir inicio y fin
 y pulsar **Analizar**. Por defecto abarca el año natural hasta hoy. Un periodo
 invertido o una fecha inválida muestra un aviso sin calcular resultados.
 
-Las cifras se calculan al consultar, nunca se guardan ni modifican registros:
+Las cifras se calculan al consultar, sin modificar los registros de origen.
+Solo la revisión por la dirección conserva una instantánea al celebrarse:
 
 | Métrica | Definición |
 |---|---|
@@ -2632,9 +2646,10 @@ contiene por completo. Cada una muestra objetivo, valor real y **cumplida**,
 presentarlas. Sin encuestas o respuestas, la media es **Sin datos**. Si no hay
 reclamaciones recibidas, el recuento es cero, pero la meta de número de reclamaciones
 se muestra **sin datos**, nunca cumplida por ausencia de observaciones.
-Las pantallas y PDF existentes, la media actual de la revisión y el gráfico mensual
-conservan sus cálculos; la incorporación de este análisis a revisión e informe
-mensual se realiza por separado.
+Las pantallas y PDF de encuestas existentes, la media anterior de la revisión y
+el gráfico mensual conservan sus cálculos. El mismo análisis se añade a las
+[entradas de la revisión](#entradas-932) y al [informe mensual](#informe-mensual-de-calidad),
+para sus respectivos periodos.
 
 ## Mejoras
 
@@ -2756,6 +2771,15 @@ natural y las tablas por proceso y por cliente con las
 [definiciones de la entrada de conformidad](#conformidad-de-productos-y-servicios-913-a).
 Sigue el patrón de cifras de acciones correctivas y objetivos de calidad;
 el informe mensual no tiene un apartado de proveedores.
+
+El **Análisis de satisfacción del cliente** añade, para ese mismo mes natural,
+los totales, **Satisfacción por cliente** y **Metas de satisfacción**, según las
+[definiciones del análisis](#análisis-de-satisfacción-912). Incluye todas las filas,
+sin el límite de diez de la revisión. Los estados de las reclamaciones y las
+metas son los del momento de generar el informe; no reconstruye estados
+históricos. Sin observaciones muestra **sin datos** en medias y comparaciones;
+el indicador anterior **Satisfacción media** conserva su cero sin encuestas.
+Este apartado está incluido en el PDF enviado por correo.
 
 Un objetivo cerrado después de terminar el mes ya no cuenta como activo,
 porque el sistema no guarda la fecha de los cambios de estado.

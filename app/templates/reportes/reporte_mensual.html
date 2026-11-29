@@ -95,6 +95,40 @@
     </table>
 </div>
 {% endfor %}
+{% macro satisfaction_value(value) -%}
+{{ (value | int if value == value | int else value | string | replace('.', ',')) if value is not none else 'sin datos' }}
+{%- endmacro %}
+<div class="section">
+    <h2>Análisis de satisfacción del cliente</h2>
+    <table class="fields">
+        {% for key, label in satisfaction_figures %}
+        <tr><th>{{ label }}</th><td>{{ satisfaction_value(analisis_satisfaccion.totales[key]) }}</td></tr>
+        {% endfor %}
+    </table>
+    <p class="muted">Encuestas por fecha de encuesta; reclamaciones recibidas por recepción y estado actual. Plazo por respuestas del periodo, aunque se recibieran antes. Sin observaciones, las medias y las metas indican «sin datos».</p>
+</div>
+<div class="section">
+    <h2>Satisfacción por cliente</h2>
+    <table class="fields conformity-table">
+        <thead><tr><th>Cliente</th>{% for key, label in satisfaction_figures %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+            {% for row in analisis_satisfaccion.clientes %}
+            <tr><td>{{ row.cliente }}</td>{% for key, label in satisfaction_figures %}<td>{{ satisfaction_value(row.metricas[key]) }}</td>{% endfor %}</tr>
+            {% else %}<tr><td colspan="9">sin datos</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</div>
+<div class="section">
+    <h2>Metas de satisfacción</h2>
+    <table class="fields conformity-table">
+        <thead><tr><th>Indicador</th><th>Inicio</th><th>Fin</th><th>Sentido</th><th>Objetivo</th><th>Valor real</th><th>Resultado</th></tr></thead>
+        <tbody>
+            {% for row in analisis_satisfaccion.metas %}
+            <tr><td>{{ row.etiqueta }}</td><td>{{ row.periodo_desde }}</td><td>{{ row.periodo_hasta }}</td><td>{{ 'Mínimo' if row.sentido == 'minimo' else 'Máximo' }}</td><td>{{ satisfaction_value(row.valor_objetivo | float) }}</td><td>{{ satisfaction_value(row.valor_real) }}</td><td>{{ row.resultado }}</td></tr>
+            {% else %}<tr><td colspan="7">Sin metas aplicables.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</div>
 <div class="section">
     <h2>Alcance</h2>
     <p>Indicadores del sistema de gestión de calidad registrados en el mes del informe: las no conformidades por su fecha de detección, con su estado al generar el informe; las acciones correctivas por su fecha de verificación; las auditorías completadas por su fecha, y los hallazgos por la fecha de su auditoría. Las mediciones de los objetivos de calidad se cuentan por su fecha; los objetivos activos, con su estado al generar el informe, se valoran con sus mediciones hasta el último día del mes, o hasta el día en que se genera el informe si es anterior. La satisfacción media se expresa sobre 10.</p>
