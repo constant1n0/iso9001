@@ -126,6 +126,7 @@ class Resource(StrEnum):
     ORGANIZATION_CONTEXT = "organization_context"
     QMS_CHANGES = "qms_changes"
     READ_CONFIRMATIONS = "read_confirmations"
+    AWARENESS = "awareness"
 
 
 _ALL = frozenset(RoleEnum)
@@ -169,6 +170,7 @@ _MATRIX: dict[Resource, Grant] = {
     Resource.COMPLAINTS: _OPEN_REGISTER,
     Resource.TRAINING: _OPEN_REGISTER,
     Resource.READ_CONFIRMATIONS: _OPEN_REGISTER,
+    Resource.AWARENESS: _OPEN_REGISTER,  # closing is web-only in the service
     Resource.INTERESTED_PARTIES: _OPEN_REGISTER,
     Resource.AUDITS: Grant(_ADMIN_AUDITOR, _ADMIN_AUDITOR, _ADMIN),
     Resource.DOCUMENTS: Grant(_ALL, _ADMIN_AUDITOR, _NOBODY),

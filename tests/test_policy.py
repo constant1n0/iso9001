@@ -40,6 +40,7 @@ EXPECTED = {
     "COMPLAINTS": (ALL_ROLES, ALL_ROLES, ADMIN_ONLY),
     "TRAINING": (ALL_ROLES, ALL_ROLES, ADMIN_ONLY),
     "READ_CONFIRMATIONS": (ALL_ROLES, ALL_ROLES, ADMIN_ONLY),
+    "AWARENESS": (ALL_ROLES, ALL_ROLES, ADMIN_ONLY),
     "INTERESTED_PARTIES": (ALL_ROLES, ALL_ROLES, ADMIN_ONLY),
     "AUDITS": (ADMIN_AUDITOR, ADMIN_AUDITOR, ADMIN_ONLY),
     "DOCUMENTS": (ALL_ROLES, ADMIN_AUDITOR, NOBODY),  # DC4 and DC6 of document-control
@@ -148,6 +149,17 @@ class PolicyMatrixTestCase(unittest.TestCase):
                 self.assertTrue(can(who, Action.UPDATE, Resource.IMPROVEMENTS))
                 self.assertEqual(role is ADMIN and channel == 'web',
                                  can(who, Action.DELETE, Resource.IMPROVEMENTS))
+
+    def test_read_confirmations_keep_their_existing_open_register_grant(self):
+        from app.services.policy import Action, Resource, can
+
+        for role in RoleEnum:
+            for channel in ('web', 'mcp'):
+                who = make_actor(role, channel=channel)
+                for action in (Action.READ, Action.CREATE, Action.UPDATE):
+                    self.assertTrue(can(who, action, Resource.READ_CONFIRMATIONS))
+                self.assertEqual(role is ADMIN and channel == 'web',
+                                 can(who, Action.DELETE, Resource.READ_CONFIRMATIONS))
 
     def test_mcp_channel_is_never_allowed_to_delete(self) -> None:
         from app.services.policy import Action, Resource, can

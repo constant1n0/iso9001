@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_partials/ui.html" import page_header, empty_state %}
+{% block title %}Sensibilización{% endblock %}
+{% block crumb %}Personas y competencia · Sensibilización{% endblock %}
+{% block content %}
+{% call page_header('Cláusula 7.3 · Toma de conciencia', 'Sensibilización') %}
+{% if can('create', 'awareness') %}<a class="btn btn--primary" href="{{ url_for('awareness.new_session') }}">+ Nueva sesión</a>{% endif %}
+{% endcall %}
+<form method="get" class="filters__body">
+<div class="field"><label for="state">Estado</label><select name="state" id="state"><option value="">Todos</option>{% for state in states %}<option value="{{ state.name }}"{% if filters.state == state.name %} selected{% endif %}>{{ state.value }}</option>{% endfor %}</select></div>
+<div class="field"><label for="presenter_id">Impartida por</label><select name="presenter_id" id="presenter_id"><option value="">Todas las personas</option>{% for person in people %}<option value="{{ person.id }}"{% if filters.presenter_id == person.id %} selected{% endif %}>{{ person.nombre }}</option>{% endfor %}</select></div>
+<button class="btn" type="submit">Buscar</button><a class="btn" href="{{ url_for('awareness.list_sessions') }}">Limpiar</a>
+</form>
+{% if sessions %}
+<div class="table-wrap"><table><thead><tr><th scope="col">Fecha</th><th scope="col">Impartida por</th><th scope="col">Estado</th></tr></thead><tbody>
+{% for session in sessions %}<tr><td><a href="{{ url_for('awareness.show_session', session_id=session.id) }}">{{ session.fecha.strftime('%d/%m/%Y') }}</a></td><td>{{ names.get(session.presenter_id, '—') }}</td><td>{{ session.state.value }}</td></tr>{% endfor %}
+</tbody></table></div>
+<nav class="pagination" aria-label="Páginas de sesiones">
+{% if page > 1 %}<a class="btn" href="{{ url_for('awareness.list_sessions', page=page-1, per_page=per_page, **filters) }}">Anterior</a>{% endif %}
+<span>Página {{ page }} · {{ total }} registros</span>
+{% if page * per_page < total %}<a class="btn" href="{{ url_for('awareness.list_sessions', page=page+1, per_page=per_page, **filters) }}">Siguiente</a>{% endif %}
+</nav>
+{% else %}{{ empty_state('No hay sesiones de sensibilización que mostrar.') }}{% endif %}
+{% endblock %}

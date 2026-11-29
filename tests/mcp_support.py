@@ -134,6 +134,8 @@ SEEDS = {
     # Cites the change and the person seeded above (both id 1).
     "tareas_cambio": {"cambio_id": 1, "descripcion": "Migrar los pedidos abiertos",
                       "responsable_id": 1, "fecha_limite": "2026-12-31"},
+    'sensibilizacion': {'fecha': '2020-01-01', 'presenter_id': 1,
+                        'topic_a': True, 'attendee_ids': [1]},
     "confirmaciones_lectura": {"persona_id": 1, "tipo": "objetivos",
                                "fecha_confirmacion": "2020-01-01"},
     # Keep citation dependencies ahead of their children in every-module loops.
@@ -302,7 +304,7 @@ class McpDbCase(unittest.IsolatedAsyncioTestCase):
                 DesignProject.id == 1).values(state=DesignState.planificado))
             db.session.commit()
         if (slug in ("documentos", "objetivos_calidad", "acciones_revision", "riesgos",
-                     "oportunidades", "cambios_sgc", "confirmaciones_lectura", "knowledge", "communication") and db.session.get(Person, 1) is None):
+                     "oportunidades", "cambios_sgc", "sensibilizacion", "confirmaciones_lectura", "knowledge", "communication") and db.session.get(Person, 1) is None):
             self.seed("personas")
         if slug == 'communication_log':
             from app.models import CommunicationPlan

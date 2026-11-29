@@ -18,6 +18,7 @@ from werkzeug.security import generate_password_hash
 from app import session_lifetime
 from app.extensions import db
 from app.models import (
+    AwarenessSession, AwarenessAttendee,
     AccionCorrectiva,
     AccionRevision,
     AccionRiesgo,
@@ -335,6 +336,14 @@ ENDPOINTS = [
     Endpoint('MEASURING_EQUIPMENT', 'create', 'POST', '/equipos/1/comprobaciones/nueva',
              302, dict(fecha='2020-01-01', tipo='calibracion', resultado='apto',
                        realizado_por='Lab', referencia='Patrón', fecha_proxima='2099-01-01')),
+    *_html('AWARENESS', '/sensibilizacion/',
+           ('nueva', dict(fecha='2026-10-05', presenter_id='1', topic_a='y', attendee_ids='1')),
+           ('1/editar', dict(fecha='2026-10-05', presenter_id='1', topic_a='y', attendee_ids='1')),
+           '1/eliminar'),
+    Endpoint('AWARENESS', 'read', 'GET', '/sensibilizacion/1', 200),
+    Endpoint('AWARENESS', 'update', 'POST', '/sensibilizacion/1/cerrar', 302),
+    Endpoint('AWARENESS', 'update', 'POST', '/sensibilizacion/1/resultados/1', 302,
+             dict(result='comprende', method='pregunta')),
     *_html('READ_CONFIRMATIONS', '/confirmaciones/', ('nueva', CONFIRMATION),
            ('1/editar', CONFIRMATION), '1/eliminar'),
     Endpoint('READ_CONFIRMATIONS', 'read', 'GET', '/confirmaciones/1', 200),
@@ -551,6 +560,7 @@ ALLOWED = {
     "COMPLAINTS": (ALL, ALL, {ADMIN}),
     "TRAINING": (ALL, ALL, {ADMIN}),
     "READ_CONFIRMATIONS": (ALL, ALL, {ADMIN}),
+    "AWARENESS": (ALL, ALL, {ADMIN}),
     "INTERESTED_PARTIES": (ALL, ALL, {ADMIN}),
     "AUDITS": (ADMIN_AUDITOR, ADMIN_AUDITOR, {ADMIN}),
     "DOCUMENTS": (ALL, ADMIN_AUDITOR, set()),  # DC4 and DC6 of document-control
@@ -652,6 +662,10 @@ class AccessCharacterizationTestCase(unittest.TestCase):
                                         descripcion="Pedido incompleto"))
             db.session.add_all(
                 [
+                    AwarenessSession(
+                        fecha=date(2026, 10, 5), presenter_id=1, topic_a=True, evidence='Minutes',
+                        attendees=[AwarenessAttendee(
+                            persona_id=1, result='comprende', method='pregunta')]),
                     ConfirmacionLectura(persona_id=1, tipo=TipoConfirmacion.objetivos,
                                         fecha_confirmacion=date(2020, 1, 1)),
                     HallazgoAuditoria(

@@ -35,6 +35,7 @@ Documentación técnica:
 - [Personas y competencia](#personas-y-competencia)
 - [No conformidades y acciones correctivas](#no-conformidades-y-acciones-correctivas)
 - [Confirmaciones de lectura](#confirmaciones-de-lectura)
+- [Sesiones de sensibilización](#sesiones-de-sensibilización)
 - [Plan de comunicación](#plan-de-comunicación)
 - [Control de documentos](#control-de-documentos)
 - [Programa de auditoría, auditorías y hallazgos](#programa-de-auditoría-auditorías-y-hallazgos)
@@ -605,7 +606,7 @@ puede consultar.
 | **Calidad** | **Procesos** 4.4, **Riesgos** 6.1, **Oportunidades** 6.1, **Objetivos de calidad** 6.2, **Diseño y desarrollo** 8.3, **Indicadores de auditoría** 9.1, **Auditorías** 9.2, **Programas de auditoría** 9.2.2, **Revisión por la dirección** 9.3, **No conformidades** 10.2, **Mejoras** 10.3 |
 | **Clientes** | **Pedidos y contratos** 8.2, **Cliente** 8.2, **Reclamaciones** 9.1.2, **Satisfacción** 9.1.2, **Metas de satisfacción** 9.1.2, **Análisis de satisfacción** 9.1.2 |
 | **Infraestructura** | **Infraestructura** 7.1.3, **Ambiente de los procesos** 7.1.4 |
-| **Personas y competencia** | **Roles y responsabilidades** 5.3, **Personas** 7.2, **Competencias requeridas** 7.2, **Matriz de competencias** 7.2, **Capacitaciones** 7.2, **Confirmaciones de lectura** 7.3, **Plan de comunicación** 7.4, **Recursos de capacitación** 7.1 |
+| **Personas y competencia** | **Roles y responsabilidades** 5.3, **Personas** 7.2, **Competencias requeridas** 7.2, **Matriz de competencias** 7.2, **Capacitaciones** 7.2, **Confirmaciones de lectura** 7.3, **Sensibilización** 7.3, **Plan de comunicación** 7.4, **Recursos de capacitación** 7.1 |
 | **Documentación** | **Documentos** 7.5 |
 | **Administración** | **Usuarios** 5.3 |
 | **Cuenta** | **Mi perfil** |
@@ -663,6 +664,7 @@ aprobar en cada módulo.
 | Competencia (requisitos, competencias acreditadas, matriz) | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar |
 | Capacitaciones | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar, crear, editar |
 | Confirmaciones de lectura | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar, crear, editar |
+| Sensibilización | Consultar, crear, editar y cerrar; eliminar borradores | Consultar, crear, editar y cerrar | Consultar, crear, editar y cerrar |
 | Plan de comunicación | Consultar, crear, editar, retirar, eliminar si no está citado | Consultar, crear, editar, retirar | Consultar |
 | Registro de comunicaciones | Consultar y registrar; nunca editar ni eliminar | Consultar y registrar; nunca editar ni eliminar | Consultar |
 | No conformidades | Consultar, crear, editar, eliminar; cancelar, cerrar, reabrir | Consultar, crear, editar; cancelar, cerrar | Consultar, crear, editar |
@@ -1111,6 +1113,43 @@ automática de comprensión, y no cambia la visibilidad del texto documental.
 Al actualizar PostgreSQL, la migración completa las categorías documentales
 que faltaban. Deshacerla elimina las confirmaciones, pero conserva los valores
 añadidos al enumerado nativo para no arriesgar los documentos existentes.
+
+## Sesiones de sensibilización
+
+**Sensibilización** (`/sensibilizacion/`), en **Personas y competencia**, registra
+las sesiones del apartado 7.3. Todos los roles consultan, crean, editan y cierran
+sesiones en la web; solo los administradores eliminan borradores. Cada cambio
+conserva autoría y auditoría, también los resultados de los asistentes.
+
+1. Pulse **+ Nueva sesión**, indique fecha y **Impartida por** (persona activa).
+2. Marque al menos un tema de la lista fija: a) política de la calidad;
+   b) objetivos pertinentes; c) contribución a la eficacia del SGC y beneficios
+   de mejorar el desempeño; d) implicaciones de incumplir sus requisitos.
+3. Seleccione al menos un asistente activo y, opcionalmente, revisiones
+   documentales exactas. Se admiten las mismas revisiones existentes que en
+   las confirmaciones de lectura; sus identificadores no dan acceso al texto.
+   Añada la evidencia o referencia, como un acta o una lista de asistencia.
+4. En la ficha, pulse **Registrar resultado** para cada asistente: **Comprende**
+   o **Requiere refuerzo**, comprobado mediante **Pregunta**, **Cuestionario** u
+   **Observación**. Si requiere refuerzo, indique la acción que se realizará.
+5. Pulse **Cerrar sesión**. Se exige evidencia, asistentes y un resultado
+   completo para cada uno. El cierre es irreversible: no se pueden editar ni
+   eliminar la sesión, asistentes, resultados, documentos ni foto de objetivos,
+   tampoco mediante MCP. Una sesión con refuerzo puede cerrarse si indica la acción.
+
+Si se trató b), el cierre copia los objetivos con estado **Activo** en ese
+momento: título, identificador, meta, unidad y sentido (mayor o igual / menor
+o igual). El modelo de objetivos no tiene código independiente. «Vigentes»
+significa aquí estado activo, sin filtrar por las fechas del periodo; no incluye
+alcanzados, no alcanzados ni cancelados. La foto se muestra en la ficha y no
+cambia al editar, cancelar o eliminar después un objetivo. Sin b), queda vacía.
+Las confirmaciones de lectura existentes no se modifican ni obtienen esta foto.
+
+La lista permite filtrar por estado y persona que impartió la sesión; los
+valores desconocidos se ignoran. Las personas y revisiones citadas no se pueden
+eliminar; las personas desactivadas posteriormente conservan sus citas históricas.
+El registro no evalúa automáticamente la comprensión ni custodia los archivos
+referenciados. El estado periódico por persona se incorporará en otra entrega.
 
 ## Control de documentos
 
