@@ -80,6 +80,28 @@ class MigrationsTestCase(unittest.TestCase):
             )
             return compare_metadata(context, db.metadata)
 
+    def test_public_policy_upgrade_downgrade_preserves_documents(self):
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='a8c0e2f4b6d9')
+            with db.engine.begin() as connection:
+                connection.execute(text("INSERT INTO documents (title, code, category) VALUES "
+                                        "('Policy', 'P-1', 'POLITICA_CALIDAD'), "
+                                        "('Manual', 'M-1', 'MANUAL_CALIDAD')"))
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([(False,), (False,)], self._rows(
+                'SELECT public_policy FROM documents ORDER BY id'))
+            with db.engine.begin() as connection:
+                connection.execute(text("UPDATE documents SET public_policy=true WHERE code='P-1'"))
+            with self.assertRaises(IntegrityError):
+                with db.engine.begin() as connection:
+                    connection.execute(text("UPDATE documents SET public_policy=true WHERE code='M-1'"))
+            self.assertEqual([], self._schema_differences())
+            downgrade(directory=MIGRATIONS_DIR, revision='a8c0e2f4b6d9')
+            self.assertNotIn('public_policy', {c['name'] for c in inspect(db.engine).get_columns('documents')})
+            self.assertEqual([('P-1',), ('M-1',)], self._rows('SELECT code FROM documents ORDER BY id'))
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
     def test_awareness_upgrade_downgrade_preserves_existing_records(self):
         with self.app.app_context():
             upgrade(directory=MIGRATIONS_DIR, revision='f7b9c1d3e5a8')

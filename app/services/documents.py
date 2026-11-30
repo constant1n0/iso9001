@@ -198,6 +198,42 @@ REQUIRED_ON_CREATE = frozenset({"title", "code", "category", "owner_id"})
 DUPLICATE_CODE = "Ya existe un documento con ese código."
 CODE_LOCKED = "El código de un documento no se puede cambiar una vez publicada una revisión."
 OWNER_REQUIRED = "El propietario del documento es obligatorio."
+PUBLIC_POLICY_CATEGORY = document_revisions.PUBLIC_POLICY_CATEGORY
+
+
+def set_public_policy(
+    session: Session, actor: Actor, document_id: int, enabled: bool,
+) -> Document:
+    """Administrator-only web opt-in, separate from putting a revision in force.
+
+    Keep the document lock, attribution and audit invariants of workflow writes.
+    The flag is deliberately absent from create/update payloads (including MCP).
+    """
+    return document_revisions.set_public_policy(session, actor, document_id, enabled)
+
+
+def public_policies(session: Session, *, document_id: int | None = None,
+                    revision_id: int | None = None) -> list[dict[str, Any]]:
+    """Anonymous read boundary: only explicitly published, active policies in force.
+
+    Project public text and download metadata, never return internal ORM objects.
+    Both the page and guessed attachment URLs use this same eligibility predicate.
+    """
+    revision = DocumentRevision
+    query = (select(Document.id.label('document_id'), Document.title,
+                    revision.id.label('revision_id'), revision.numero, revision.effective_from,
+                    revision.content, *(getattr(revision, name) for name in
+                    ('attachment_name', 'attachment_path', 'attachment_size',
+                     'attachment_sha256', 'attachment_mime')))
+             .join(revision, revision.document_id == Document.id)
+             .where(Document.public_policy.is_(True),
+                    Document.category == DocumentCategory.POLITICA_CALIDAD,
+                    Document.withdrawn_at.is_(None), revision.estado == EstadoRevision.vigente))
+    if document_id is not None:
+        query = query.where(Document.id == document_id)
+    if revision_id is not None:
+        query = query.where(revision.id == revision_id)
+    return [dict(row) for row in session.execute(query.order_by(Document.id)).mappings()]
 
 
 def _clean(
@@ -274,6 +310,9 @@ def update(
     if found.withdrawn_at is not None:
         raise ValidationError(document_revisions.WITHDRAWN)
     values = _clean(session, data, current=found)
+    if (found.public_policy and values.get('category', found.category)
+            is not DocumentCategory.POLITICA_CALIDAD):
+        raise ValidationError(PUBLIC_POLICY_CATEGORY)
     before = audit.snapshot(found)
     if all(getattr(found, key) == value for key, value in values.items()):
         return found

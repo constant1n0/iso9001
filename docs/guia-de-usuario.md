@@ -1275,6 +1275,36 @@ se muestra en modo de solo lectura y se rechaza cualquier cambio.
    fichero. La revisión 1 de un documento que nunca ha estado vigente no se
    puede descartar: dé de baja el documento.
 
+### Publicar la política para partes interesadas externas
+
+1. Cree un documento de categoría **Política de Calidad** y ponga su revisión
+   aprobada en **Vigente** siguiendo el flujo de revisiones.
+2. Como administrador, abra su ficha y pulse **Activar publicación pública** en
+   **Publicación externa**. Esta acción queda atribuida y auditada; no está
+   disponible para auditores, operativos ni MCP.
+3. Comparta la URL que muestra la ficha: `/politica-calidad`. No requiere inicio
+   de sesión y no incluye la navegación ni el menú de usuario internos.
+
+El público ve únicamente el título, número de revisión, fecha de entrada en
+vigor, texto y enlace de descarga del fichero de la revisión **Vigente** de las
+políticas cuya publicación se haya activado. No ve borradores, revisiones
+obsoletas, otros documentos, autores, aprobadores, notas internas ni auditoría.
+El fichero es exactamente el adjunto verificado de esa revisión; no se genera
+un PDF nuevo si no existe un adjunto.
+
+**Activar publicación pública** no pone en vigor un borrador: sin revisión
+vigente no se muestra ningún contenido. Una nueva revisión que entra en vigor
+sustituye automáticamente a la anterior en la página pública y su enlace de
+descarga anterior deja de estar disponible. **Desactivar publicación pública**
+retira el acceso público al texto y al fichero; la baja también los oculta. Las
+respuestas públicas no se almacenan en caché, aunque no se pueden retirar las
+copias que alguien ya haya descargado. Desactive la publicación antes de
+cambiar la categoría del documento. Cuando no hay políticas disponibles, la
+página muestra un mensaje neutro, sin indicar si existen políticas internas.
+
+La disponibilidad pública no registra por sí sola a quién se ha difundido la
+política ni acredita su comprensión.
+
 ### Ficheros adjuntos
 
 Cada revisión puede llevar un fichero: PDF, DOCX, XLSX u ODT.

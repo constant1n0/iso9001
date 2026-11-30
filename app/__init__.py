@@ -43,6 +43,7 @@ from .routes import (
     capacitacion_routes,
     satisfaccion_cliente_routes,
     document_routes,
+    public_policy_routes,
     user_routes,
     profile_routes,
     people_routes,
@@ -167,6 +168,8 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
     app.register_blueprint(capacitacion_routes.bp)
     app.register_blueprint(satisfaccion_cliente_routes.bp)
     app.register_blueprint(document_routes.bp)
+    # Existing login guards stay unchanged; public policy exposes only two read-only routes.
+    app.register_blueprint(public_policy_routes.bp)
     app.register_blueprint(user_routes.bp)
     app.register_blueprint(profile_routes.bp)
     app.register_blueprint(people_routes.bp)

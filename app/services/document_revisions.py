@@ -69,7 +69,7 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..models import (ATTACHMENT_COLUMNS, Document, DocumentRevision, EstadoRevision, RoleEnum,
+from ..models import (ATTACHMENT_COLUMNS, Document, DocumentCategory, DocumentRevision, EstadoRevision, RoleEnum,
                       awareness_revisions)
 from . import audit, fields, people, policy
 from .actor import Actor
@@ -88,6 +88,7 @@ WITHDRAW_ROLES = APPROVE_ROLES
 DRAFT_FIELDS = frozenset({"content", "change_summary", "author_id"})
 NEW_DRAFT_FIELDS = frozenset({"change_summary", "author_id"})  # the text is copied
 
+PUBLIC_POLICY_CATEGORY = "Solo se puede publicar en la página pública una política de calidad."
 DOCUMENT_NOT_FOUND = "Documento no encontrado."
 NOT_FOUND = "Revisión no encontrada."
 NOT_A_MAPPING = "Los datos deben ser un objeto con campos."
@@ -309,6 +310,29 @@ def publish(session: Session, actor: Actor, revision_id: int, *, today: date) ->
         _change(session, actor, previous, estado=R.obsoleto, obsolete_from=today)
     _change(session, actor, revision, estado=R.vigente, effective_from=today)
     return revision
+
+
+def set_public_policy(
+    session: Session, actor: Actor, document_id: int, enabled: bool,
+) -> Document:
+    """Administrator-only web opt-in; reuse workflow locking, attribution and audit.
+
+    Withdrawal hides the policy regardless of the flag; disabling remains possible.
+    A later revision in force is public automatically while the flag stays enabled.
+    """
+    _require_role(actor, APPROVE_ROLES)
+    if actor.channel != 'web':
+        raise PermissionDenied()
+    document = lock_document(session, document_id)
+    if document.category is not DocumentCategory.POLITICA_CALIDAD:
+        raise ValidationError(PUBLIC_POLICY_CATEGORY)
+    if type(enabled) is not bool:
+        raise ValidationError("El estado de publicación debe ser verdadero o falso.")
+    if enabled:
+        _ensure_active(document)
+    if document.public_policy != enabled:
+        _change(session, actor, document, public_policy=enabled)
+    return document
 
 
 def withdraw(

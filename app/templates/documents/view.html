@@ -61,6 +61,23 @@
     {% endif %}
 </article>
 
+{% if is_policy %}
+<article class="card">
+    <header class="card__header"><h2 class="card__title">Publicación externa</h2></header>
+    <div class="card__body">
+        {% if document.public_policy %}
+        <p>Publicada en la página pública: <a href="{{ url_for('public_policy.index') }}">{{ url_for('public_policy.index', _external=True) }}</a></p>
+        <p>Solo se muestra la revisión vigente. Sin revisión vigente, no se muestra ningún contenido.</p>
+        {% else %}
+        <p>No publicada en la página pública.</p>
+        {% endif %}
+        {% if may_publish_policy and (active or document.public_policy) %}
+        {{ action_form(url_for('document.set_publication', document_id=document.id, action='desactivar' if document.public_policy else 'activar'), 'Desactivar publicación pública' if document.public_policy else 'Activar publicación pública', '¿Cambiar la disponibilidad pública de la revisión vigente?') }}
+        {% endif %}
+    </div>
+</article>
+{% endif %}
+
 <article class="card">
     {% if vigente %}
     <header class="card__header">
