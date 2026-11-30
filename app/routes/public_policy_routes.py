@@ -18,14 +18,15 @@ def prevent_caching(response):
     return response
 
 
-@bp.get('')
+@bp.get('', provide_automatic_options=False)
 @limiter.limit('60 per minute')
 def index():
     """Minimal public page; absence says nothing about internal documents."""
     return render_template('public/policy.html', policies=documents.public_policies(db.session))
 
 
-@bp.get('/<int:document_id>/revisions/<int:revision_id>/attachment')
+@bp.get('/<int:document_id>/revisions/<int:revision_id>/attachment',
+        provide_automatic_options=False)
 @limiter.limit('60 per minute')
 def attachment(document_id, revision_id):
     """Guessing ids never bypasses the same public eligibility query as the page."""

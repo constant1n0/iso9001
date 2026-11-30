@@ -2573,7 +2573,7 @@ class Document(RecordMetadataMixin, db.Model):
 
     __tablename__ = 'documents'
     __table_args__ = (
-        db.CheckConstraint("NOT public_policy OR category = 'POLITICA_CALIDAD'",
+        db.CheckConstraint("NOT public_policy OR CAST(category AS TEXT) = 'POLITICA_CALIDAD'",
                            name='ck_documents_public_policy_category'),
     )
     public_policy = db.Column(db.Boolean, nullable=False, default=False,

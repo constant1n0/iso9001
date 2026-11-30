@@ -15,8 +15,10 @@ depends_on = None
 def upgrade():
     op.add_column('documents', sa.Column('public_policy', sa.Boolean(),
                                         nullable=False, server_default=sa.false()))
+    # Compare text so a fresh upgrade can add the enum label and this guard
+    # in one PostgreSQL transaction without using an uncommitted enum value.
     op.create_check_constraint('ck_documents_public_policy_category', 'documents',
-                               "NOT public_policy OR category = 'POLITICA_CALIDAD'")
+                               "NOT public_policy OR CAST(category AS TEXT) = 'POLITICA_CALIDAD'")
 
 
 def downgrade():

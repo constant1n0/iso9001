@@ -218,7 +218,11 @@ def public_policies(session: Session, *, document_id: int | None = None,
 
     Project public text and download metadata, never return internal ORM objects.
     Both the page and guessed attachment URLs use this same eligibility predicate.
+    Invalid ids return nothing before any query, using the shared database bounds.
     """
+    if any(value is not None and not people.is_db_id(value)
+           for value in (document_id, revision_id)):
+        return []
     revision = DocumentRevision
     query = (select(Document.id.label('document_id'), Document.title,
                     revision.id.label('revision_id'), revision.numero, revision.effective_from,

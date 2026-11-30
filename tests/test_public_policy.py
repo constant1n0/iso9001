@@ -1,5 +1,6 @@
 """Public quality policy: an explicit, read-only projection of current revisions."""
 import io
+from unittest.mock import patch
 
 from flask import url_for
 from alembic.script import ScriptDirectory
@@ -10,7 +11,7 @@ from test_document_files import PDF
 from test_document_screens import ADMIN, AUDITOR, OPERATIVO, R, ScreensBase
 
 from app.extensions import db
-from app.models import AuditLog, DocumentCategory
+from app.models import AuditLog, Document, DocumentCategory
 from app.services import audit, document_revisions, documents
 from app.services.actor import Actor
 from app.services.errors import PermissionDenied, ValidationError
@@ -238,6 +239,34 @@ class PublicPolicyTestCase(ScreensBase):
             self.assertEqual('nosniff', response.headers['X-Content-Type-Options'])
             self.assertIn("default-src 'self'", response.headers['Content-Security-Policy'])
         self.assertEqual(405, anonymous.post(PUBLIC).status_code)
+
+    def test_category_guard_compares_text_in_model_and_migration(self):
+        # Never coerce the literal to a just-added PostgreSQL enum value.
+        expected = "NOT public_policy OR CAST(category AS TEXT) = 'POLITICA_CALIDAD'"
+        constraint, = (constraint for constraint in Document.__table__.constraints
+                       if constraint.name == 'ck_documents_public_policy_category')
+        self.assertEqual(expected, str(constraint.sqltext))
+        scripts = ScriptDirectory(str(PROJECT_ROOT / 'migrations'))
+        migration = scripts.get_revision('b9d1f3a5c7e0').module
+        with patch.object(migration.op, 'add_column'), \
+                patch.object(migration.op, 'create_check_constraint') as create:
+            migration.upgrade()
+        create.assert_called_once_with('ck_documents_public_policy_category', 'documents', expected)
+
+    def test_invalid_attachment_ids_do_not_query_the_database(self):
+        anonymous = self.app.test_client()
+        for doc_id, rev_id in ((0, 1), (1, 0), (2**31, 1), (1, 2**31)):
+            with self.subTest(document=doc_id, revision=rev_id), \
+                    patch.object(db.session, 'execute', side_effect=AssertionError('Unexpected query')):
+                response = anonymous.get(self.attachment_url(doc_id, rev_id))
+                self.assertEqual((404, {'message': 'Recurso no encontrado'}),
+                                 (response.status_code, response.get_json()))
+
+    def test_only_public_endpoints_reject_automatic_options(self):
+        anonymous = self.app.test_client()
+        for url in (PUBLIC, self.attachment_url(999999, 999999)):
+            self.assertEqual(405, anonymous.options(url).status_code)
+        self.assertEqual(200, anonymous.options('/documents/').status_code)
 
     def test_migration_has_one_head_and_the_requested_parent(self):
         scripts = ScriptDirectory(str(PROJECT_ROOT / 'migrations'))
