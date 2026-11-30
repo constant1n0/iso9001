@@ -132,4 +132,30 @@
     </ul>
     {% else %}{{ empty_state('Sin confirmaciones de lectura.') }}{% endif %}
 </section>
+{% if awareness_status %}
+<section aria-labelledby="sensibilizacion">
+    <div class="section-header">
+        <h2 id="sensibilizacion">Sensibilización · 7.3</h2>
+        <a class="btn btn--sm" href="{{ url_for('awareness.coverage') }}">Estado por persona</a>
+    </div>
+    <p><span class="badge badge--{{ 'warn' if awareness_status.reason else 'ok' }}">{{ awareness_states[awareness_status.status] }}</span>
+        {% if awareness_status.reason %} · {{ awareness_reasons[awareness_status.reason] }}{% endif %}
+        {% if awareness_status.latest_session %}
+        · Última sesión cerrada:
+        <a href="{{ url_for('awareness.show_session', session_id=awareness_status.latest_session.id) }}">{{ awareness_status.latest_session.fecha.strftime('%d/%m/%Y') }}</a>
+        · {{ awareness_status.result.value }}
+        {% endif %}
+    </p>
+    {% if awareness_history %}
+    <ul class="list">
+        {% for session, result in awareness_history %}
+        <li class="list__item">
+            <a class="list__primary" href="{{ url_for('awareness.show_session', session_id=session.id) }}">{{ session.fecha.strftime('%d/%m/%Y') }} · {{ session.state.value }}</a>
+            <span class="list__secondary">{{ result.value if result else 'Sin resultado' }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}{{ empty_state('Sin sesiones de sensibilización.') }}{% endif %}
+</section>
+{% endif %}
 {% endblock %}

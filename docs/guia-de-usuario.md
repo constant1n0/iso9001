@@ -902,7 +902,8 @@ cuenta.
 - **Filtros de la lista**: **Nombre**, **Estado** (**Todas**, **Activas**,
   **Inactivas**) y **Rol**.
 - **La página de una persona** muestra sus datos, sus roles y las
-  **Competencias acreditadas** y sus **Confirmaciones de lectura**.
+  **Competencias acreditadas**, sus **Confirmaciones de lectura** y su estado
+  e historial de **Sensibilización · 7.3**.
 - **Eliminación**: no se puede eliminar una persona que citan otros registros
   (una no conformidad, una acción, una auditoría, un documento, una revisión,
   un proceso del que es responsable, etc.): **No se puede eliminar una persona
@@ -1149,7 +1150,44 @@ La lista permite filtrar por estado y persona que impartió la sesión; los
 valores desconocidos se ignoran. Las personas y revisiones citadas no se pueden
 eliminar; las personas desactivadas posteriormente conservan sus citas históricas.
 El registro no evalúa automáticamente la comprensión ni custodia los archivos
-referenciados. El estado periódico por persona se incorporará en otra entrega.
+referenciados.
+
+### Estado por persona
+
+Desde la lista de sesiones, pulse **Estado por persona** (`/sensibilizacion/estado`).
+Todos los roles consultan esta lista de personas activas, ordenada por nombre:
+última sesión **cerrada** a la que asistió cada persona (fecha y enlace), su
+resultado, estado y motivo pendiente. Impartir una sesión sin asistir no cuenta.
+La última es la de fecha más reciente; en empates, la de mayor identificador.
+Los borradores no cuentan, aunque tengan resultados.
+
+| Estado | Motivo |
+|---|---|
+| **Pendiente** | **Sin sesión**: no tiene ninguna sesión cerrada como asistente |
+| **Pendiente** | **Requiere refuerzo**: ese es su resultado en la última sesión cerrada |
+| **Pendiente** | **Antigüedad mayor que la periodicidad**: la última sesión cerrada es anterior a la fecha límite |
+| **Al día** | Su última sesión cerrada tiene resultado **Comprende** y no es anterior a la fecha límite |
+
+Si coinciden refuerzo y antigüedad, se muestra **Requiere refuerzo**. Una nueva
+sesión cerrada con resultado **Comprende** y dentro del plazo deja a la persona
+al día. Filtre por **Estado** y **Motivo pendiente** y pulse **Buscar**; ambos
+se combinan y los valores desconocidos se ignoran. **Limpiar** restaura la lista.
+La página de cada persona muestra también su estado y sus sesiones con fecha,
+estado, resultado y enlace, incluidos los borradores identificados como tales.
+Las personas inactivas conservan esa información en su ficha, pero no aparecen
+en la lista de cobertura. Consultar estas pantallas no modifica registros.
+
+**Periodicidad del servidor:** `AWARENESS_PERIOD_MONTHS` es un entero positivo,
+con valor predeterminado **12**, definido en `app/config.py`. La administración
+puede establecerlo mediante la variable de entorno del mismo nombre antes de
+iniciar la aplicación; no se cambia desde estas pantallas. Ambas consultan el
+mismo ajuste. La fecha límite es hoy en la zona horaria de la organización menos
+ese número de **meses naturales**, ajustando al último día del mes de destino
+si no existe el día original. Una sesión en la fecha límite sigue al día;
+solo una anterior está pendiente por antigüedad. Por ejemplo, el 30/11/2026,
+con 12 meses, el límite es 30/11/2025; con 9 meses, es 28/02/2026. El 29/02/2024,
+con 12 meses, es 28/02/2023. La organización determina una periodicidad adecuada,
+realiza las sesiones, comprueba la comprensión y custodia la evidencia referenciada.
 
 ## Control de documentos
 

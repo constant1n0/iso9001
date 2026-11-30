@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_partials/ui.html" import page_header, empty_state %}
+{% block title %}Estado de sensibilización{% endblock %}
+{% block crumb %}Personas y competencia · Sensibilización{% endblock %}
+{% block content %}
+{% call page_header('Cláusula 7.3 · Personas activas', 'Estado de sensibilización') %}
+    <a class="btn" href="{{ url_for('awareness.list_sessions') }}">Sesiones de sensibilización</a>
+{% endcall %}
+<p>Periodicidad: {{ period_months }} meses. Solo cuenta la última sesión cerrada de cada persona. Una sesión en la fecha límite sigue al día; una anterior queda pendiente.</p>
+<form method="get" class="filters__body">
+    <div class="field">
+        <label for="status">Estado</label>
+        <select name="status" id="status">
+            <option value="">Todos</option>
+            {% for key, label in states.items() %}
+            <option value="{{ key }}"{% if filters.status == key %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="field">
+        <label for="reason">Motivo pendiente</label>
+        <select name="reason" id="reason">
+            <option value="">Todos los motivos</option>
+            {% for key, label in reasons.items() %}
+            <option value="{{ key }}"{% if filters.reason == key %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <button class="btn" type="submit">Buscar</button>
+    <a class="btn" href="{{ url_for('awareness.coverage') }}">Limpiar</a>
+</form>
+{% if rows %}
+<div class="table-wrap">
+    <table>
+        <thead><tr>
+            <th scope="col">Persona</th>
+            <th scope="col">Última sesión cerrada</th>
+            <th scope="col">Resultado</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Motivo pendiente</th>
+        </tr></thead>
+        <tbody>
+        {% for row in rows %}
+            <tr>
+                <td><a href="{{ url_for('people.show_person', person_id=row.person.id) }}">{{ row.person.nombre }}</a></td>
+                <td>{% if row.latest_session %}<a href="{{ url_for('awareness.show_session', session_id=row.latest_session.id) }}">{{ row.latest_session.fecha.strftime('%d/%m/%Y') }}</a>{% else %}—{% endif %}</td>
+                <td>{{ row.result.value if row.result else '—' }}</td>
+                <td><span class="badge badge--{{ 'warn' if row.reason else 'ok' }}">{{ states[row.status] }}</span></td>
+                <td>{{ reasons.get(row.reason, '—') }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+{{ empty_state('No hay personas activas con los filtros seleccionados.') }}
+{% endif %}
+{% endblock %}
