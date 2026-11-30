@@ -195,7 +195,9 @@ def view_document(document_id: int) -> ResponseReturnValue:
         pendiente=document_revisions.in_preparation(db.session, actor, document.id),
         personas=people.names(db.session, actor, cited),
         overdue=_overdue(document, local_today()), may_approve=may_approve(),
-        may_withdraw=may_withdraw(), accept=document_files.ACCEPT,
+        may_withdraw=may_withdraw(), is_policy=document.category is DocumentCategory.POLITICA_CALIDAD,
+        may_publish_policy=actor.role in document_revisions.APPROVE_ROLES,
+        accept=document_files.ACCEPT,
         human_size=document_files.human_size,
         max_size=document_files.human_size(current_app.config['DOCUMENT_MAX_BYTES']))
 
@@ -375,6 +377,18 @@ def publish_revision(document_id: int, revision_id: int) -> ResponseReturnValue:
     return _back_to(document_id)
 
 
+@bp.route('/<int:document_id>/publicacion/<any(activar, desactivar):action>', methods=['POST'])
+@login_required
+@require_permission('update', 'documents')
+def set_publication(document_id: int, action: str) -> ResponseReturnValue:
+    """Explicit, CSRF-protected administrator opt-in to anonymous publication."""
+    if saved(lambda: documents.set_public_policy(
+            db.session, current_actor(), document_id, action == 'activar')):
+        flash('Publicación pública activada.' if action == 'activar'
+              else 'Publicación pública desactivada.', 'success')
+    return _back_to(document_id)
+
+
 @bp.route('/<int:document_id>/withdraw', methods=['GET', 'POST'])
 @login_required
 @require_permission('update', 'documents')
@@ -522,6 +536,16 @@ def download_attachment(document_id, revision_id):
     are served from the file's size on disk. Drafts are never stored by caches.
     """
     revision = _revision_of(current_actor(), document_id, revision_id)
+    return send_revision_attachment(revision)
+
+
+def send_revision_attachment(revision, *, public=False):
+    """Serve the verified stored attachment identically on both reading surfaces.
+
+    Public responses must be re-authorized even after unpublication, so never cache.
+    Upload validation establishes the checksum and content type; paths are opened
+    through the storage service's no-traversal, no-symlink boundary.
+    """
     if revision.attachment_path is None:
         abort(404)
     try:
@@ -540,7 +564,7 @@ def download_attachment(document_id, revision_id):
         response.headers['Content-Disposition'] = document_files.content_disposition(
             revision.attachment_name)
         response.headers['X-Content-Type-Options'] = 'nosniff'
-        frozen = revision.estado in document_revisions.FROZEN_STATES
+        frozen = not public and revision.estado in document_revisions.FROZEN_STATES
         response.headers['Cache-Control'] = 'private, no-cache' if frozen else 'no-store'
         # send_file cannot serve ranges of an open file: it does not know its size
         return response.make_conditional(request, accept_ranges=True, complete_length=size)

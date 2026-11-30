@@ -842,8 +842,11 @@ Documentos (cláusula 7.5 de ISO 9001):
   campo escribible, `qms_modules` muestra `create` y `update` como falsos para
   todos los roles, y `qms_create` y `qms_update` se rechazan. El flujo de
   revisiones, los ficheros adjuntos y la baja solo están en la web.
+  `public_policy` indica la activación de la página pública de la política;
+  tampoco es escribible: solo un administrador puede activarla o desactivarla
+  desde la ficha web. No cambia la lectura autenticada del módulo.
 - Un registro tiene los campos propios del documento (`code`, `title`,
-  `category`, `owner_id`, `next_review_date` y los campos `withdrawn_*`)
+  `category`, `owner_id`, `next_review_date`, `public_policy` y los campos `withdrawn_*`)
   además de `effective_revision`: la revisión vigente (`numero`, `content`,
   `effective_from`, `legacy_version`), o `null` cuando no hay ninguna. Los
   borradores, las revisiones pendientes de aprobación y las revisiones

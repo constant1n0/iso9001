@@ -1,0 +1,18 @@
+{% extends 'public/base.html' %}
+{% block content %}
+<h1>Política de calidad</h1>
+{% for policy in policies %}
+<article class="card">
+    <header class="card__header"><h2>{{ policy.title }}</h2></header>
+    <div class="card__body">
+        <p>Revisión {{ policy.numero }} · En vigor desde {{ policy.effective_from.strftime('%d/%m/%Y') if policy.effective_from else '—' }}</p>
+        <p class="document-text">{{ policy.content }}</p>
+        {% if policy.attachment_path %}
+        <a href="{{ url_for('public_policy.attachment', document_id=policy.document_id, revision_id=policy.revision_id) }}">Descargar fichero adjunto</a>
+        {% endif %}
+    </div>
+</article>
+{% else %}
+<p>No hay una política de calidad disponible en esta página.</p>
+{% endfor %}
+{% endblock %}
