@@ -59,7 +59,7 @@ from ..forms import (CHOOSE_PERSON, ApproveRevisionForm, DocumentForm, DraftRevi
                      NewDocumentForm, NewRevisionForm, RejectRevisionForm,
                      WithdrawDocumentForm, person_choices)
 from ..models import Document, DocumentCategory, DocumentRevision, EstadoRevision
-from ..services import document_files, document_revisions, documents, people
+from ..services import communication_log, document_files, document_revisions, documents, people
 from ..services.actor import Actor
 from ..services.errors import NotFound, PermissionDenied, ValidationError
 from ..utils import security_logger
@@ -196,6 +196,8 @@ def view_document(document_id: int) -> ResponseReturnValue:
         personas=people.names(db.session, actor, cited),
         overdue=_overdue(document, local_today()), may_approve=may_approve(),
         may_withdraw=may_withdraw(), is_policy=document.category is DocumentCategory.POLITICA_CALIDAD,
+        disseminations=communication_log.disseminations(db.session, actor, document_id=document.id)
+            if document.category is DocumentCategory.POLITICA_CALIDAD else [],
         may_publish_policy=actor.role in document_revisions.APPROVE_ROLES,
         accept=document_files.ACCEPT,
         human_size=document_files.human_size,

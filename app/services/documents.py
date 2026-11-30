@@ -51,7 +51,7 @@ from sqlalchemy import exists, false, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..models import Document, DocumentCategory, DocumentRevision, EstadoRevision
+from ..models import CommunicationLog, Document, DocumentCategory, DocumentRevision, EstadoRevision
 from . import audit, crud, document_revisions, fields, people, policy
 from .actor import Actor
 from .attribution import stamp_created, stamp_updated
@@ -317,6 +317,11 @@ def update(
     if (found.public_policy and values.get('category', found.category)
             is not DocumentCategory.POLITICA_CALIDAD):
         raise ValidationError(PUBLIC_POLICY_CATEGORY)
+    if (values.get('category', found.category) is not found.category
+            and session.scalar(select(exists().where(
+                CommunicationLog.policy_revision_id == DocumentRevision.id,
+                DocumentRevision.document_id == found.id)))):
+        raise ValidationError('Una política citada en comunicaciones registradas no puede cambiar de categoría.')
     before = audit.snapshot(found)
     if all(getattr(found, key) == value for key, value in values.items()):
         return found

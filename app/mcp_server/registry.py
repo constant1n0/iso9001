@@ -1069,12 +1069,19 @@ _MODULES = (
         _f('communicator_id', 'integer', True, note='Actual communicator (personas), active when selected.'),
         _f('channel', 'enum', True, members=CommunicationChannel),
         _f('channel_detail'), _f('audience_text'), _f('summary'),
+        _f('policy_revision_id', 'integer', note=(
+            'Optional exact POLITICA_CALIDAD revision; effective_from <= date < obsolete_from '
+            '(if obsolete). Pending revisions and unknown effective dates are refused. Creation only.')),
+        _f('stakeholder_ids', 'integer_list', note=(
+            'Actual interested party recipients (partes_interesadas), chosen at creation only; '
+            'independent of planned recipients.')),
         _f('evidence', required=True, note='Minutes, email reference or attendance list; not a file upload.'),
         _f('next_date', 'date', True, note=(
             'New plan next date, strictly after date; updated and audited in the same transaction. '
             'Never calculated. Immutable evidence: updates and deletion are refused.')),
     ), (_f('plan_id', 'integer'), _f('communicator_id', 'integer'),
-        _f('date_from', 'date'), _f('date_to', 'date'))),
+        _f('date_from', 'date'), _f('date_to', 'date')),
+        extras=lambda row: {'stakeholder_ids': row.stakeholder_ids}),
     Module('knowledge', 'Organizational knowledge and lessons', Resource.KNOWLEDGE,
            _DatedLists(knowledge.items), (
         _f('kind', 'enum', True, members=KnowledgeType),

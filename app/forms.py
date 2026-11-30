@@ -316,6 +316,10 @@ class CommunicationLogForm(BaseForm):
     channel_detail = TextAreaField('Detalle del canal utilizado')
     audience_text = TextAreaField('Destinatarios de la comunicación')
     summary = TextAreaField('Resumen de lo comunicado')
+    policy_revision_id = SelectField('Revisión de la política difundida (opcional)',
+                                    coerce=optional_id, choices=[])
+    stakeholder_ids = SelectMultipleField('Partes interesadas que recibieron la comunicación',
+                                         coerce=int, choices=[])
     evidence = TextAreaField('Evidencia o referencia', validators=[DataRequired()])
     next_date = DateField('Nueva próxima fecha', validators=[DataRequired()])
     submit = SubmitField('Registrar comunicación')

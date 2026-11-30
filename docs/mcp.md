@@ -413,7 +413,24 @@ de equipos. No hay herramienta de eliminación.
   (texto no vacío: acta, correo o lista de asistencia) y `next_date` (YYYY-MM-DD,
   estrictamente posterior a `date`).
 - Opcionales: `channel_detail`, `audience_text` (destinatarios reales, texto
-  libre) y `summary`. MCP no copia valores del plan: indica los datos reales.
+  libre), `summary`, `policy_revision_id` y `stakeholder_ids`. MCP no copia
+  valores del plan: indica los datos reales.
+- `policy_revision_id` es el id entero de una revisión exacta de categoría
+  `POLITICA_CALIDAD` (o `null`/omitido sin cita). Debe haber estado vigente en
+  `date`: `effective_from ≤ date < obsolete_from`, sin límite superior si no
+  tiene fecha de obsolescencia. Se incluyen la entrada en vigor y se excluyen
+  la obsolescencia o retirada. Se rechazan otras categorías, borradores,
+  revisiones en revisión/aprobadas y fechas fuera del intervalo, incluso si
+  la revisión es la actual. Una revisión sin fecha de entrada en vigor no es
+  válida. Una revisión obsoleta sí es válida para una fecha histórica de vigencia.
+- `stakeholder_ids` nombra los destinatarios reales del registro 4.2
+  (`partes_interesadas`), independientemente de los del plan. Se omite o usa
+  `[]` para ninguno; duplicados se ignoran y la respuesta devuelve ids únicos
+  ordenados. Se rechazan `null`, ids desconocidos y valores no enteros, como
+  en los destinatarios del plan. Ambos campos se fijan solo al crear y se
+  incluyen en la auditoría; revisiones y partes citadas tienen FK RESTRICT.
+  La ficha web de la política lista sus difusiones y cada parte interesada
+  ve las que citan una revisión y la nombran como destinataria.
 - `next_date` actualiza la próxima fecha del plan y queda también en la
   evidencia. El cambio del plan y la creación se auditan y confirman juntos;
   no se recalcula por frecuencia. Un rechazo no cambia datos ni auditoría.
@@ -429,6 +446,17 @@ Ejemplo de `qms_create` del registro (el plan 1 y la persona activa 1 deben exis
 ```json
 {"module": "communication_log", "data": {"plan_id": 1, "date": "2020-01-02", "communicator_id": 1, "channel": "reunion", "audience_text": "Personal del taller", "evidence": "Acta M-1", "next_date": "2020-07-19"}}
 ```
+
+Para difundir la política, crea o reutiliza un plan `scope: "externa"` con
+`title: "política de la calidad"`. Ejemplo del registro con cita y destinatarios
+(la revisión 3 debe haber estado vigente el 02/01/2020 y la parte 2 debe existir):
+
+```json
+{"module": "communication_log", "data": {"plan_id": 1, "date": "2020-01-02", "communicator_id": 1, "channel": "correo", "policy_revision_id": 3, "stakeholder_ids": [2], "evidence": "Correo de difusión P-1", "next_date": "2020-07-19"}}
+```
+
+MCP no publica ni modifica revisiones de documentos; utiliza el id de la revisión
+controlada existente. La cita no activa la publicación pública ni envía nada.
 
 Ejemplo de `qms_create` del plan (la persona 1 debe existir y estar activa):
 

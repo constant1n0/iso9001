@@ -1,6 +1,6 @@
 {% for row in history %}
-<article class="card">
-    <h3>{{ row.date.strftime('%d/%m/%Y') }} · {{ names.get(row.communicator_id, '—') }}</h3>
+<article class="card" id="communication-{{ row.id }}">
+    <h3><a href="{{ url_for('communication.show_log', log_id=row.id) }}">{{ row.date.strftime('%d/%m/%Y') }}</a> · {{ names.get(row.communicator_id, '—') }}</h3>
     {% if titles is defined %}
     <p><a href="{{ url_for('communication.show_item', item_id=row.plan_id) }}">{{ titles.get(row.plan_id, '—') }}</a></p>
     {% endif %}
@@ -8,6 +8,13 @@
         <dt>Canal utilizado</dt><dd>{{ row.channel.value }}</dd>
         <dt>Detalle del canal utilizado</dt><dd>{{ row.channel_detail or '—' }}</dd>
         <dt>Destinatarios de la comunicación</dt><dd>{{ row.audience_text or '—' }}</dd>
+        {% if row.policy_revision %}
+        <dt>Política difundida</dt><dd><a href="{{ url_for('document.view_document', document_id=row.policy_revision.document_id) }}">{{ row.policy_revision.document.code }} · Revisión {{ row.policy_revision.numero }}</a></dd>
+        {% endif %}
+        {% if row.stakeholders %}
+        <dt>Partes interesadas destinatarias reales</dt>
+        <dd>{% for party in row.stakeholders %}<a href="{{ url_for('parte_interesada.ver_parte_interesada', id=party.id_interesado) }}">{{ party.nombre }}</a>{{ ', ' if not loop.last }}{% endfor %}</dd>
+        {% endif %}
         <dt>Resumen de lo comunicado</dt><dd class="document-text">{{ row.summary or '—' }}</dd>
         <dt>Evidencia o referencia</dt><dd class="document-text">{{ row.evidence }}</dd>
         <dt>Nueva próxima fecha indicada</dt><dd>{{ row.next_date.strftime('%d/%m/%Y') }}</dd>

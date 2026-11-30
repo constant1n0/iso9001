@@ -270,7 +270,8 @@ class PublicPolicyTestCase(ScreensBase):
 
     def test_migration_has_one_head_and_the_requested_parent(self):
         scripts = ScriptDirectory(str(PROJECT_ROOT / 'migrations'))
-        self.assertEqual(['b9d1f3a5c7e0'], scripts.get_heads())
+        self.assertEqual(['c0e2f4a6b8d1'], scripts.get_heads())
+        self.assertEqual('b9d1f3a5c7e0', scripts.get_revision('c0e2f4a6b8d1').down_revision)
         self.assertEqual('a8c0e2f4b6d9', scripts.get_revision('b9d1f3a5c7e0').down_revision)
 
     def test_published_policy_without_attachment_has_no_download(self):
