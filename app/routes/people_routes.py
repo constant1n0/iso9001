@@ -36,15 +36,16 @@ with the competence screens.
 from collections.abc import Callable, Iterable
 from typing import Any, TypeVar
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 from flask.typing import ResponseReturnValue
 from flask_login import login_required
 from flask_wtf import FlaskForm
 
+from ..audit_notifications import local_today
 from ..extensions import db
 from ..forms import PersonForm, role_choices, user_choices
 from ..models import Person, RolResponsabilidad
-from ..services import competence, crud, people, read_confirmations, roles_responsibilities, users
+from ..services import awareness, competence, crud, people, read_confirmations, roles_responsibilities, users
 from ..services.actor import Actor
 from ..services.errors import Conflict, ValidationError
 from ..utils.permissions import can, require_permission
@@ -148,9 +149,17 @@ def show_person(person_id: int) -> ResponseReturnValue:
     person = people.get(db.session, actor, person_id)
     records = competence.records.list_(db.session, actor, persona_id=person.id)
     confirmaciones = read_confirmations.list_(db.session, actor, persona_id=person.id)
+    awareness_status, awareness_history = None, []
+    if can('read', 'awareness'):
+        awareness_status, awareness_history = awareness.person_status(
+            db.session, actor, person.id, today=local_today(),
+            period_months=current_app.config['AWARENESS_PERIOD_MONTHS'])
     return render_template('people/detail.html', person=person, records=records,
                            confirmaciones=confirmaciones, requirements=requirement_labels(actor),
-                           usernames=_usernames(actor))
+                           usernames=_usernames(actor), awareness_status=awareness_status,
+                           awareness_history=awareness_history,
+                           awareness_states=awareness.COVERAGE_STATES,
+                           awareness_reasons=awareness.COVERAGE_REASONS)
 
 
 @bp.route('/nueva', methods=['GET', 'POST'])

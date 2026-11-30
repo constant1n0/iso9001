@@ -9,14 +9,17 @@ The parent row serializes every write, including attendee/result changes, with
 fresh relationship reads after locking. Validation finishes before any mutation.
 Services flush and audit but never commit; adapters own the transaction.
 """
+from calendar import monthrange
 from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import date
 from functools import partial
 
 from sqlalchemy import select
 
 from ..models import (
     AwarenessAttendee, AwarenessMethod, AwarenessResult, AwarenessSession, AwarenessState,
-    DocumentRevision, EstadoObjetivo, ObjetivoCalidad,
+    DocumentRevision, EstadoObjetivo, ObjetivoCalidad, Person,
 )
 from . import audit, crud, fields, people, policy, read_confirmations
 from .attribution import stamp_created, stamp_updated
@@ -93,6 +96,90 @@ def list_page(session, actor, *, state=None, presenter_id=None,
               page=1, per_page=crud.DEFAULT_PER_PAGE):
     return crud.list_page(SPEC, session, actor, _conditions(state, presenter_id),
                           page=page, per_page=per_page)
+
+
+COVERAGE_STATES = {'pendiente': 'Pendiente', 'al_dia': 'Al día'}
+COVERAGE_REASONS = {
+    'sin_sesion': 'Sin sesión',
+    'requiere_refuerzo': 'Requiere refuerzo',
+    'antiguedad': 'Antigüedad mayor que la periodicidad',
+}
+
+
+@dataclass(frozen=True)
+class PersonStatus:
+    person: Person
+    latest_session: AwarenessSession | None
+    result: AwarenessResult | None
+    status: str
+    reason: str | None
+
+
+def _cutoff(today, period_months):
+    """Subtract calendar months, clamping to the last day of the target month."""
+    if type(period_months) is not int or period_months < 1:
+        raise ValueError('AWARENESS_PERIOD_MONTHS must be a positive integer.')
+    index = today.year * 12 + today.month - 1 - period_months
+    year, month = divmod(index, 12)
+    return date(year, month + 1, min(today.day, monthrange(year, month + 1)[1]))
+
+
+def _person_status(person, latest, cutoff):
+    row, result = latest if latest else (None, None)
+    if row is None:
+        reason = 'sin_sesion'
+    elif result is AwarenessResult.requiere_refuerzo:
+        reason = 'requiere_refuerzo'
+    elif row.fecha < cutoff:
+        reason = 'antiguedad'
+    else:
+        reason = None
+    return PersonStatus(person, row, result, 'pendiente' if reason else 'al_dia', reason)
+
+
+def _attendance_history(session, person_ids, *, closed_only=False):
+    query = select(AwarenessSession, AwarenessAttendee.persona_id, AwarenessAttendee.result).join(
+        AwarenessAttendee, AwarenessAttendee.session_id == AwarenessSession.id
+    ).where(AwarenessAttendee.persona_id.in_(person_ids))
+    if closed_only:
+        query = query.where(AwarenessSession.state == AwarenessState.cerrada)
+    return session.execute(query.order_by(*SPEC.order_by))
+
+
+def coverage(session, actor, *, today, period_months=12, status=None, reason=None):
+    """Read-only coverage of active people, in the people register's order.
+
+    Adapters pass the local date and AWARENESS_PERIOD_MONTHS from app config.
+    Only closed attendance counts, newest session date then highest id wins.
+    The exact cutoff date is current; strictly older is pending. Reinforcement
+    takes precedence over age when both apply. Unknown filters are ignored.
+    """
+    policy.require(actor, Action.READ, Resource.AWARENESS)
+    cutoff = _cutoff(today, period_months)
+    persons = people.list_(session, actor, activo=True)
+    latest = {}
+    if persons:
+        for row, pid, result in _attendance_history(session, [p.id for p in persons], closed_only=True):
+            latest.setdefault(pid, (row, result))
+    rows = [_person_status(person, latest.get(person.id), cutoff) for person in persons]
+    return [row for row in rows
+            if (status not in COVERAGE_STATES or row.status == status)
+            and (reason not in COVERAGE_REASONS or row.reason == reason)]
+
+
+def person_status(session, actor, person_id, *, today, period_months=12):
+    """One person's status and attendance history, including labelled drafts.
+
+    Inactive people retain their history on their own page but are excluded
+    from coverage. A draft never replaces the latest closed attendance.
+    """
+    policy.require(actor, Action.READ, Resource.AWARENESS)
+    person = people.get(session, actor, person_id)
+    cutoff = _cutoff(today, period_months)
+    history = [(row, result) for row, _, result in _attendance_history(session, [person.id])]
+    latest = next(((row, result) for row, result in history
+                   if row.state is AwarenessState.cerrada), None)
+    return _person_status(person, latest, cutoff), history
 
 
 def details(row):

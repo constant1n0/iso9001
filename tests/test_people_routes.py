@@ -125,6 +125,21 @@ class PeopleAccessTestCase(PeopleRoutesBase):
     """Who may do what is pinned per endpoint in test_access_characterization, and
     the list controls and navigation per role in test_ui_permissions."""
 
+    def test_person_without_awareness_sessions_keeps_existing_content(self) -> None:
+        role = self.add_role("Calidad")
+        person_id = self.add_person(email="ana@example.com", rol_ids=[role],
+                                    notas="Responsable de turno")
+        html = self.page(f"{BASE}/{person_id}")
+        for text in ("Ana Pérez", "ana@example.com", "Calidad", "Responsable de turno",
+                     "Datos", "Roles", "Activo", "Sin competencias acreditadas.",
+                     "Sin confirmaciones de lectura."):
+            self.assertIn(text, html)
+        for link in (f'href="{BASE}/{person_id}/editar"',
+                     f'action="{BASE}/{person_id}/eliminar"',
+                     f'href="/competencias/personas/{person_id}/nueva"',
+                     f'href="/confirmaciones/nueva?persona_id={person_id}"'):
+            self.assertIn(link, html)
+
     def test_the_detail_page_controls_follow_the_role(self) -> None:
         ana = self.add_person()
         for role, write, delete in ((ADMIN, True, True), (AUDITOR, True, False),

@@ -4,6 +4,7 @@
 {% block crumb %}Personas y competencia · Sensibilización{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 7.3 · Toma de conciencia', 'Sensibilización') %}
+<a class="btn" href="{{ url_for('awareness.coverage') }}">Estado por persona</a>
 {% if can('create', 'awareness') %}<a class="btn btn--primary" href="{{ url_for('awareness.new_session') }}">+ Nueva sesión</a>{% endif %}
 {% endcall %}
 <form method="get" class="filters__body">

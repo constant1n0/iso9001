@@ -1,5 +1,5 @@
 """Spanish awareness screens; all writes go through the aggregate service."""
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import login_required
 from wtforms import SelectMultipleField
 
@@ -75,6 +75,23 @@ def list_sessions():
     return render_template('awareness/list.html', sessions=rows, filters=filters, states=AwarenessState,
         people=people.list_(db.session, current_actor()), page=page, per_page=per_page, total=total,
         names=people.names(db.session, current_actor(), [r.presenter_id for r in rows]))
+
+
+@bp.get('/estado')
+@login_required
+@require_permission('read', 'awareness')
+def coverage():
+    filters = dict(status=request.args.get('status'), reason=request.args.get('reason'))
+    if filters['status'] not in awareness.COVERAGE_STATES:
+        filters['status'] = None
+    if filters['reason'] not in awareness.COVERAGE_REASONS:
+        filters['reason'] = None
+    period = current_app.config['AWARENESS_PERIOD_MONTHS']
+    rows = awareness.coverage(db.session, current_actor(), today=local_today(),
+                              period_months=period, **filters)
+    return render_template('awareness/coverage.html', rows=rows, filters=filters,
+                           states=awareness.COVERAGE_STATES, reasons=awareness.COVERAGE_REASONS,
+                           period_months=period)
 
 
 @bp.route('/nueva', methods=['GET', 'POST'])

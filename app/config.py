@@ -115,6 +115,11 @@ class Config:
     # Mensajes de validación de WTForms en español (ver forms.BaseForm)
     WTF_I18N_ENABLED = False
 
+    # Awareness coverage (7.3): pending when the latest closed session is
+    # strictly older than this many calendar months before the local date.
+    # Positive integer; default 12. Configure via the environment at start-up.
+    AWARENESS_PERIOD_MONTHS = int(os.environ.get('AWARENESS_PERIOD_MONTHS', '12'))
+
     # Zona horaria para fechas locales y tareas programadas
     APP_TIMEZONE = os.environ.get('APP_TIMEZONE', 'Europe/Madrid')
 
