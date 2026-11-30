@@ -2199,7 +2199,8 @@ class CommunicationChannel(enum.Enum):
     otro = 'otro'
 
 
-def _communication_association(name: str, target: str) -> db.Table:
+def _communication_association(name: str, target: str, *,
+                               source: str = 'communication_plan.id') -> db.Table:
     """One-way audience citations with indexed, restrictive foreign keys."""
     return db.Table(
         name,
@@ -2207,7 +2208,7 @@ def _communication_association(name: str, target: str) -> db.Table:
         db.Column('target_id', db.Integer, nullable=False),
         db.PrimaryKeyConstraint('communication_id', 'target_id', name=f'pk_{name}'),
         db.ForeignKeyConstraint(
-            ['communication_id'], ['communication_plan.id'],
+            ['communication_id'], [source],
             name=f'fk_{name}_communication_id', ondelete='RESTRICT', onupdate='RESTRICT'),
         db.ForeignKeyConstraint(
             ['target_id'], [target], name=f'fk_{name}_target_id',
@@ -2286,6 +2287,11 @@ class CommunicationPlan(RecordMetadataMixin, db.Model):
         return sorted(row.id for row in self.people)
 
 
+communication_log_stakeholders = _communication_association(
+    'communication_log_stakeholders', 'partes_interesadas.id_interesado',
+    source='communication_log.id')
+
+
 class CommunicationLog(RecordMetadataMixin, db.Model):
     """Immutable evidence of one communication and the next date chosen then."""
 
@@ -2301,6 +2307,11 @@ class CommunicationLog(RecordMetadataMixin, db.Model):
         db.ForeignKeyConstraint(
             ['communicator_id'], ['personas.id'], name='fk_communication_log_communicator_id',
             ondelete='RESTRICT', onupdate='RESTRICT'),
+        db.ForeignKeyConstraint(
+            ['policy_revision_id'], ['document_revisions.id'],
+            name='fk_communication_log_policy_revision_id',
+            ondelete='RESTRICT', onupdate='RESTRICT'),
+        db.Index('ix_communication_log_policy_revision_id', 'policy_revision_id'),
         db.Index('ix_communication_log_history', 'plan_id', 'date', 'id'),
         db.Index('ix_communication_log_communicator_id', 'communicator_id'),
         db.Index('ix_communication_log_created_by_id', 'created_by_id'),
@@ -2317,6 +2328,16 @@ class CommunicationLog(RecordMetadataMixin, db.Model):
     summary = db.Column(db.Text)
     evidence = db.Column(db.Text, nullable=False)
     next_date = db.Column(db.Date, nullable=False)
+    policy_revision_id = db.Column(db.Integer)
+    policy_revision = db.relationship('DocumentRevision')
+    stakeholders = db.relationship(
+        'ParteInteresada', secondary=communication_log_stakeholders,
+        order_by='ParteInteresada.id_interesado', lazy='selectin')
+
+    @property
+    def stakeholder_ids(self) -> list[int]:
+        """Actual interested party recipients, unique and ascending."""
+        return sorted(row.id_interesado for row in self.stakeholders)
 
 
 class TipoInfraestructura(enum.Enum):
@@ -2680,6 +2701,8 @@ class DocumentRevision(RecordMetadataMixin, db.Model):
     attachment_size = db.Column(db.Integer)  # bytes
     attachment_sha256 = db.Column(db.String(64))  # hex digest
     attachment_mime = db.Column(db.String(100))  # detected from the content
+
+    document = db.relationship('Document')
 
     def __repr__(self):
         return f'<DocumentRevision {self.document_id}#{self.numero}>'

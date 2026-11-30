@@ -48,7 +48,8 @@ from sqlalchemy import and_, exists, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..models import Oportunidad, ParteInteresada, Riesgo, TipoContexto
+from ..models import (Oportunidad, ParteInteresada, Riesgo, TipoContexto,
+                      communication_log_stakeholders)
 from . import crud, fields, people, policy
 from .actor import Actor
 from .errors import Conflict, ValidationError
@@ -141,6 +142,9 @@ def delete(session: Session, actor: Actor, record_id: int) -> None:
     """
     policy.require(actor, Action.DELETE, SPEC.resource)
     found = crud.get(SPEC, session, actor, record_id)
+    if session.scalar(select(exists().where(
+            communication_log_stakeholders.c.target_id == found.id_interesado))):
+        raise Conflict('No se puede eliminar una parte interesada citada en una comunicación registrada.')
     if _cited_by_risks(session, found.id_interesado):
         raise Conflict(CITED_BY_RISKS)
     try:

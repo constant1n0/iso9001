@@ -69,7 +69,7 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..models import (ATTACHMENT_COLUMNS, Document, DocumentCategory, DocumentRevision, EstadoRevision, RoleEnum,
+from ..models import (ATTACHMENT_COLUMNS, CommunicationLog, Document, DocumentCategory, DocumentRevision, EstadoRevision, RoleEnum,
                       awareness_revisions)
 from . import audit, fields, people, policy
 from .actor import Actor
@@ -396,6 +396,8 @@ def discard_draft(session: Session, actor: Actor, revision_id: int) -> str | Non
         raise ValidationError(FIRST_DRAFT)
     if session.scalar(select(exists().where(awareness_revisions.c.revision_id == revision.id))):
         raise Conflict('No se puede descartar una revisión citada en una sesión de sensibilización.')
+    if session.scalar(select(exists().where(CommunicationLog.policy_revision_id == revision.id))):
+        raise Conflict('No se puede descartar una revisión citada en una comunicación registrada.')
     orphaned = revision.attachment_path
     audit.record(session, actor, "delete", revision)
     session.delete(revision)

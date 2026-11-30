@@ -127,7 +127,7 @@ class RegistryTestCase(unittest.TestCase):
     def test_declared_fields_match_what_each_service_requires(self) -> None:
         from app.services import (
             audit_findings, audit_programmes, audits, management_reviews, nonconformities,
-            communication, customer_orders, design, knowledge, people, process_operations, production, providers, qms_changes, qms_scope,
+            communication, communication_log, customer_orders, design, knowledge, people, process_operations, production, providers, qms_changes, qms_scope,
         )
 
         bespoke = {
@@ -140,6 +140,8 @@ class RegistryTestCase(unittest.TestCase):
                                   frozenset({'code', 'kind', 'title', 'process_id'})),
             'design_projects': (design.PROJECT_WRITABLE | {'starter_stages'},
                                 frozenset({'title', 'description', 'owner_id'})),
+            'communication_log': (communication_log.WRITABLE,
+                                  frozenset(f.name for f in communication_log.SPEC.fields if f.required)),
             'communication': (communication.WRITABLE,
                               frozenset(f.name for f in communication.SPEC.fields if f.required)),
             'knowledge': (knowledge.WRITABLE,

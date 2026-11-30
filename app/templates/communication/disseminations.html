@@ -1,0 +1,10 @@
+{% for row in disseminations %}
+<article class="card">
+    <h3><a href="{{ url_for('communication.show_log', log_id=row.id) }}">{{ row.date.strftime('%d/%m/%Y') }} · {{ row.channel.value }}</a></h3>
+    <p><a href="{{ url_for('document.view_document', document_id=row.policy_revision.document_id) }}">{{ row.policy_revision.document.code }} · Revisión {{ row.policy_revision.numero }}</a></p>
+    <p>Destinatarios: {% for party in row.stakeholders %}<a href="{{ url_for('parte_interesada.ver_parte_interesada', id=party.id_interesado) }}">{{ party.nombre }}</a>{{ ', ' if not loop.last }}{% else %}—{% endfor %}{% if row.audience_text %} · {{ row.audience_text }}{% endif %}</p>
+    <p>Evidencia o referencia: {{ row.evidence }}</p>
+</article>
+{% else %}
+<p>No hay difusiones de la política registradas.</p>
+{% endfor %}

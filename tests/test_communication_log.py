@@ -258,7 +258,10 @@ class CommunicationLogMigrationTestCase(unittest.TestCase):
     def test_additive_upgrade_downgrade_preserves_plan_and_matches_model(self):
         paths = list((Path(__file__).resolve().parents[1] / 'migrations/versions').glob('*_add_communication_log.py'))
         self.assertEqual(1, len(paths))
-        from app.models import CommunicationLog
+        from app.models import CommunicationLog, communication_log_stakeholders
+        from alembic.script import ScriptDirectory
+        followup = ScriptDirectory(str(Path(__file__).resolve().parents[1] / 'migrations')).get_revision(
+            'c0e2f4a6b8d1').module
         spec = importlib.util.spec_from_file_location('communication_log_migration', paths[0])
         migration = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(migration)
@@ -268,12 +271,15 @@ class CommunicationLogMigrationTestCase(unittest.TestCase):
             with engine.begin() as connection:
                 connection.exec_driver_sql('PRAGMA foreign_keys=ON')
                 table = CommunicationLog.__table__
-                db.metadata.create_all(connection, tables=[t for t in db.metadata.sorted_tables if t is not table])
+                db.metadata.create_all(connection, tables=[t for t in db.metadata.sorted_tables
+                    if t is not table and t is not communication_log_stakeholders])
                 connection.execute(Person.__table__.insert().values(nombre='Existing owner'))
                 connection.execute(CommunicationPlan.__table__.insert().values(**PLAN))
                 before = connection.execute(select(CommunicationPlan.__table__)).all()
                 with patch.object(migration, 'op', Operations(MigrationContext.configure(connection))):
                     migration.upgrade()
+                    with patch.object(followup, 'op', Operations(MigrationContext.configure(connection))):
+                        followup.upgrade()
                     info = inspect(connection)
                     self.assertEqual({c.name: (str(c.type), c.nullable) for c in table.columns},
                                      {c['name']: (str(c['type']), c['nullable']) for c in info.get_columns(table.name)})
@@ -301,6 +307,8 @@ class CommunicationLogMigrationTestCase(unittest.TestCase):
                             with connection.begin_nested():
                                 connection.execute(target.delete().where(pk == 1))
                     self.assertEqual(before, connection.execute(select(CommunicationPlan.__table__)).all())
+                    with patch.object(followup, 'op', Operations(MigrationContext.configure(connection))):
+                        followup.downgrade()
                     migration.downgrade()
                     self.assertNotIn(table.name, inspect(connection).get_table_names())
                     self.assertEqual(before, connection.execute(select(CommunicationPlan.__table__)).all())

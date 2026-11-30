@@ -111,6 +111,10 @@ def record_occurrence(item_id: int) -> ResponseReturnValue:
     actor = current_actor()
     item = communication.items.get(db.session, actor, item_id)
     form = CommunicationLogForm()
+    form.policy_revision_id.choices = [('', '— Sin cita de política —')] + communication_log.policy_choices(
+        db.session, actor)
+    form.stakeholder_ids.choices = [(p.id_interesado, p.nombre)
+                                   for p in stakeholders.list_(db.session, actor)]
     form.communicator_id.choices = person_choices(
         people.choices(db.session, actor, include=item.owner_id), empty=CHOOSE_PERSON)
     if not form.is_submitted():
@@ -120,6 +124,7 @@ def record_occurrence(item_id: int) -> ResponseReturnValue:
         form.channel_detail.data = item.channel_detail
         form.audience_text.data = item.audience_text
     names = [field.name for field in communication_log.SPEC.fields if field.name != 'plan_id']
+    names += list(communication_log.LINKS)
     if form.validate_on_submit() and saved(lambda: communication_log.items.create(
             db.session, actor, form_data(form, names) | {'plan_id': item.id},
             today=local_today())):
@@ -158,6 +163,18 @@ def list_log() -> ResponseReturnValue:
         page=page, per_page=per_page, filters=filters, plans=plans, persons=persons,
         titles={plan.id: plan.title for plan in plans},
         names={person.id: person.nombre for person in persons})
+
+
+@bp.get('/registro/<int:log_id>')
+@login_required
+@require_permission('read', RESOURCE)
+def show_log(log_id: int) -> ResponseReturnValue:
+    """Read one immutable occurrence, with its exact policy citation and recipients."""
+    actor = current_actor()
+    row = communication_log.items.get(db.session, actor, log_id)
+    item = communication.items.get(db.session, actor, row.plan_id)
+    return render_template('communication/log_show.html', item=item, history=[row],
+        names=people.names(db.session, actor, [row.communicator_id]))
 
 
 @bp.route('/<int:item_id>/editar', methods=['GET', 'POST'])

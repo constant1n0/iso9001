@@ -503,7 +503,9 @@ En la ficha de una entrada en uso, Administrador y Auditor pueden pulsar
    persona del plan; si se ha desactivado, elige otra activa. Indica el
    **Canal utilizado** y, si quieres, su detalle y los **Destinatarios de la
    comunicación** reales. El canal, detalle y destinatarios empiezan con los
-   del plan, pero puedes cambiarlos. Los destinatarios reales son texto libre.
+   del plan, pero puedes cambiarlos. Puedes añadir texto libre y seleccionar
+   **Partes interesadas que recibieron la comunicación** del registro 4.2;
+   estas selecciones reales no se copian del plan.
 3. Añade, si quieres, un **Resumen de lo comunicado**. Escribe obligatoriamente
    la **Evidencia o referencia**: por ejemplo, el acta, la referencia del correo
    o la lista de asistencia. Es texto, no una carga de ficheros.
@@ -529,6 +531,37 @@ Una entrada con comunicaciones realizadas no se puede eliminar: retírala.
 La persona que comunicó queda protegida contra el borrado incluso si ya no
 figura en el plan o se retira la entrada; puedes desactivarla.
 Un rechazo no cambia ni el plan ni el registro ni la auditoría.
+
+### Difundir la política de la calidad
+
+1. Crea o reutiliza un plan de comunicación de ámbito **Externa**, con asunto
+   **política de la calidad**, destinatarios del registro 4.2 y el canal previsto.
+2. Tras realizar la comunicación, pulsa **Registrar comunicación**. Selecciona
+   la **Revisión de la política difundida (opcional)** y las **Partes interesadas
+   que recibieron la comunicación**, además de fecha, canal, evidencia y nueva
+   próxima fecha. Selecciona los destinatarios reales aunque difieran del plan.
+3. Guarda y comprueba el vínculo **Comunicación registrada** desde el historial.
+   La ficha del documento de política lista las difusiones de todas sus revisiones,
+   junto a su estado de publicación pública; la ficha de cada parte interesada
+   muestra solo las difusiones que la nombran como destinataria real. Las tres
+   fichas enlazan el registro, la política y las partes interesadas.
+
+La cita debe ser de categoría `POLITICA_CALIDAD` y haber estado vigente en la
+fecha comunicada: `effective_from ≤ fecha < obsolete_from` (sin límite superior
+si no ha quedado obsoleta). La fecha de entrada en vigor se incluye; la de
+obsolescencia se excluye, también al retirar el documento. No se aceptan
+borradores, revisiones en revisión o aprobadas sin publicar, otras categorías ni
+revisiones sin fecha de entrada en vigor. Ser la revisión actual no permite citarla
+antes de su entrada en vigor. Se puede citar una revisión ya obsoleta para una
+comunicación histórica dentro de su intervalo de vigencia, respetando el orden
+cronológico del registro 7.4.
+
+Ambos campos son opcionales para el resto de comunicaciones. Las selecciones
+quedan auditadas e inmutables al crear el registro: no se editan ni se eliminan.
+Las partes interesadas y las revisiones citadas quedan protegidas contra el
+borrado; una política citada no puede cambiar de categoría. Publicar la política
+no registra ni realiza por sí solo una difusión, y una difusión no prueba por sí
+sola la comprensión: la organización realiza la comunicación y custodia la evidencia.
 
 ## Inicio de sesión y cuenta
 

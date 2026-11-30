@@ -9,5 +9,10 @@
     posterior a la comunicación. No se calcula automáticamente. No se adjuntan ficheros.</p>
 <p>La fecha no puede ser futura ni anterior a la última comunicación registrada; se admite el mismo día.
     El registro es inmutable: no se modifica ni se elimina. No se admiten registros en entradas retiradas.</p>
+<p>Para difundir la política de la calidad, selecciona opcionalmente su revisión exacta y las partes
+    interesadas que realmente la recibieron (registro 4.2); no se copian las del plan.
+    La revisión debe ser de categoría POLITICA_CALIDAD y estar vigente en la fecha de comunicación:
+    desde su entrada en vigor, pero no en la fecha en que quedó obsoleta ni después.
+    No se admiten borradores ni revisiones sin fecha de entrada en vigor, aunque sean las actuales.</p>
 {{ form_card(form, url_for('communication.show_item', item_id=item.id), 'Registrar comunicación') }}
 {% endblock %}

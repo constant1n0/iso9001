@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_partials/ui.html" import page_header %}
+{% block title %}Comunicación registrada{% endblock %}
+{% block content %}
+{{ page_header('7.4 · ' ~ item.title, 'Comunicación registrada') }}
+<p>Las comunicaciones registradas no se modifican ni se eliminan; registra una nueva.</p>
+{% include 'communication/log_history.html' %}
+<a class="btn" href="{{ url_for('communication.show_item', item_id=item.id) }}">Volver al plan</a>
+{% endblock %}

@@ -80,6 +80,28 @@ class MigrationsTestCase(unittest.TestCase):
             )
             return compare_metadata(context, db.metadata)
 
+    def test_policy_dissemination_upgrade_downgrade_preserves_existing_log(self):
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='b9d1f3a5c7e0')
+            with db.engine.begin() as connection:
+                connection.execute(text("INSERT INTO personas (nombre) VALUES ('Owner')"))
+                connection.execute(text("INSERT INTO communication_plan "
+                    "(title, content, scope, channel, owner_id, frequency, next_date, audience_text) "
+                    "VALUES ('Policy', 'Explain', 'externa', 'correo', 1, 'On revision', '2020-02-01', 'Council')"))
+                connection.execute(text("INSERT INTO communication_log "
+                    "(plan_id, date, communicator_id, channel, evidence, next_date) "
+                    "VALUES (1, '2020-01-02', 1, 'correo', 'Email', '2020-02-01')"))
+            before = self._rows('SELECT id, evidence, next_date FROM communication_log')
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([(None,)], self._rows('SELECT policy_revision_id FROM communication_log'))
+            self.assertEqual([], self._rows('SELECT * FROM communication_log_stakeholders'))
+            self.assertEqual([], self._schema_differences())
+            downgrade(directory=MIGRATIONS_DIR, revision='b9d1f3a5c7e0')
+            self.assertEqual(before, self._rows('SELECT id, evidence, next_date FROM communication_log'))
+            self.assertNotIn('communication_log_stakeholders', inspect(db.engine).get_table_names())
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
     def test_public_policy_upgrade_downgrade_preserves_documents(self):
         with self.app.app_context():
             upgrade(directory=MIGRATIONS_DIR, revision='a8c0e2f4b6d9')

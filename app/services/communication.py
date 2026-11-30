@@ -123,8 +123,25 @@ def _clean(session: Session, data: Mapping[str, Any],
         if field.check is not None and field.name in values:
             field.check(session, field.name, values[field.name],
                         getattr(found, field.name, None))
+    linked = audience_links(session, data, found=found)
+    audience_text = values.get('audience_text', getattr(found, 'audience_text', None))
+    if not audience_text and not any(
+            linked.get(relation, getattr(found, relation, []))
+            for relation, _, _ in LINKS.values()):
+        raise ValidationError(AUDIENCE_REQUIRED)
+    return values, linked
+
+
+def audience_links(session: Session, data: Mapping[str, Any], *,
+                   found: CommunicationPlan | None = None,
+                   links: Mapping[str, tuple] = LINKS) -> dict[str, list[Any]]:
+    """Resolve audience sets with shared validation, ordering and target locks.
+
+    Log entries reuse the stakeholder subset for actual recipients, independently
+    of the planned audience. This function validates only the supplied links.
+    """
     linked = {}
-    for key, (relation, model, column) in LINKS.items():
+    for key, (relation, model, column) in links.items():
         if key not in data:
             continue
         ids = data[key]
@@ -148,12 +165,7 @@ def _clean(session: Session, data: Mapping[str, Any],
             if key == 'provider_ids' and row_id not in current and row.estado is EstadoProveedor.bloqueado:
                 raise ValidationError(BLOCKED_PROVIDER)
         linked[relation] = rows
-    audience_text = values.get('audience_text', getattr(found, 'audience_text', None))
-    if not audience_text and not any(
-            linked.get(relation, getattr(found, relation, []))
-            for relation, _, _ in LINKS.values()):
-        raise ValidationError(AUDIENCE_REQUIRED)
-    return values, linked
+    return linked
 
 
 def _create(session: Session, actor: Actor, data: Mapping[str, Any]) -> CommunicationPlan:

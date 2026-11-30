@@ -31,7 +31,7 @@ from ..audit_notifications import local_today
 from ..extensions import db
 from ..forms import ParteInteresadaForm, person_choices
 from ..models import ParteInteresada
-from ..services import people, stakeholders
+from ..services import communication_log, people, stakeholders
 from ..services.actor import Actor
 from ..utils.permissions import require_permission
 from ..utils.web_actor import current_actor
@@ -75,6 +75,7 @@ def ver_parte_interesada(id: int) -> ResponseReturnValue:
     parte = stakeholders.get(db.session, actor, id)
     return render_template(
         'partes_interesadas/ver.html', parte=parte,
+        disseminations=communication_log.disseminations(db.session, actor, stakeholder_id=id),
         vencida=stakeholders.revision_vencida(parte, today=local_today()),
         personas=people.names(db.session, actor, (parte.responsable_id,)))
 
