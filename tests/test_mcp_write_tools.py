@@ -97,8 +97,9 @@ class EveryModuleTestCase(McpDbCase):
         db.session.expire_all()
         rows = [row for row in audit_rows() if row.channel == 'mcp']
         # Eleven modules refuse updates; NC and immutable histories update parents;
-        # output creation also creates one audited DD4 version metadata row.
-        self.assertEqual(len(writable) + (len(writable) - 11) + 7, len(rows))
+        # Output creation also creates one DD4 version metadata row; awareness
+        # creates one separately attributed/audited attendee in addition to its session.
+        self.assertEqual(len(writable) + (len(writable) - 11) + 8, len(rows))
         self.assertEqual({"mcp"}, {r.channel for r in rows})
         self.assertEqual({7}, {r.actor_user_id for r in rows})
         self.assertEqual({"create", "update"}, {r.action for r in rows})

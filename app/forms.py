@@ -19,6 +19,7 @@ from decimal import Decimal
 from markupsafe import Markup
 
 from .models import (
+    AwarenessMethod, AwarenessResult,
     IndicadorSatisfaccion, SentidoMetaSatisfaccion,
     CATEGORIAS_POR_TIPO, CHANGE_LINKS, ESCALA_MAX, ESCALA_MIN, CanalContacto, CompetenceEvaluation,
     CompetenceType, DecisionOportunidad, DocumentCategory, EfectoCuestion, EficaciaAccion,
@@ -641,6 +642,26 @@ class ConfirmacionLecturaForm(BaseForm):
                                        coerce=optional_id, choices=[('', '— Sin revisión —')])
     fecha_confirmacion = DateField('Fecha de confirmación', validators=[DataRequired()])
     notas = TextAreaField('Notas')
+
+
+class AwarenessForm(BaseForm):
+    fecha = DateField('Fecha', validators=[DataRequired()])
+    presenter_id = required_person_field('Impartida por')
+    topic_a = BooleanField('a) La política de la calidad')
+    topic_b = BooleanField('b) Los objetivos de la calidad pertinentes')
+    topic_c = BooleanField('c) Su contribución a la eficacia del SGC, incluidos los beneficios de una mejora del desempeño')
+    topic_d = BooleanField('d) Las implicaciones de no cumplir los requisitos del SGC')
+    attendee_ids = SelectMultipleField('Asistentes', coerce=int, choices=[], validators=[DataRequired()])
+    revision_ids = SelectMultipleField('Revisiones documentales tratadas (opcional)', coerce=int, choices=[])
+    evidence = TextAreaField('Evidencia o referencia (obligatoria para cerrar)')
+
+
+class AwarenessResultForm(BaseForm):
+    result = SelectField('Resultado', choices=[(m.name, m.value) for m in AwarenessResult],
+                         validators=[DataRequired()])
+    method = SelectField('Cómo se comprobó', choices=[(m.name, m.value) for m in AwarenessMethod],
+                         validators=[DataRequired()])
+    reinforcement_action = TextAreaField('Acción de refuerzo (si requiere refuerzo)')
 
 
 class NewRevisionForm(BaseForm):

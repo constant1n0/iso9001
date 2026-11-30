@@ -2679,6 +2679,97 @@ class DocumentRevision(RecordMetadataMixin, db.Model):
         return f'<DocumentRevision {self.document_id}#{self.numero}>'
 
 
+class AwarenessState(enum.Enum):
+    borrador = 'Borrador'
+    cerrada = 'Cerrada'
+
+
+class AwarenessResult(enum.Enum):
+    comprende = 'Comprende'
+    requiere_refuerzo = 'Requiere refuerzo'
+
+
+class AwarenessMethod(enum.Enum):
+    pregunta = 'Pregunta'
+    cuestionario = 'Cuestionario'
+    observacion = 'Observación'
+
+
+awareness_revisions = db.Table(
+    'awareness_revisions',
+    db.Column('session_id', db.Integer, db.ForeignKey(
+        'awareness_sessions.id', name='fk_awareness_revisions_session', ondelete='RESTRICT'),
+        primary_key=True),
+    db.Column('revision_id', db.Integer, db.ForeignKey(
+        'document_revisions.id', name='fk_awareness_revisions_revision', ondelete='RESTRICT'),
+        primary_key=True, index=True),
+)
+
+
+class AwarenessSession(RecordMetadataMixin, db.Model):
+    """Draft awareness session; closing freezes every part of the aggregate."""
+
+    __tablename__ = 'awareness_sessions'
+    __table_args__ = (
+        db.CheckConstraint('topic_a OR topic_b OR topic_c OR topic_d',
+                           name='ck_awareness_sessions_topics'),
+        db.CheckConstraint("state = 'borrador' OR (evidence IS NOT NULL AND trim(evidence) <> '')",
+                           name='ck_awareness_sessions_evidence'),
+        db.CheckConstraint("(state = 'borrador' AND objectives_snapshot IS NULL) OR "
+                           "(state = 'cerrada' AND objectives_snapshot IS NOT NULL)",
+                           name='ck_awareness_sessions_snapshot'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    fecha = db.Column(db.Date, nullable=False)
+    presenter_id = db.Column(db.Integer, db.ForeignKey(
+        'personas.id', name='fk_awareness_sessions_presenter', ondelete='RESTRICT'),
+        nullable=False, index=True)
+    topic_a = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    topic_b = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    topic_c = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    topic_d = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    evidence = db.Column(db.Text)
+    state = db.Column(text_enum(AwarenessState, 'ck_awareness_sessions_state'),
+                      nullable=False, default=AwarenessState.borrador, server_default='borrador')
+    objectives_snapshot = db.Column(
+        db.JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), 'postgresql'))
+    attendees = db.relationship('AwarenessAttendee', order_by='AwarenessAttendee.persona_id',
+                                passive_deletes='all')
+    revisions = db.relationship('DocumentRevision', secondary=awareness_revisions,
+                                order_by='DocumentRevision.id')
+
+    @property
+    def attendee_ids(self):
+        return sorted(row.persona_id for row in self.attendees)
+
+    @property
+    def revision_ids(self):
+        return sorted(row.id for row in self.revisions)
+
+
+class AwarenessAttendee(RecordMetadataMixin, db.Model):
+    __tablename__ = 'awareness_attendees'
+    __table_args__ = (
+        db.UniqueConstraint('session_id', 'persona_id', name='uq_awareness_attendees_person'),
+        db.CheckConstraint('(result IS NULL AND method IS NULL AND reinforcement_action IS NULL) OR '
+                           '(result IS NOT NULL AND method IS NOT NULL)',
+                           name='ck_awareness_attendees_result'),
+        db.CheckConstraint("result <> 'requiere_refuerzo' OR (reinforcement_action IS NOT NULL "
+                           "AND trim(reinforcement_action) <> '')",
+                           name='ck_awareness_attendees_reinforcement'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    session_id = db.Column(db.Integer, db.ForeignKey(
+        'awareness_sessions.id', name='fk_awareness_attendees_session', ondelete='RESTRICT'),
+        nullable=False, index=True)
+    persona_id = db.Column(db.Integer, db.ForeignKey(
+        'personas.id', name='fk_awareness_attendees_person', ondelete='RESTRICT'),
+        nullable=False, index=True)
+    result = db.Column(text_enum(AwarenessResult, 'ck_awareness_attendees_result_enum'))
+    method = db.Column(text_enum(AwarenessMethod, 'ck_awareness_attendees_method'))
+    reinforcement_action = db.Column(db.Text)
+
+
 class TipoConfirmacion(enum.Enum):
     """What a person confirms having read (ISO 9001 clauses 5.2 and 7.3)."""
 

@@ -35,7 +35,7 @@ from ..models import (
 )
 from ..services import (
     audit_findings, audit_indicators, audit_programmes, audits, clientes, competence, context_issues,
-    reclamaciones, read_confirmations, equipment, infrastructure, process_environment,
+    awareness, reclamaciones, read_confirmations, equipment, infrastructure, process_environment,
     operational_controls, knowledge, communication, communication_log,
     corrective_actions, document_revisions, documents, improvements, management_reviews,
     nonconformities, people, process_operations, providers, qms_changes, qms_scope,
@@ -1284,6 +1284,16 @@ _MODULES = (
             _f('owner_notified', 'boolean', True, note='Must be true; notification is mandatory.'),
             _f('complaint_id', 'integer'), _f('nonconformity_id', 'integer'),
         ), (_f('item_id', 'integer'),)),
+    Module('sensibilizacion', 'Awareness sessions (7.3)', Resource.AWARENESS, awareness, (
+        _f('fecha', 'date', True),
+        _f('presenter_id', 'integer', True, note='Active person when newly selected.'),
+        *(_f(key, 'boolean', note=label) for key, label in awareness.TOPICS.items()),
+        _f('attendee_ids', 'integer_list', True, note='Nonempty replacement set of active people; retained inactive citations allowed.'),
+        _f('revision_ids', 'integer_list', note='Exact existing document revisions; replaces the set. Reads expose ids only.'),
+        _f('evidence', note='Text/reference, required to close on the web. No closing or deletion through MCP. Closed sessions are immutable.'),
+        _f('results', 'object', note='Partial map by attendee id: {"1": {"result": "comprende", "method": "pregunta", "reinforcement_action": null}}. Result: comprende/requiere_refuerzo; method: pregunta/cuestionario/observacion. Reinforcement text required for requiere_refuerzo. Each supplied result replaces its three fields; null result/method clears it in drafts.'),
+    ), (_f('state', note='borrador/cerrada; unknown values ignored.'),
+        _f('presenter_id', 'integer')), extras=awareness.details),
     Module("confirmaciones_lectura", "Read confirmations", Resource.READ_CONFIRMATIONS,
            _DatedWrites(read_confirmations), (
         _f("persona_id", "integer", True, note="Existing person (personas), active when newly chosen."),

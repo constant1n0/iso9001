@@ -27,7 +27,8 @@ POSTGRES_URI = os.environ.get("TEST_POSTGRES_URI")
 MIGRATIONS_DIR = str(bootstrap.PROJECT_ROOT / "migrations")
 # Audited tables created after the record-metadata migration (c4d8e1f2a9b7).
 LATER_AUDITED_TABLES = frozenset(
-    {"personas", "competencias_requeridas", "competencias_acreditadas",
+    {'awareness_sessions', 'awareness_attendees',
+     "personas", "competencias_requeridas", "competencias_acreditadas",
      "acciones_correctivas", "document_revisions", "programas_auditoria",
      "hallazgos_auditoria", "objetivos_calidad", "mediciones_objetivo",
      "revisiones_direccion", "acciones_revision", "riesgos", "oportunidades",
@@ -78,6 +79,27 @@ class MigrationsTestCase(unittest.TestCase):
                 connection, opts={"compare_type": True}
             )
             return compare_metadata(context, db.metadata)
+
+    def test_awareness_upgrade_downgrade_preserves_existing_records(self):
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='f7b9c1d3e5a8')
+            self._insert_legacy_user_and_nc(estado='abierta')
+            before = self._rows('SELECT * FROM no_conformidades')
+            upgrade(directory=MIGRATIONS_DIR)
+            info = inspect(db.engine)
+            for table in ('awareness_sessions', 'awareness_attendees', 'awareness_revisions'):
+                self.assertIn(table, info.get_table_names())
+                for fk in info.get_foreign_keys(table):
+                    self.assertTrue(fk['name'])
+                    self.assertEqual('SET NULL' if fk['referred_table'] == 'users' else 'RESTRICT',
+                                     fk['options']['ondelete'])
+            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self.assertEqual([], self._schema_differences())
+            downgrade(directory=MIGRATIONS_DIR, revision='f7b9c1d3e5a8')
+            self.assertNotIn('awareness_sessions', inspect(db.engine).get_table_names())
+            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
 
     def test_satisfaction_targets_upgrade_downgrade_preserves_existing_records(self):
         with self.app.app_context():

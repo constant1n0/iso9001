@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_partials/ui.html" import page_header %}
+{% block title %}Sesión de sensibilización{% endblock %}
+{% block crumb %}Personas y competencia · Sensibilización{% endblock %}
+{% block content %}
+{{ page_header('Cláusula 7.3 · Toma de conciencia', 'Sesión de sensibilización') }}
+<p>{{ session.fecha.strftime('%d/%m/%Y') }} · {{ names.get(session.presenter_id, '—') }} · {{ session.state.value }}</p>
+<h2>Temas tratados</h2><ul>{% for key, label in topics.items() %}{% if session[key] %}<li>{{ label }}</li>{% endif %}{% endfor %}</ul>
+<h2>Revisiones documentales tratadas</h2><ul>{% for revision in session.revisions %}<li>Documento n.º {{ revision.document_id }} · Revisión {{ revision.numero }} (id {{ revision.id }})</li>{% else %}<li>Sin revisiones vinculadas.</li>{% endfor %}</ul>
+<h2>Evidencia</h2><p class="preline">{{ session.evidence or 'Pendiente' }}</p>
+<h2>Asistentes y comprensión</h2>
+<div class="table-wrap"><table><thead><tr><th scope="col">Persona</th><th scope="col">Resultado</th><th scope="col">Comprobación</th><th scope="col">Acción de refuerzo</th></tr></thead><tbody>
+{% for attendee in session.attendees %}<tr><td>{{ names.get(attendee.persona_id, '—') }}{% if session.state.name == 'borrador' and can('update', 'awareness') %} <a href="{{ url_for('awareness.result', session_id=session.id, person_id=attendee.persona_id) }}">Registrar resultado</a>{% endif %}</td><td>{{ attendee.result.value if attendee.result else 'Pendiente' }}</td><td>{{ attendee.method.value if attendee.method else '—' }}</td><td>{{ attendee.reinforcement_action or '—' }}</td></tr>{% endfor %}
+</tbody></table></div>
+<h2>Objetivos comunicados (foto al cierre)</h2>
+{% if session.objectives_snapshot is none %}<p>Se congelarán al cerrar si se trata el tema b).</p>{% else %}
+<ul>{% for objective in session.objectives_snapshot %}<li>{{ objective.titulo }} · {{ objective.sentido }} {{ objective.meta }} {{ objective.unidad or '' }} (id {{ objective.id }})</li>{% else %}<li>Sin objetivos en la foto.</li>{% endfor %}</ul>{% endif %}
+{% if session.state.name == 'borrador' %}
+{% if can('update', 'awareness') %}
+<a class="btn" href="{{ url_for('awareness.edit_session', session_id=session.id) }}">Editar</a>
+<form method="post" action="{{ url_for('awareness.close_session', session_id=session.id) }}" data-confirm="Cerrar la sesión impide modificar su contenido. ¿Continuar?">{{ action_form.hidden_tag() }}<button class="btn btn--primary" type="submit">Cerrar sesión</button></form>
+{% endif %}
+{% if can('delete', 'awareness') %}<form method="post" action="{{ url_for('awareness.delete_session', session_id=session.id) }}" data-confirm="¿Eliminar este borrador?">{{ action_form.hidden_tag() }}<button class="btn btn--danger" type="submit">Eliminar borrador</button></form>{% endif %}
+{% endif %}
+<a class="btn" href="{{ url_for('awareness.list_sessions') }}">Volver</a>
+{% endblock %}

@@ -69,7 +69,8 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..models import ATTACHMENT_COLUMNS, Document, DocumentRevision, EstadoRevision, RoleEnum
+from ..models import (ATTACHMENT_COLUMNS, Document, DocumentRevision, EstadoRevision, RoleEnum,
+                      awareness_revisions)
 from . import audit, fields, people, policy
 from .actor import Actor
 from .attribution import stamp_created, stamp_updated
@@ -369,6 +370,8 @@ def discard_draft(session: Session, actor: Actor, revision_id: int) -> str | Non
     revision = _locked(session, revision_id, R.borrador, NOT_A_DRAFT)
     if in_force(session, revision.document_id) is None:
         raise ValidationError(FIRST_DRAFT)
+    if session.scalar(select(exists().where(awareness_revisions.c.revision_id == revision.id))):
+        raise Conflict('No se puede descartar una revisión citada en una sesión de sensibilización.')
     orphaned = revision.attachment_path
     audit.record(session, actor, "delete", revision)
     session.delete(revision)

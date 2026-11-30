@@ -11,7 +11,7 @@ from mcp_support import ADMIN, AUDITOR, OPERATIVO, McpDbCase, mcp_actor
 
 ROOT = Path(__file__).resolve().parents[1]
 SLUGS = {
-    'infraestructura', 'mantenimientos_infraestructura',
+    'sensibilizacion', 'infraestructura', 'mantenimientos_infraestructura',
     'condiciones_ambiente', 'comprobaciones_ambiente',
     'controles_operacionales', 'ejecuciones_control',
     'customer_orders', 'customer_order_revisions', 'product_releases', 'release_verifications',
@@ -131,6 +131,7 @@ class RegistryTestCase(unittest.TestCase):
         )
 
         bespoke = {
+            'sensibilizacion': (registry().awareness.WRITABLE, registry().awareness.REQUIRED),
             'infraestructura': (registry().infrastructure.WRITABLE,
                 frozenset(f.name for f in registry().infrastructure.SPEC.fields if f.required)),
             'customer_orders': (customer_orders.SPEC.writable | customer_orders.LINKS.keys(),

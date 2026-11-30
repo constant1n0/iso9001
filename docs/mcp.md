@@ -69,7 +69,7 @@ nunca puede eliminar.
 `mediciones_objetivo`, `revisiones_direccion`, `acciones_revision`,
 `riesgos`, `oportunidades`, `acciones_riesgo`, `proveedores`,
 `evaluaciones_proveedor`, `cuestiones_contexto`, `alcances_sgc`,
-`cambios_sgc`, `tareas_cambio`, `clientes`, `reclamaciones` y `confirmaciones_lectura`. Cada campo tiene un `type`, un indicador
+`cambios_sgc`, `tareas_cambio`, `clientes`, `reclamaciones`, `confirmaciones_lectura` y `sensibilizacion`. Cada campo tiene un `type`, un indicador
 `required`, los valores `allowed` de los enumerados y, cuando los indicadores
 no bastan, una breve `note`.
 
@@ -648,6 +648,46 @@ Confirmaciones de lectura (cláusulas 5.2 y 7.3):
   orden por fecha e id descendentes. El tipo se devuelve como etiqueta en
   español. Confirmar no cambia el documento ni permite leer su texto si el
   rol no tiene acceso a esa revisión.
+
+Sesiones de sensibilización (cláusula 7.3):
+
+- `sensibilizacion`: obligatorios `fecha` (YYYY-MM-DD), `presenter_id` (persona
+  activa al elegirla) y `attendee_ids` (lista no vacía de personas activas).
+  `topic_a`, `topic_b`, `topic_c`, `topic_d` son booleanos, falsos por defecto;
+  al menos uno debe ser verdadero. Representan política, objetivos, contribución
+  al SGC y consecuencias del incumplimiento, respectivamente.
+- `revision_ids` reemplaza las revisiones documentales exactas tratadas;
+  admite cualquier revisión existente como `confirmaciones_lectura`. `[]` las
+  quita del borrador. Solo se exponen ids, nunca contenido documental protegido.
+  `evidence` es texto o referencia a evidencia, no una carga de archivo.
+- `results` actualiza los asistentes indicados, por id en texto. Cada resultado
+  enviado reemplaza sus tres campos. Los resultados no indicados se conservan;
+  quitar un asistente mediante `attendee_ids` elimina su resultado del borrador.
+  Por ejemplo:
+
+  ```json
+  {"results": {"1": {"result": "requiere_refuerzo", "method": "pregunta", "reinforcement_action": "Repetir el ejercicio"}}}
+  ```
+
+  `result` admite `comprende` / `requiere_refuerzo`; `method` admite `pregunta`,
+  `cuestionario`, `observacion`. Se exige acción no vacía para refuerzo. Un
+  borrador puede dejar pendientes ambos valores (`null`); al enviarlos, se dan
+  juntos. Los resultados devueltos usan estos nombres, no etiquetas traducidas.
+- Todos los roles leen y escriben borradores con el ámbito correspondiente.
+  Como las decisiones de otros registros, **cerrar es exclusivamente web**;
+  no se admiten `state` ni `objectives_snapshot` en ninguna escritura MCP.
+  El cierre exige evidencia, asistentes y resultados completos y hace inmutable
+  todo el agregado, incluso frente a actualizaciones vacías. MCP nunca elimina.
+- Las lecturas incluyen `state` (etiqueta española), `attendee_ids`, `revision_ids`,
+  `results` y `objectives_snapshot`: `null` en borrador, lista congelada al cerrar.
+  Si se trata b), copia todos los objetivos de estado `activo` al cierre, sin
+  filtrar por fechas: `id`, `titulo`, `meta` (texto decimal), `unidad`, `sentido`
+  (`mayor_igual` / `menor_igual`). El modelo no tiene código independiente.
+  Sin b), la lista queda vacía; cambios posteriores de objetivos no la alteran.
+- Filtros: `state` (`borrador` / `cerrada`) y `presenter_id`; estados desconocidos
+  se ignoran. MCP sigue validando los tipos de filtro y sus nombres. Orden:
+  fecha e id descendentes. Duplicados en listas se normalizan; las claves
+  foráneas RESTRICT protegen a las personas y revisiones citadas.
 
 Clientes, reclamaciones y satisfacción (cláusulas 8.2 y 9.1.2):
 
