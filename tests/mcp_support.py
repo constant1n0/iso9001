@@ -166,6 +166,8 @@ SEEDS = {
     'product_releases': {'order_id': 1, 'notes': 'Draft'},
     'release_verifications': {'release_id': 1, 'criterion': 'Fits drawing',
         'result': 'conforming', 'evidence': 'Report R-1', 'person_id': 1, 'date': '2020-01-01'},
+    'leadership_evidence': {'date': '2020-01-01', 'person_id': 1,
+        'subclause': '5.1.1 a', 'description': 'Leadership minutes'},
     'design_changes': {'project_id': 1, 'reason': 'Requirement changed',
                        'impact': 'Drawing changes', 'review': 'Safety checked',
                        'actions': 'Revise drawing', 'output_ids': [1]},
@@ -221,6 +223,8 @@ class McpDbCase(unittest.IsolatedAsyncioTestCase):
     def seed(self, slug: str, **overrides) -> int:
         """Create a record through its service (as an administrator) and return its id."""
         module = MODULES[slug]
+        if slug == 'leadership_evidence':
+            self.prepare_leadership()
         if slug in ('condiciones_ambiente', 'controles_operacionales'):
             from app.models import ProcesoOperacion
             if db.session.get(ProcesoOperacion, 1) is None:
@@ -337,6 +341,20 @@ class McpDbCase(unittest.IsolatedAsyncioTestCase):
         row = module.service.create(db.session, admin, data)
         db.session.commit()
         return sa_inspect(row).mapper.primary_key_from_instance(row)[0]
+
+    def prepare_leadership(self) -> None:
+        """Prepare current top management through the existing role/person services."""
+        from app.models import RolResponsabilidad
+        from app.services import people, roles_responsibilities
+        role = db.session.get(RolResponsabilidad, 1)
+        if role is None:
+            self.seed('roles_responsabilidades')
+        roles_responsibilities.update(db.session, self.cli(), 1, {'alta_direccion': True})
+        if db.session.get(Person, 1) is None:
+            self.seed('personas')
+        person = db.session.get(Person, 1)
+        people.update(db.session, self.cli(), 1, {'rol_ids': sorted({*person.rol_ids, 1})})
+        db.session.commit()
 
     def prepare_customer_revision(self) -> None:
         """Fixture-only accepted review so generic loops may append revision two."""

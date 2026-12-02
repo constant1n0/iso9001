@@ -68,6 +68,7 @@ PROCESS_FIELDS = ('proceso', 'tipo', 'responsable_id', 'relacionados', 'entradas
                   'recursos', 'criterio_calidad', 'criterios_aceptacion', 'control_proveedor',
                   'no_conformidad')
 ROLE_FIELDS = ('rol', 'reporta_a_id', 'responsabilidades', 'autoridades', 'compromiso_calidad',
+               'alta_direccion',
                'descripcion_politica_calidad')
 TYPES = [(member.name, member.value) for member in TipoProceso]
 

@@ -35,7 +35,7 @@ from ..models import (
 )
 from ..services import (
     audit_findings, audit_indicators, audit_programmes, audits, clientes, competence, context_issues,
-    awareness, reclamaciones, read_confirmations, equipment, infrastructure, process_environment,
+    awareness, leadership, reclamaciones, read_confirmations, equipment, infrastructure, process_environment,
     operational_controls, knowledge, communication, communication_log,
     corrective_actions, document_revisions, documents, improvements, management_reviews,
     nonconformities, people, process_operations, providers, qms_changes, qms_scope,
@@ -962,6 +962,7 @@ _MODULES = (
     Module("roles_responsabilidades", "Roles and responsibilities",
            Resource.ROLES_RESPONSIBILITIES, roles_responsibilities, (
         _f("rol", required=True), _f("compromiso_calidad", "boolean"),
+        _f("alta_direccion", "boolean", note="Top-management role; defaults to false."),
         _f("descripcion_politica_calidad"), _f("responsabilidades"), _f("autoridades"),
         _f("reporta_a_id", "integer", note=(
             "Role (roles_responsabilidades) it reports to; never itself nor a role that "
@@ -1291,6 +1292,18 @@ _MODULES = (
             _f('owner_notified', 'boolean', True, note='Must be true; notification is mandatory.'),
             _f('complaint_id', 'integer'), _f('nonconformity_id', 'integer'),
         ), (_f('item_id', 'integer'),)),
+    Module('leadership_evidence', 'Immutable leadership evidence (5.1)', Resource.LEADERSHIP,
+           _DatedWrites(leadership), (
+        _f('date', 'date', True, note='Never future; backdates and repeats allowed.'),
+        _f('person_id', 'integer', True, note='Active person holding a top-management role at recording.'),
+        _f('subclause', 'enum', True, allowed=leadership.LEADERSHIP_SUBCLAUSES),
+        _f('description', required=True),
+        _f('reference', note='Optional document/attachment reference, not a file upload.'),
+        *(_f(key, 'integer_list', note='Optional existing citation ids; create only, normalized set.')
+          for key in leadership.LINKS),
+    ), (_f('subclause', note='5.1.1 a–j / 5.1.2 a–c; unknown values ignored.'),
+        _f('person_id', 'integer', note='Unknown ids ignored.')),
+        extras=leadership.details),
     Module('sensibilizacion', 'Awareness sessions (7.3)', Resource.AWARENESS, awareness, (
         _f('fecha', 'date', True),
         _f('presenter_id', 'integer', True, note='Active person when newly selected.'),

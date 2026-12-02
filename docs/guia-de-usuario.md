@@ -33,6 +33,7 @@ Documentación técnica:
 - [Equipos y calibraciones](#equipos-y-calibraciones)
 - [Conocimientos y lecciones](#conocimientos-y-lecciones)
 - [Personas y competencia](#personas-y-competencia)
+- [Liderazgo y alta dirección](#liderazgo-y-alta-dirección)
 - [No conformidades y acciones correctivas](#no-conformidades-y-acciones-correctivas)
 - [Confirmaciones de lectura](#confirmaciones-de-lectura)
 - [Sesiones de sensibilización](#sesiones-de-sensibilización)
@@ -56,6 +57,39 @@ Documentación técnica:
 - [Otros registros](#otros-registros)
 - [Informes y notificaciones por correo electrónico](#informes-y-notificaciones-por-correo-electrónico)
 - [Términos](#términos)
+
+## Liderazgo y alta dirección
+
+En **Calidad → Liderazgo** (`/liderazgo/`), conserva evidencia del compromiso de
+la dirección y del enfoque al cliente (5.1). Todos los roles consultan;
+administradores y auditores registran evidencias, también mediante MCP.
+
+1. En **Roles y responsabilidades**, marca **Alta dirección** en los roles que
+   correspondan. La marca empieza desactivada, también en los roles existentes.
+   Asigna esos roles desde la ficha de cada persona.
+2. En **Liderazgo → Alta dirección**, comprueba las personas activas que desempeñan
+   al menos uno de esos roles. Las personas desactivadas no aparecen.
+3. Pulsa **Registrar evidencia** e indica fecha no futura, persona de alta dirección,
+   apartado **5.1.1 a–j** o **5.1.2 a–c** y descripción. Puedes añadir **Documento o
+   referencia (opcional)** y cualquier número de citas a revisiones por la dirección,
+   comunicaciones realizadas y objetivos de calidad existentes. La referencia es
+   texto, como en los registros de ejecución: no sube ni sustituye un archivo.
+
+La actividad de la persona y su rol se comprueban al registrar, no históricamente
+para la fecha indicada. Se permiten fechas anteriores y repeticiones. Cambios
+posteriores en la persona o el rol no alteran las evidencias guardadas. Los registros
+citados quedan protegidos del borrado; una cita no cambia su estado ni implica aprobación.
+
+**Las evidencias no se editan ni eliminan.** Solo un Administrador desde la web
+puede **Anular evidencia**, con motivo obligatorio. La anulación tampoco se modifica:
+el original y el motivo permanecen visibles. Cada alta y anulación deja auditoría
+con el usuario y el canal de registro.
+
+**Cobertura por apartado** muestra los trece apartados, su número de evidencias
+no anuladas y la última por fecha (en empate, la última registrada). No es una
+declaración automática de cumplimiento. La lista filtra por apartado y persona;
+los valores desconocidos no filtran. Las revisiones citadas conservan sus propios
+permisos: un lector sin acceso ve su identificador, no su contenido.
 
 ## Pedidos y contratos
 

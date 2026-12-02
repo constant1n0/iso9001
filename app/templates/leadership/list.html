@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% from '_partials/ui.html' import page_header %}
+{% block title %}Liderazgo{% endblock %}
+{% block content %}
+{% call page_header('Cláusula 5.1', 'Liderazgo') %}
+<a class="btn" href="{{ url_for('leadership.top_management') }}">Alta dirección</a>
+<a class="btn" href="{{ url_for('leadership.coverage') }}">Cobertura por apartado</a>
+{% if can('create', 'leadership') %}<a class="btn btn--primary" href="{{ url_for('leadership.new_evidence') }}">Registrar evidencia</a>{% endif %}
+{% endcall %}
+<form method="get" class="form-card">
+<label for="subclause">Apartado</label><select id="subclause" name="subclause">
+<option value="">Todos</option>{% for code in clauses %}<option value="{{ code }}"{% if request.args.get('subclause') == code %} selected{% endif %}>{{ code }}</option>{% endfor %}
+</select>
+<label for="person_id">Persona de alta dirección</label><select id="person_id" name="person_id">
+<option value="">Todas</option>{% for person in persons %}<option value="{{ person.id }}"{% if request.args.get('person_id') == person.id|string %} selected{% endif %}>{{ person.nombre }}</option>{% endfor %}
+</select><button class="btn" type="submit">Filtrar</button><a href="{{ url_for('leadership.list_evidence') }}">Limpiar</a>
+</form>
+<div class="card"><ul class="list">
+{% for row in rows %}<li class="list__item"><a href="{{ url_for('leadership.show_evidence', evidence_id=row.id) }}">{{ row.date.strftime('%d/%m/%Y') }} · {{ row.subclause }} · {{ row.person.nombre }} · {{ row.description }}</a>{% if row.annulment %}<span class="badge">Anulada</span>{% endif %}</li>
+{% else %}<li class="empty">No hay evidencias registradas.</li>{% endfor %}
+</ul></div>
+{% endblock %}

@@ -127,6 +127,7 @@ class Resource(StrEnum):
     QMS_CHANGES = "qms_changes"
     READ_CONFIRMATIONS = "read_confirmations"
     AWARENESS = "awareness"
+    LEADERSHIP = "leadership"
 
 
 _ALL = frozenset(RoleEnum)
@@ -171,6 +172,7 @@ _MATRIX: dict[Resource, Grant] = {
     Resource.TRAINING: _OPEN_REGISTER,
     Resource.READ_CONFIRMATIONS: _OPEN_REGISTER,
     Resource.AWARENESS: _OPEN_REGISTER,  # closing is web-only in the service
+    Resource.LEADERSHIP: _JSON_REGISTER,  # immutable evidence; annulment is admin web-only
     Resource.INTERESTED_PARTIES: _OPEN_REGISTER,
     Resource.AUDITS: Grant(_ADMIN_AUDITOR, _ADMIN_AUDITOR, _ADMIN),
     Resource.DOCUMENTS: Grant(_ALL, _ADMIN_AUDITOR, _NOBODY),

@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% from '_partials/ui.html' import page_header, form_card %}
+{% block title %}{{ title }} · Liderazgo{% endblock %}
+{% block content %}
+{{ page_header('Cláusula 5.1 · Liderazgo', title) }}
+<p>Las evidencias no se editan ni eliminan. La anulación motivada se conserva junto al original.</p>
+{{ form_card(form, url_for('leadership.list_evidence'), title) }}
+{% endblock %}

@@ -19,7 +19,7 @@ from decimal import Decimal
 from markupsafe import Markup
 
 from .models import (
-    AwarenessMethod, AwarenessResult,
+    AwarenessMethod, AwarenessResult, LEADERSHIP_SUBCLAUSES,
     IndicadorSatisfaccion, SentidoMetaSatisfaccion,
     CATEGORIAS_POR_TIPO, CHANGE_LINKS, ESCALA_MAX, ESCALA_MIN, CanalContacto, CompetenceEvaluation,
     CompetenceType, DecisionOportunidad, DocumentCategory, EfectoCuestion, EficaciaAccion,
@@ -1163,12 +1163,29 @@ class ProcesoForm(BaseForm):
     no_conformidad = TextAreaField('Notas')
 
 
+class LeadershipForm(BaseForm):
+    date = DateField('Fecha de evidencia', validators=[DataRequired()])
+    person_id = SelectField('Persona de alta dirección', coerce=optional_id,
+                            choices=[], validators=[DataRequired()])
+    subclause = SelectField('Apartado', choices=[(code, code) for code in LEADERSHIP_SUBCLAUSES])
+    description = TextAreaField('Descripción', validators=[DataRequired()])
+    reference = TextAreaField('Documento o referencia (opcional)')
+    review_ids = SelectMultipleField('Revisiones por la dirección citadas', coerce=int, choices=[])
+    communication_ids = SelectMultipleField('Comunicaciones registradas citadas', coerce=int, choices=[])
+    objective_ids = SelectMultipleField('Objetivos de calidad citados', coerce=int, choices=[])
+
+
+class LeadershipAnnulmentForm(BaseForm):
+    reason = TextAreaField('Motivo de anulación', validators=[DataRequired()])
+
+
 class RolForm(BaseForm):
     rol = StringField('Nombre', validators=[DataRequired(), Length(max=50)])
     reporta_a_id = SelectField('Reporta a', coerce=optional_id, choices=[NO_MANAGER])
     responsabilidades = TextAreaField('Responsabilidades')
     autoridades = TextAreaField('Autoridades')
     compromiso_calidad = BooleanField('Compromiso con la calidad')
+    alta_direccion = BooleanField('Alta dirección')
     descripcion_politica_calidad = TextAreaField('Política de calidad')
 
 

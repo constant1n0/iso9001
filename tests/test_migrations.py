@@ -27,7 +27,7 @@ POSTGRES_URI = os.environ.get("TEST_POSTGRES_URI")
 MIGRATIONS_DIR = str(bootstrap.PROJECT_ROOT / "migrations")
 # Audited tables created after the record-metadata migration (c4d8e1f2a9b7).
 LATER_AUDITED_TABLES = frozenset(
-    {'awareness_sessions', 'awareness_attendees',
+    {'leadership_evidence', 'leadership_annulments', 'awareness_sessions', 'awareness_attendees',
      "personas", "competencias_requeridas", "competencias_acreditadas",
      "acciones_correctivas", "document_revisions", "programas_auditoria",
      "hallazgos_auditoria", "objetivos_calidad", "mediciones_objetivo",
@@ -79,6 +79,67 @@ class MigrationsTestCase(unittest.TestCase):
                 connection, opts={"compare_type": True}
             )
             return compare_metadata(context, db.metadata)
+
+    def test_leadership_upgrade_downgrade_defaults_checks_and_restricted_citations(self):
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='c0e2f4a6b8d1')
+            self._insert_legacy_user_and_nc(estado='abierta')
+            with db.engine.begin() as connection:
+                connection.execute(text("INSERT INTO roles_responsabilidades (rol) VALUES ('Director')"))
+            before = self._rows('SELECT * FROM no_conformidades')
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([(False,)], self._rows('SELECT alta_direccion FROM roles_responsabilidades'))
+            info = inspect(db.engine)
+            tables = ('leadership_evidence', 'leadership_annulments', 'leadership_reviews',
+                      'leadership_communications', 'leadership_objectives')
+            for table in tables:
+                self.assertIn(table, info.get_table_names())
+                for fk in info.get_foreign_keys(table):
+                    self.assertTrue(fk['name'])
+                    self.assertEqual('SET NULL' if fk['referred_table'] == 'users' else 'RESTRICT',
+                                     fk['options']['ondelete'])
+            with db.engine.begin() as connection:
+                for sql in (
+                    "INSERT INTO personas (nombre) VALUES ('Leader')",
+                    "INSERT INTO leadership_evidence (date, person_id, subclause, description) "
+                    "VALUES ('2020-01-02', 1, '5.1.1 a', 'Minutes L-1')",
+                    "INSERT INTO revisiones_direccion (fecha, periodo_desde, periodo_hasta) "
+                    "VALUES ('2020-01-02', '2020-01-01', '2020-01-02')",
+                    "INSERT INTO objetivos_calidad (titulo, indicador, meta, sentido, responsable_id, "
+                    "anio, fecha_inicio, fecha_limite, frecuencia) VALUES ('Target', '%', 95, "
+                    "'mayor_igual', 1, 2020, '2020-01-01', '2020-12-31', 'mensual')",
+                    "INSERT INTO communication_plan (title, content, scope, channel, owner_id, "
+                    "frequency, next_date, audience_text) VALUES ('Results', 'Explain', 'ambas', "
+                    "'correo', 1, 'Monthly', '2020-02-01', 'Staff')",
+                    "INSERT INTO communication_log (plan_id, date, communicator_id, channel, evidence, "
+                    "next_date) VALUES (1, '2020-01-02', 1, 'correo', 'Email', '2020-02-01')",
+                    "INSERT INTO leadership_reviews VALUES (1, 1)",
+                    "INSERT INTO leadership_communications VALUES (1, 1)",
+                    "INSERT INTO leadership_objectives VALUES (1, 1)",
+                    "INSERT INTO leadership_annulments (evidence_id, reason) VALUES (1, 'Duplicate')",
+                ):
+                    connection.execute(text(sql))
+            for sql in (
+                "UPDATE leadership_evidence SET subclause='5.1.2 d'",
+                "UPDATE leadership_evidence SET description=' '",
+                "UPDATE leadership_annulments SET reason=' '",
+                "INSERT INTO leadership_annulments (evidence_id, reason) VALUES (1, 'Again')",
+                "DELETE FROM revisiones_direccion", "DELETE FROM communication_log",
+                "DELETE FROM objetivos_calidad", "DELETE FROM personas", "DELETE FROM leadership_evidence",
+            ):
+                with self.subTest(sql=sql), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(sql))
+            self.assertEqual([], self._schema_differences())
+            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            downgrade(directory=MIGRATIONS_DIR, revision='c0e2f4a6b8d1')
+            self.assertFalse(set(tables) & set(inspect(db.engine).get_table_names()))
+            self.assertNotIn('alta_direccion', {c['name'] for c in inspect(db.engine).get_columns(
+                'roles_responsabilidades')})
+            self.assertEqual([('Director',)], self._rows('SELECT rol FROM roles_responsabilidades'))
+            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
 
     def test_policy_dissemination_upgrade_downgrade_preserves_existing_log(self):
         with self.app.app_context():

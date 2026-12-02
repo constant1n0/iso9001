@@ -288,6 +288,13 @@ SATISFACTION_TARGET = dict(periodo_desde='2026-01-01', periodo_hasta='2026-12-31
                            indicador='media_encuestas', valor_objetivo='8', sentido='minimo')
 
 ENDPOINTS = [
+    *[Endpoint('LEADERSHIP', 'read', 'GET', url, 200)
+      for url in ('/liderazgo/', '/liderazgo/alta-direccion', '/liderazgo/cobertura', '/liderazgo/1')],
+    Endpoint('LEADERSHIP', 'create', 'GET', '/liderazgo/nueva', 200),
+    Endpoint('LEADERSHIP', 'create', 'POST', '/liderazgo/nueva', 302,
+             dict(date='2020-01-02', person_id='1', subclause='5.1.1 a', description='Minutes')),
+    Endpoint('LEADERSHIP', 'delete', 'GET', '/liderazgo/1/anular', 200),
+    Endpoint('LEADERSHIP', 'delete', 'POST', '/liderazgo/1/anular', 302, {'reason': 'Duplicate'}),
     *_html('SATISFACTION_TARGETS', '/metas-satisfaccion/', ('nueva', SATISFACTION_TARGET),
            ('1/editar', SATISFACTION_TARGET), None),
     Endpoint('CUSTOMER_SATISFACTION', 'read', 'GET', '/analisis-satisfaccion/', 200),
@@ -543,6 +550,7 @@ ADMIN_AUDITOR = {ADMIN, AUDITOR}
 ALL = set(RoleEnum)
 JSON_REGISTER = (ALL, ADMIN_AUDITOR, {ADMIN})
 ALLOWED = {
+    'LEADERSHIP': JSON_REGISTER,
     'OPERATIONAL_CONTROLS': JSON_REGISTER,
     'PROCESS_ENVIRONMENT': JSON_REGISTER,
     'INFRASTRUCTURE': JSON_REGISTER,
@@ -788,6 +796,20 @@ class AccessCharacterizationTestCase(unittest.TestCase):
         return client
 
     def _request(self, client, endpoint: Endpoint):
+        if endpoint.resource == 'LEADERSHIP':
+            # Keep leadership fixtures local: existing role/person delete cases
+            # retain exactly their prior relationships and deletion behaviour.
+            from app.services import leadership, people, roles_responsibilities
+            from app.services.actor import Actor
+            with self.app.app_context():
+                actor = Actor(None, 'leadership fixture', ADMIN, 'cli')
+                role = roles_responsibilities.create(db.session, actor,
+                    {'rol': 'Leadership fixture', 'alta_direccion': True})
+                people.update(db.session, actor, 1, {'rol_ids': [role.id_rol]})
+                leadership.create(db.session, actor, {
+                    'date': date(2020, 1, 1), 'person_id': 1, 'subclause': '5.1.1 a',
+                    'description': 'Seed leadership evidence'}, today=date(2020, 1, 2))
+                db.session.commit()
         kwargs = {}
         if endpoint.as_json:
             kwargs["json"] = endpoint.body
