@@ -108,8 +108,11 @@ class ReadConfirmationsTestCase(ServiceBase):
         self.assertEqual([latest], confirmations.list_(db.session, ADMIN, **filters))
         self.assertEqual(([latest], 1), confirmations.list_page(db.session, ADMIN, **filters))
         self.assertEqual(([first], 3), confirmations.list_page(db.session, ADMIN, page=2, per_page=1))
-        for filters in ({'persona_id': 2**40}, {'document_revision_id': 2**40}, {'tipo': 'wrong'}):
-            self.assertEqual([latest, first, old], confirmations.list_(db.session, ADMIN, **filters))
+        self.assertEqual([], confirmations.list_(db.session, ADMIN, persona_id=2**40))
+        self.assertEqual([], confirmations.list_(db.session, ADMIN, document_revision_id=2**40))
+        self.assertEqual(([], 0), confirmations.list_page(db.session, ADMIN, persona_id=2**40))
+        with self.assertRaises(ValidationError):
+            confirmations.list_(db.session, ADMIN, tipo='wrong')
 
     def test_every_role_writes_but_only_web_or_cli_admin_deletes(self):
         for role in RoleEnum:

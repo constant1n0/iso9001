@@ -12,7 +12,7 @@ from dataclasses import replace
 from datetime import date, datetime
 from functools import partial
 
-from sqlalchemy import select
+from sqlalchemy import false, select
 from sqlalchemy.exc import IntegrityError
 
 from ..models import (ConfirmacionLectura, DocumentRevision, Person,
@@ -129,15 +129,13 @@ def _mutable(session, actor, record_id):
 
 
 def _conditions(session, persona_id=None, tipo=None, document_revision_id=None):
+    # Explicit filters never broaden: an unknown id matches nothing, a bad type is rejected.
     where = []
-    for key, value, model in (('persona_id', persona_id, Person),
-                              ('document_revision_id', document_revision_id, DocumentRevision)):
-        if people.is_db_id(value) and session.get(model, value) is not None:
-            where.append(getattr(ConfirmacionLectura, key) == value)
-    if isinstance(tipo, TipoConfirmacion):
-        where.append(ConfirmacionLectura.tipo == tipo)
-    elif isinstance(tipo, str) and tipo in TipoConfirmacion.__members__:
-        where.append(ConfirmacionLectura.tipo == TipoConfirmacion[tipo])
+    for key, value in (('persona_id', persona_id), ('document_revision_id', document_revision_id)):
+        if value is not None:
+            where.append(getattr(ConfirmacionLectura, key) == value if people.is_db_id(value) else false())
+    if tipo is not None:
+        where.append(ConfirmacionLectura.tipo == fields.enum_member({'tipo': tipo}, 'tipo', TipoConfirmacion))
     return where
 
 
