@@ -4,7 +4,7 @@ from flask_login import login_required
 
 from ..audit_notifications import local_today
 from ..extensions import db
-from ..forms import ConfirmacionLecturaForm, person_choices, CHOOSE_PERSON
+from ..forms import ConfirmacionLecturaForm, LeadershipAnnulmentForm, person_choices, CHOOSE_PERSON
 from ..models import DocumentRevision, TipoConfirmacion
 from ..services import crud, people, read_confirmations
 from ..utils.permissions import require_permission
@@ -82,12 +82,29 @@ def show_confirmacion(confirmation_id):
 @require_permission('update', 'read_confirmations')
 def edit_confirmacion(confirmation_id):
     found = read_confirmations.get(db.session, current_actor(), confirmation_id)
+    if found.tipo is TipoConfirmacion.documento:
+        flash(read_confirmations.IMMUTABLE, 'danger')
+        return redirect(url_for('confirmacion_lectura.show_confirmacion', confirmation_id=confirmation_id))
     form = _form(found)
     if form.validate_on_submit() and saved(lambda: read_confirmations.update(
             db.session, current_actor(), confirmation_id, form_data(form, FORM_FIELDS), today=local_today())):
         flash('Confirmación de lectura actualizada.', 'success')
         return redirect(url_for('confirmacion_lectura.show_confirmacion', confirmation_id=confirmation_id))
     return render_template('confirmaciones/form.html', form=form, confirmation=found)
+
+
+@bp.route('/<int:confirmation_id>/anular', methods=['GET', 'POST'])
+@login_required
+@require_permission('delete', 'read_confirmations')
+def annul_confirmacion(confirmation_id):
+    actor = current_actor()
+    found = read_confirmations.get(db.session, actor, confirmation_id)
+    form = LeadershipAnnulmentForm()
+    if form.validate_on_submit() and saved(lambda: read_confirmations.annul(
+            db.session, actor, confirmation_id, form.reason.data)):
+        flash('Confirmación de lectura anulada.', 'success')
+        return redirect(url_for('confirmacion_lectura.show_confirmacion', confirmation_id=confirmation_id))
+    return render_template('confirmaciones/annul.html', form=form, confirmation=found)
 
 
 @bp.post('/<int:confirmation_id>/eliminar')

@@ -20,7 +20,7 @@
     <thead><tr><th scope="col">Fecha</th><th scope="col">Persona</th><th scope="col">Tipo</th><th scope="col">Revisión (id)</th></tr></thead>
     <tbody>{% for record in confirmaciones %}<tr>
         <td><a href="{{ url_for('confirmacion_lectura.show_confirmacion', confirmation_id=record.id) }}">{{ record.fecha_confirmacion.strftime('%d/%m/%Y') }}</a></td>
-        <td>{{ names.get(record.persona_id, '—') }}</td><td>{{ record.tipo.value }}</td><td>{{ record.document_revision_id or '—' }}</td>
+        <td>{{ names.get(record.persona_id, '—') }}</td><td>{{ record.tipo.value }}{% if record.annulment %} · <span class="badge badge--warn">Anulada</span>{% endif %}</td><td>{{ record.document_revision_id or '—' }}</td>
     </tr>{% endfor %}</tbody>
 </table></div>
 <nav class="pagination" aria-label="Páginas de confirmaciones">

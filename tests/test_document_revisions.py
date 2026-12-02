@@ -698,7 +698,7 @@ class McpTestCase(McpDbCase):
         self.fresh_id = create_document(SYSTEM, ana, code="MC-002").id
 
     async def test_every_role_reads_the_effective_revision_and_never_a_draft(self) -> None:
-        effective = {"numero": 1, "content": "Texto inicial", "effective_from": "2026-10-10",
+        effective = {"id": 1, "numero": 1, "content": "Texto inicial", "effective_from": "2026-10-10",
                      "legacy_version": None}
         for role, total in ((ADMIN, 2), (AUDITOR, 2), (OPERATIVO, 1)):
             with self.subTest(role=role.name):

@@ -335,6 +335,22 @@ def set_public_policy(
     return document
 
 
+def set_read_confirmation(session: Session, actor: Actor, document_id: int,
+                          enabled: bool) -> Document:
+    """Administrator web-only requirement, on any controlled-document category."""
+    _require_role(actor, APPROVE_ROLES)
+    if actor.channel != 'web':
+        raise PermissionDenied()
+    document = lock_document(session, document_id)
+    if type(enabled) is not bool:
+        raise ValidationError('El requisito de lectura debe ser verdadero o falso.')
+    if enabled:
+        _ensure_active(document)
+    if document.requires_read_confirmation != enabled:
+        _change(session, actor, document, requires_read_confirmation=enabled)
+    return document
+
+
 def withdraw(
     session: Session, actor: Actor, document_id: int, reason: str | None, *, today: date
 ) -> Document:

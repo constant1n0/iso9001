@@ -59,7 +59,7 @@ from ..forms import (CHOOSE_PERSON, ApproveRevisionForm, DocumentForm, DraftRevi
                      NewDocumentForm, NewRevisionForm, RejectRevisionForm,
                      WithdrawDocumentForm, person_choices)
 from ..models import Document, DocumentCategory, DocumentRevision, EstadoRevision
-from ..services import communication_log, document_files, document_revisions, documents, people
+from ..services import communication_log, document_files, document_revisions, documents, people, read_confirmations
 from ..services.actor import Actor
 from ..services.errors import NotFound, PermissionDenied, ValidationError
 from ..utils import security_logger
@@ -187,10 +187,11 @@ def view_document(document_id: int) -> ResponseReturnValue:
     actor = current_actor()
     document = documents.get(db.session, actor, document_id)
     history = document_revisions.list_(db.session, actor, document.id)
-    cited = (document.owner_id, document.withdrawn_by_id,
+    readings = read_confirmations.current_readers(db.session, actor, document.id)
+    cited = (*(r.persona_id for r in readings), document.owner_id, document.withdrawn_by_id,
              *(r.author_id for r in history), *(r.approver_id for r in history))
     return render_template(
-        'documents/view.html', document=document, history=history,
+        'documents/view.html', document=document, history=history, readings=readings,
         vigente=document_revisions.effective(db.session, actor, [document.id]).get(document.id),
         pendiente=document_revisions.in_preparation(db.session, actor, document.id),
         personas=people.names(db.session, actor, cited),
@@ -388,6 +389,16 @@ def set_publication(document_id: int, action: str) -> ResponseReturnValue:
             db.session, current_actor(), document_id, action == 'activar')):
         flash('Publicación pública activada.' if action == 'activar'
               else 'Publicación pública desactivada.', 'success')
+    return _back_to(document_id)
+
+
+@bp.post('/<int:document_id>/confirmacion/<any(activar, desactivar):action>')
+@login_required
+@require_permission('update', 'documents')
+def set_read_confirmation(document_id: int, action: str) -> ResponseReturnValue:
+    if saved(lambda: documents.set_read_confirmation(
+            db.session, current_actor(), document_id, action == 'activar')):
+        flash('Requisito de confirmación de lectura actualizado.', 'success')
     return _back_to(document_id)
 
 

@@ -212,6 +212,12 @@ def set_public_policy(
     return document_revisions.set_public_policy(session, actor, document_id, enabled)
 
 
+def set_read_confirmation(session: Session, actor: Actor, document_id: int,
+                          enabled: bool) -> Document:
+    """Explicit web-only administrator opt-in; never accepted in CRUD payloads."""
+    return document_revisions.set_read_confirmation(session, actor, document_id, enabled)
+
+
 def public_policies(session: Session, *, document_id: int | None = None,
                     revision_id: int | None = None) -> list[dict[str, Any]]:
     """Anonymous read boundary: only explicitly published, active policies in force.

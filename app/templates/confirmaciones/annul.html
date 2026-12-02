@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_partials/ui.html" import page_header, form_card %}
+{% block title %}Anular confirmación{% endblock %}
+{% block crumb %}Personas y competencia · Confirmaciones de lectura{% endblock %}
+{% block content %}
+{{ page_header('Cláusula 5.1 · Confirmaciones de lectura', 'Anular confirmación n.º ' ~ confirmation.id) }}
+<p>El registro se conserva. La anulación es inmutable y deja de contar para el estado de lectura.</p>
+{{ form_card(form, url_for('confirmacion_lectura.show_confirmacion', confirmation_id=confirmation.id), 'Anular') }}
+{% endblock %}

@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.schema import CreateSchema
 
 from app.extensions import db
-from app.models import ConfirmacionLectura, Document, DocumentCategory, DocumentRevision, Person, RoleEnum
+from app.models import ConfirmacionLectura, Document, DocumentCategory, DocumentRevision, EstadoRevision, Person, RoleEnum
 from app.services import document_revisions, people, read_confirmations as confirmations
 from app.services.actor import Actor
 from app.services.errors import Conflict, NotFound, PermissionDenied, ValidationError
@@ -27,7 +27,7 @@ class ReadConfirmationsTestCase(ServiceBase):
         document = db.session.execute(Document.__table__.insert().values(
             title='Policy', code='POL-1', category=DocumentCategory.POLITICA_CALIDAD)).inserted_primary_key[0]
         self.revision = db.session.execute(DocumentRevision.__table__.insert().values(
-            document_id=document, numero=1, content='Policy text')).inserted_primary_key[0]
+            document_id=document, numero=1, content='Policy text', estado=EstadoRevision.vigente)).inserted_primary_key[0]
         db.session.commit()
         self.valid = dict(persona_id=self.person, tipo='objetivos', fecha_confirmacion=TODAY)
 
@@ -37,20 +37,20 @@ class ReadConfirmationsTestCase(ServiceBase):
         return row
 
     def test_create_update_noop_delete_keep_attribution_and_history(self):
-        row = self.create(tipo='documento', document_revision_id=self.revision, notas=' Read ')
-        self.assertEqual(('documento', self.revision, ' Read '),
+        row = self.create(notas=' Read ')
+        self.assertEqual(('objetivos', None, ' Read '),
                          (row.tipo.name, row.document_revision_id, row.notas))
         self.assertIsNotNone(row.created_at)
         self.assertEqual(row.created_at, row.updated_at)
-        self.assertEqual('Documento', self.audit_rows()[-1].after['tipo'])
+        self.assertEqual('Objetivos de calidad', self.audit_rows()[-1].after['tipo'])
         confirmations.update(db.session, ADMIN, row.id, {'notas': ' Read '}, today=TODAY)
         db.session.commit()
         self.assertEqual(1, len(self.audit_rows()))
         confirmations.update(db.session, ADMIN, row.id,
-                             {'tipo': 'objetivos', 'document_revision_id': None}, today=TODAY)
+                             {'notas': 'Updated'}, today=TODAY)
         db.session.commit()
-        self.assertEqual(('Documento', 'Objetivos de calidad'),
-                         (self.audit_rows()[-1].before['tipo'], self.audit_rows()[-1].after['tipo']))
+        self.assertEqual((' Read ', 'Updated'),
+                         (self.audit_rows()[-1].before['notas'], self.audit_rows()[-1].after['notas']))
         record_id = row.id
         confirmations.delete(db.session, ADMIN, record_id)
         db.session.commit()
@@ -110,6 +110,7 @@ class ReadConfirmationsTestCase(ServiceBase):
         self.assertEqual(([first], 3), confirmations.list_page(db.session, ADMIN, page=2, per_page=1))
         self.assertEqual([], confirmations.list_(db.session, ADMIN, persona_id=2**40))
         self.assertEqual([], confirmations.list_(db.session, ADMIN, document_revision_id=2**40))
+        self.assertEqual(([], 0), confirmations.list_page(db.session, ADMIN, persona_id=2**40))
         with self.assertRaises(ValidationError):
             confirmations.list_(db.session, ADMIN, tipo='wrong')
 
@@ -128,7 +129,7 @@ class ReadConfirmationsTestCase(ServiceBase):
                 confirmations.delete(db.session, Actor(None, 'test', RoleEnum.ADMINISTRADOR,
                                                        channel, scopes), row.id)
 
-    def test_cited_draft_is_not_discarded_by_the_revision_service(self):
+    def test_draft_confirmation_rejected_and_uncited_draft_can_be_discarded(self):
         from app.models import EstadoRevision
 
         db.session.execute(text('PRAGMA foreign_keys=ON'))
@@ -139,13 +140,17 @@ class ReadConfirmationsTestCase(ServiceBase):
         draft = db.session.execute(DocumentRevision.__table__.insert().values(
             document_id=document_id, numero=2, content='New draft')).inserted_primary_key[0]
         db.session.commit()
-        row = self.create(tipo='documento', document_revision_id=draft)
-        with self.assertRaises(Conflict):
-            document_revisions.discard_draft(db.session, ADMIN, draft)
+        with self.assertRaises(ValidationError) as caught:
+            self.create(tipo='documento', document_revision_id=draft)
+        self.assertEqual(confirmations.IN_FORCE, caught.exception.message)
         db.session.rollback()
-        self.assertEqual(draft, confirmations.get(db.session, ADMIN, row.id).document_revision_id)
-        self.assertIsNotNone(document_revisions.get(db.session, ADMIN, draft))
-        self.assertEqual(['create'], [record.action for record in self.audit_rows()])
+        self.assertEqual([], confirmations.list_(db.session, ADMIN))
+        self.assertEqual([], self.audit_rows())
+        document_revisions.discard_draft(db.session, ADMIN, draft)
+        db.session.commit()
+        with self.assertRaises(NotFound):
+            document_revisions.get(db.session, ADMIN, draft)
+        self.assertEqual(['delete'], [record.action for record in self.audit_rows()])
 
     def test_cited_person_is_protected_and_inactive_link_remains_editable(self):
         row = self.create()
