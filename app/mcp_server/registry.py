@@ -14,6 +14,7 @@ from typing import Any
 
 from sqlalchemy.orm import object_session
 
+from .context import current_actor
 from ..audit_notifications import local_today
 from ..models import (
     CATEGORIAS_POR_TIPO, CambioSGC, CanalContacto, CategoriaCuestion, CompetenceEvaluation, CompetenceType,
@@ -44,7 +45,7 @@ from ..services import (
     production_records, production_changes, production_property, production_post_delivery, product_release,
     customer_orders, satisfaction_targets,
 )
-from ..services.policy import Resource
+from ..services.policy import Action, Resource, can
 
 
 @dataclass(frozen=True)
@@ -89,7 +90,10 @@ class Module:
 
 
 def _person_extras(person: Any) -> dict[str, Any]:
-    return {"rol_ids": person.rol_ids}
+    actor = current_actor()
+    return {"rol_ids": person.rol_ids,
+            "read_status": read_confirmations.person_status(object_session(person), actor, person.id)
+                if can(actor, Action.READ, Resource.READ_CONFIRMATIONS) else []}
 
 
 def _process_extras(process: Any) -> dict[str, Any]:
@@ -109,7 +113,7 @@ def _document_extras(document: Any) -> dict[str, Any]:
     """The revision in force, which every role reads; drafts never leave the web."""
     revision = document_revisions.in_force(object_session(document), document.id)
     return {"effective_revision": None if revision is None else {
-        "numero": revision.numero, "content": revision.content,
+        "id": revision.id, "numero": revision.numero, "content": revision.content,
         "effective_from": revision.effective_from, "legacy_version": revision.legacy_version,
     }}
 
@@ -1317,13 +1321,16 @@ _MODULES = (
     Module("confirmaciones_lectura", "Read confirmations", Resource.READ_CONFIRMATIONS,
            _DatedWrites(read_confirmations), (
         _f("persona_id", "integer", True, note="Existing person (personas), active when newly chosen."),
-        _f("tipo", "enum", True, members=TipoConfirmacion),
+        _f("tipo", "enum", True, members=TipoConfirmacion, note=(
+            "documento: insertion only, including legacy rows; no update/delete. "
+            "objetivos: existing edit behavior unchanged. Annulment is administrator web-only.")),
         _f("fecha_confirmacion", "date", True, note="Not in the future."),
         _f("document_revision_id", "integer", note=(
-            "Existing document revision; required with documento, forbidden with objetivos.")),
+            "Current in-force revision of an active document; required with documento, "
+            "forbidden with objetivos. Non-annulled duplicates per person/revision refused.")),
         _f("notas"),
     ), (_f("persona_id", "integer"), _f("tipo", "enum", members=TipoConfirmacion),
-        _f("document_revision_id", "integer"))),
+        _f("document_revision_id", "integer")), extras=read_confirmations.details),
 )
 
 MODULES: dict[str, Module] = {module.slug: module for module in _MODULES}

@@ -2,7 +2,7 @@
 from register_routes import RegisterRoutesBase
 from test_delete_forms import _PostForms
 from app.extensions import db
-from app.models import ConfirmacionLectura, Document, DocumentCategory, DocumentRevision, Person, RoleEnum
+from app.models import ConfirmacionLectura, Document, DocumentCategory, DocumentRevision, EstadoRevision, Person, RoleEnum
 
 BASE = '/confirmaciones'
 FORM = dict(persona_id='1', tipo='objetivos', document_revision_id='',
@@ -18,7 +18,7 @@ class ConfirmationScreensTestCase(RegisterRoutesBase):
             document = db.session.execute(Document.__table__.insert().values(
                 title='Policy', code='POL-1', category=DocumentCategory.POLITICA_CALIDAD)).inserted_primary_key[0]
             self.revision = db.session.execute(DocumentRevision.__table__.insert().values(
-                document_id=document, numero=1, content='Private draft text')).inserted_primary_key[0]
+                document_id=document, numero=1, content='Policy text', estado=EstadoRevision.vigente)).inserted_primary_key[0]
             db.session.commit()
         self.login()
 

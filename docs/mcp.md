@@ -697,20 +697,43 @@ Mejoras (cláusulas 10.1 y 10.3):
   `null` hasta registrar la implantación real. No se admiten los antiguos
   campos `no_conformidad`, `accion_correctiva` ni `accion_preventiva`.
 
-Confirmaciones de lectura (cláusulas 5.2 y 7.3):
+Confirmaciones de lectura (cláusulas 5.1, 5.2 y 7.3):
 
 - `confirmaciones_lectura`: `persona_id` (entero, persona existente y activa al
   elegirla), `tipo` (`documento` u `objetivos`) y `fecha_confirmacion`
   (YYYY-MM-DD, nunca futura) son obligatorios. `document_revision_id` es un
-  entero que cita una revisión existente: obligatorio con `documento`, debe ser
-  `null` o ausente con `objetivos`. `notas` es texto opcional. Una actualización
-  parcial valida el resultado completo: para pasar de documento a objetivos,
-  envíe también `document_revision_id: null`.
+  entero que cita exactamente la revisión **actualmente vigente** de un documento
+  en uso: obligatorio con `documento`, debe ser `null` o ausente con `objetivos`.
+  `notas` es texto opcional. Se rechazan borradores, revisiones en revisión,
+  aprobadas sin publicar, obsoletas, documentos de baja y duplicados no anulados
+  de la misma persona/revisión, bajo el bloqueo del documento.
+- `documento` es **solo inserción**, también en las filas antiguas: `qms_update`
+  rechaza cualquier cambio, incluso vacío o para convertirla en objetivos.
+  Las confirmaciones de `objetivos` siguen admitiendo actualización parcial.
+  La anulación motivada es exclusiva del Administrador web y es inmutable.
+  Las lecturas incluyen `annulled` y `annulment` (`null` o decisión con `reason`
+  y atribución); las anuladas siguen visibles y no cuentan para el estado.
+  No se alteran las filas históricas, incluidos duplicados y citas a borradores.
 - Todos los roles leen y escriben con los ámbitos correspondientes. Ningún
   token elimina. Filtros: `persona_id`, `tipo` y `document_revision_id`;
   orden por fecha e id descendentes. El tipo se devuelve como etiqueta en
   español. Confirmar no cambia el documento ni permite leer su texto si el
-  rol no tiene acceso a esa revisión.
+  rol no tiene acceso a esa revisión. Los filtros con ids desconocidos se ignoran;
+  los nombres, tipos y enumerados MCP siguen validándose contra `qms_modules`.
+- `qms_get` / `qms_list` de `personas` añaden `read_status`: una fila por documento
+  que requiera confirmación y que el actor pueda consultar, con `document_id`,
+  `code`, `title`, `document_revision_id`, `revision_number` y `confirmed` booleano.
+  Sin revisión vigente, los dos campos de revisión son `null` y `confirmed` falso;
+  los documentos no publicados solo son visibles para Administrador y Auditor.
+  Una nueva revisión vuelve a pendiente sin borrar historial; las anuladas no cuentan.
+  Solo consulta: ningún payload escribe `read_status`. La marca documental
+  `requires_read_confirmation` empieza en falso y solo cambia en la web por Administrador.
+
+Ejemplo de `qms_create` (persona 1 activa y revisión 3 actualmente vigente):
+
+```json
+{"module":"confirmaciones_lectura","data":{"persona_id":1,"tipo":"documento","document_revision_id":3,"fecha_confirmacion":"2020-01-02","notas":"Lectura del código ético"}}
+```
 
 Sesiones de sensibilización (cláusula 7.3):
 
@@ -720,7 +743,8 @@ Sesiones de sensibilización (cláusula 7.3):
   al menos uno debe ser verdadero. Representan política, objetivos, contribución
   al SGC y consecuencias del incumplimiento, respectivamente.
 - `revision_ids` reemplaza las revisiones documentales exactas tratadas;
-  admite cualquier revisión existente como `confirmaciones_lectura`. `[]` las
+  admite cualquier revisión existente (a diferencia de las nuevas confirmaciones
+  documentales, que exigen la vigente). `[]` las
   quita del borrador. Solo se exponen ids, nunca contenido documental protegido.
   `evidence` es texto o referencia a evidencia, no una carga de archivo.
 - `results` actualiza los asistentes indicados, por id en texto. Cada resultado
@@ -909,8 +933,8 @@ Documentos (cláusula 7.5 de ISO 9001):
   tampoco es escribible: solo un administrador puede activarla o desactivarla
   desde la ficha web. No cambia la lectura autenticada del módulo.
 - Un registro tiene los campos propios del documento (`code`, `title`,
-  `category`, `owner_id`, `next_review_date`, `public_policy` y los campos `withdrawn_*`)
-  además de `effective_revision`: la revisión vigente (`numero`, `content`,
+  `category`, `owner_id`, `next_review_date`, `public_policy`, `requires_read_confirmation` y los campos `withdrawn_*`)
+  además de `effective_revision`: la revisión vigente (`id`, `numero`, `content`,
   `effective_from`, `legacy_version`), o `null` cuando no hay ninguna. Los
   borradores, las revisiones pendientes de aprobación y las revisiones
   aprobadas aún no publicadas nunca llegan al agente. Los administradores y

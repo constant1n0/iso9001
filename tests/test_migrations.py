@@ -27,7 +27,7 @@ POSTGRES_URI = os.environ.get("TEST_POSTGRES_URI")
 MIGRATIONS_DIR = str(bootstrap.PROJECT_ROOT / "migrations")
 # Audited tables created after the record-metadata migration (c4d8e1f2a9b7).
 LATER_AUDITED_TABLES = frozenset(
-    {'leadership_evidence', 'leadership_annulments', 'awareness_sessions', 'awareness_attendees',
+    {'read_confirmation_annulments', 'leadership_evidence', 'leadership_annulments', 'awareness_sessions', 'awareness_attendees',
      "personas", "competencias_requeridas", "competencias_acreditadas",
      "acciones_correctivas", "document_revisions", "programas_auditoria",
      "hallazgos_auditoria", "objetivos_calidad", "mediciones_objetivo",
@@ -79,6 +79,39 @@ class MigrationsTestCase(unittest.TestCase):
                 connection, opts={"compare_type": True}
             )
             return compare_metadata(context, db.metadata)
+
+    def test_read_confirmation_upgrade_preserves_legacy_duplicates_and_drafts(self):
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='d1f3a5c7e9b2')
+            with db.engine.begin() as connection:
+                for sql in (
+                    "INSERT INTO personas (nombre) VALUES ('Reader')",
+                    "INSERT INTO documents (title, code, category) VALUES ('Ethics', 'ETH-1', 'OTRO')",
+                    "INSERT INTO document_revisions (document_id, numero, content) VALUES (1, 1, 'Draft')",
+                    "INSERT INTO confirmaciones_lectura (persona_id, tipo, document_revision_id, fecha_confirmacion) "
+                    "VALUES (1, 'documento', 1, '2020-01-01'), (1, 'documento', 1, '2020-01-01')",
+                ):
+                    connection.execute(text(sql))
+            before = self._rows('SELECT * FROM confirmaciones_lectura ORDER BY id')
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual(before, self._rows('SELECT * FROM confirmaciones_lectura ORDER BY id'))
+            self.assertEqual([(False,)], self._rows('SELECT requires_read_confirmation FROM documents'))
+            self.assertEqual([], self._schema_differences())
+            with db.engine.begin() as connection:
+                connection.execute(text("INSERT INTO read_confirmation_annulments (confirmation_id, reason) VALUES (1, 'Wrong')"))
+            for sql in (
+                "UPDATE read_confirmation_annulments SET reason=' '",
+                "INSERT INTO read_confirmation_annulments (confirmation_id, reason) VALUES (1, 'Again')",
+                "DELETE FROM confirmaciones_lectura WHERE id=1",
+            ):
+                with self.subTest(sql=sql), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(sql))
+            downgrade(directory=MIGRATIONS_DIR, revision='d1f3a5c7e9b2')
+            self.assertEqual(before, self._rows('SELECT * FROM confirmaciones_lectura ORDER BY id'))
+            self.assertNotIn('read_confirmation_annulments', inspect(db.engine).get_table_names())
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
 
     def test_leadership_upgrade_downgrade_defaults_checks_and_restricted_citations(self):
         with self.app.app_context():

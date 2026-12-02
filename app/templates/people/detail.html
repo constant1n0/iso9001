@@ -121,12 +121,22 @@
         <a class="btn btn--primary btn--sm" href="{{ url_for('confirmacion_lectura.new_confirmacion', persona_id=person.id) }}">+ Nueva confirmación</a>
         {% endif %}
     </div>
+    <h3>Estado de lectura de documentos requeridos</h3>
+    {% if read_status %}
+    <ul class="list">
+        {% for status in read_status %}
+        <li class="list__item"><a class="list__primary" href="{{ url_for('document.view_document', document_id=status.document_id) }}">{{ status.code }} · {{ status.title }} · {{ 'Revisión ' ~ status.revision_number if status.revision_number else 'Sin revisión vigente' }}</a>
+            <span class="badge badge--{{ 'ok' if status.confirmed else 'warn' }}">{{ 'Confirmada' if status.confirmed else 'Pendiente' }}</span></li>
+        {% endfor %}
+    </ul>
+    {% else %}<p class="empty">Sin documentos visibles que requieran confirmación.</p>{% endif %}
+    <h3>Historial de confirmaciones</h3>
     {% if confirmaciones %}
     <ul class="list">
         {% for record in confirmaciones %}
         <li class="list__item">
             <a class="list__primary" href="{{ url_for('confirmacion_lectura.show_confirmacion', confirmation_id=record.id) }}">{{ record.tipo.value }}{% if record.document_revision_id %} · Revisión n.º {{ record.document_revision_id }}{% endif %}</a>
-            <span class="list__secondary">{{ record.fecha_confirmacion.strftime('%d/%m/%Y') }}</span>
+            <span class="list__secondary">{{ record.fecha_confirmacion.strftime('%d/%m/%Y') }}{% if record.annulment %} · Anulada{% endif %}</span>
         </li>
         {% endfor %}
     </ul>

@@ -512,8 +512,9 @@ class CsrfTestCase(ScreensBase):
         draft = self.later_draft(doc_id)
         self.login(ADMIN)
         forms = self.forms(self.detail(doc_id))
-        self.assertEqual(sorted(self.rev_url(doc_id, draft, verb)
-                                for verb in ("attachment", "discard", "submit")),
+        self.assertEqual(sorted([f'{BASE}/{doc_id}/confirmacion/activar',
+                                 *(self.rev_url(doc_id, draft, verb)
+                                   for verb in ("attachment", "discard", "submit"))]),
                          sorted(form["action"] for form in forms))
         for form in forms:
             with self.subTest(action=form["action"]):

@@ -4,8 +4,11 @@
 {% block crumb %}Personas y competencia · Confirmaciones de lectura{% endblock %}
 {% block content %}
 {% call page_header('Cláusulas 5.2 y 7.3 · Toma de conciencia', 'Confirmación n.º ' ~ confirmation.id) %}
-    {% if can('update', 'read_confirmations') %}<a class="btn" href="{{ url_for('confirmacion_lectura.edit_confirmacion', confirmation_id=confirmation.id) }}">Editar</a>{% endif %}
-    {% if can('delete', 'read_confirmations') %}{{ delete_form(url_for('confirmacion_lectura.delete_confirmacion', confirmation_id=confirmation.id), '¿Eliminar esta confirmación de lectura?') }}{% endif %}
+    {% if confirmation.tipo.name == 'objetivos' and can('update', 'read_confirmations') %}<a class="btn" href="{{ url_for('confirmacion_lectura.edit_confirmacion', confirmation_id=confirmation.id) }}">Editar</a>{% endif %}
+    {% if can('delete', 'read_confirmations') %}
+        {% if confirmation.tipo.name == 'objetivos' %}{{ delete_form(url_for('confirmacion_lectura.delete_confirmacion', confirmation_id=confirmation.id), '¿Eliminar esta confirmación de lectura?') }}
+        {% elif not confirmation.annulment %}<a class="btn btn--danger" href="{{ url_for('confirmacion_lectura.annul_confirmacion', confirmation_id=confirmation.id) }}">Anular</a>{% endif %}
+    {% endif %}
 {% endcall %}
 <article class="card">
     <header class="card__header"><h2 class="card__title">Confirmación de lectura</h2></header>
@@ -16,5 +19,9 @@
         {% endfor %}
     </ul>
 </article>
+{% if confirmation.annulment %}
+<article class="card"><header class="card__header"><h2 class="card__title">Anulada</h2></header>
+<p class="card__body">{{ confirmation.annulment.reason }} · {{ confirmation.annulment.created_at.strftime('%d/%m/%Y') }}</p></article>
+{% elif confirmation.tipo.name == 'documento' %}<p class="muted">Registro inmutable: solo se puede anular con motivo por un Administrador en la web.</p>{% endif %}
 <p><a href="{{ url_for('confirmacion_lectura.list_confirmaciones') }}">Volver a confirmaciones de lectura</a></p>
 {% endblock %}

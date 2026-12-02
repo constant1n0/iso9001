@@ -156,6 +156,7 @@ def show_person(person_id: int) -> ResponseReturnValue:
             period_months=current_app.config['AWARENESS_PERIOD_MONTHS'])
     return render_template('people/detail.html', person=person, records=records,
                            confirmaciones=confirmaciones, requirements=requirement_labels(actor),
+                           read_status=read_confirmations.person_status(db.session, actor, person.id),
                            usernames=_usernames(actor), awareness_status=awareness_status,
                            awareness_history=awareness_history,
                            awareness_states=awareness.COVERAGE_STATES,

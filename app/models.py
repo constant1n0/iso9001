@@ -2671,6 +2671,8 @@ class Document(RecordMetadataMixin, db.Model):
     )
     public_policy = db.Column(db.Boolean, nullable=False, default=False,
                               server_default=db.false())
+    requires_read_confirmation = db.Column(db.Boolean, nullable=False, default=False,
+                                           server_default=db.false())
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(150), nullable=False)
     code = db.Column(db.String(50), nullable=False, unique=True, index=True)
@@ -2906,6 +2908,21 @@ class ConfirmacionLectura(RecordMetadataMixin, db.Model):
         nullable=True, index=True,
     )
     notas = db.Column(db.Text)
+    annulment = db.relationship('ReadConfirmationAnnulment', uselist=False, lazy='selectin')
+
+
+class ReadConfirmationAnnulment(RecordMetadataMixin, db.Model):
+    """Immutable administrator decision; the original reading stays unchanged."""
+
+    __tablename__ = 'read_confirmation_annulments'
+    __table_args__ = (
+        db.CheckConstraint('length(trim(reason)) > 0', name='ck_read_confirmation_annulment_reason'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    confirmation_id = db.Column(db.Integer, db.ForeignKey('confirmaciones_lectura.id',
+        name='fk_read_confirmation_annulments_confirmation', ondelete='RESTRICT', onupdate='RESTRICT'),
+        nullable=False, unique=True)
+    reason = db.Column(db.Text, nullable=False)
 
 
 class OrigenCambio(enum.Enum):

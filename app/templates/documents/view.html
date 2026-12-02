@@ -61,6 +61,20 @@
     {% endif %}
 </article>
 
+<article class="card">
+    <header class="card__header"><h2 class="card__title">Confirmación de lectura</h2></header>
+    <div class="card__body">
+        <p>{{ 'Requiere confirmación de lectura.' if document.requires_read_confirmation else 'No requiere confirmación de lectura.' }}</p>
+        {% if may_publish_policy and (active or document.requires_read_confirmation) %}
+        {{ action_form(url_for('document.set_read_confirmation', document_id=document.id, action='desactivar' if document.requires_read_confirmation else 'activar'), 'Desactivar requisito de lectura' if document.requires_read_confirmation else 'Requerir confirmación de lectura', '¿Cambiar el requisito de confirmación de lectura?') }}
+        {% endif %}
+        <h3>Lecturas de la revisión vigente</h3>
+        {% if readings %}<ul class="list">{% for reading in readings %}
+            <li class="list__item"><a href="{{ url_for('confirmacion_lectura.show_confirmacion', confirmation_id=reading.id) }}">{{ personas.get(reading.persona_id, '—') }}</a><span>{{ fecha(reading.fecha_confirmacion) }}</span></li>
+        {% endfor %}</ul>{% else %}<p class="empty">Sin confirmaciones de la revisión vigente.</p>{% endif %}
+    </div>
+</article>
+
 {% if is_policy %}
 <article class="card">
     <header class="card__header"><h2 class="card__title">Publicación externa</h2></header>

@@ -730,7 +730,7 @@ aprobar en cada módulo.
 | Ambiente de los procesos | Consultar, crear, editar, retirar; eliminar sin historial; registrar comprobaciones inmutables | Consultar, crear, editar, retirar y registrar comprobaciones inmutables | Consultar |
 | Competencia (requisitos, competencias acreditadas, matriz) | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar |
 | Capacitaciones | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar, crear, editar |
-| Confirmaciones de lectura | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar, crear, editar |
+| Confirmaciones de lectura | Consultar y crear; anular documentos con motivo solo web; editar y eliminar objetivos | Consultar y crear; editar objetivos | Consultar y crear; editar objetivos |
 | Sensibilización | Consultar, crear, editar y cerrar; eliminar borradores | Consultar, crear, editar y cerrar | Consultar, crear, editar y cerrar |
 | Plan de comunicación | Consultar, crear, editar, retirar, eliminar si no está citado | Consultar, crear, editar, retirar | Consultar |
 | Registro de comunicaciones | Consultar y registrar; nunca editar ni eliminar | Consultar y registrar; nunca editar ni eliminar | Consultar |
@@ -1156,27 +1156,54 @@ verificador y evidencia).
 ## Confirmaciones de lectura
 
 **Confirmaciones de lectura** (`/confirmaciones/`), en **Personas y competencia**,
-conserva evidencia de lectura para los apartados 5.2 y 7.3. Todos los roles
-consultan, crean y editan; solo los administradores eliminan desde la web.
-Cada cambio conserva autoría e historial de auditoría.
+conserva evidencia de lectura para los apartados 5.1, 5.2 y 7.3. Todos los roles
+consultan y crean, para sí mismos o para otra persona. Las de **Documento** son
+inmutables, también las antiguas: no se editan ni eliminan. Las de **Objetivos de
+calidad** se siguen editando por todos los roles y solo un administrador las elimina
+por web. Cada cambio conserva autoría e historial de auditoría.
 
 1. Pulse **+ Nueva confirmación** y elija **Persona**, activa al seleccionarla.
-2. Elija **Tipo**: **Documento** exige una **Revisión del documento** concreta;
-   **Objetivos de calidad** exige dejar la revisión vacía. No se congela una
+2. Elija **Tipo**: **Documento** exige la **Revisión del documento** actualmente
+   vigente, de cualquier categoría y de un documento en uso. Se rechazan borradores,
+   revisiones en revisión, aprobadas sin publicar, obsoletas y documentos dados de baja.
+   No puedes confirmar dos veces la misma revisión para la misma persona mientras
+   exista una confirmación no anulada. **Objetivos de calidad** exige dejar la revisión vacía. No se congela una
    lista de objetivos: puede explicar lo comunicado en **Notas**.
 3. Indique **Fecha de confirmación** (hoy por defecto, nunca futura) y las
    **Notas** opcionales; pulse **Crear**.
 
 La lista se filtra por persona, tipo y revisión; muestra primero las fechas
-más recientes y, en empates, la última entrada registrada. La ficha permite
-**Editar** y, para administradores, **Eliminar**. La página de una persona
-enumera sus confirmaciones. No se puede eliminar una persona citada; las claves
-foráneas RESTRICT conservan también la revisión citada.
+más recientes y, en empates, la última entrada registrada. Los valores desconocidos
+no filtran. La ficha permite **Editar** y, para administradores, **Eliminar** solo
+para objetivos. No se puede eliminar una persona citada; las claves foráneas
+RESTRICT conservan también la revisión citada.
+
+Para corregir una confirmación documental, un Administrador desde la web pulsa
+**Anular** e indica el **Motivo de anulación**, obligatorio. La anulación no se
+modifica ni se repite: original y motivo permanecen visibles como **Anulada**.
+No cuenta para el estado y permite registrar otra confirmación correcta.
+MCP crea y consulta las confirmaciones, pero nunca anula.
+
+### Documentos que requieren confirmación y estado por persona
+
+En la ficha de cualquier documento, un Administrador web pulsa **Requerir
+confirmación de lectura** o **Desactivar requisito de lectura**. La marca empieza
+desactivada, también para los documentos existentes. Es una acción explícita y
+auditada; no cambia el contenido ni publica una revisión y no está disponible por MCP.
+
+La ficha de cada persona muestra **Estado de lectura de documentos requeridos**:
+**Confirmada** si tiene una confirmación no anulada de la revisión vigente y
+**Pendiente** si no. Una nueva revisión vigente exige confirmar otra vez sin perder
+el historial anterior. Solo se enumeran documentos visibles para quien consulta;
+sin revisión vigente se indica **Sin revisión vigente**, nunca el borrador.
+**Historial de confirmaciones** conserva también las anuladas y las antiguas,
+aunque después se desactive la persona. La ficha documental muestra las
+**Lecturas de la revisión vigente**, con persona, fecha y enlace a la confirmación.
 
 Una política se registra como documento de categoría **Política de Calidad**.
-La confirmación admite cualquier revisión existente: quien la registra debe
-comprobar que es la que se comunicó. No es una firma electrónica ni una prueba
-automática de comprensión, y no cambia la visibilidad del texto documental.
+Las filas históricas conservan sus revisiones y posibles duplicados sin alterarse;
+las reglas de vigencia y unicidad se aplican a nuevas confirmaciones. No es una firma
+electrónica ni una prueba automática de comprensión, y no cambia la visibilidad del texto documental.
 
 Al actualizar PostgreSQL, la migración completa las categorías documentales
 que faltaban. Deshacerla elimina las confirmaciones, pero conserva los valores
@@ -1194,8 +1221,9 @@ conserva autoría y auditoría, también los resultados de los asistentes.
    b) objetivos pertinentes; c) contribución a la eficacia del SGC y beneficios
    de mejorar el desempeño; d) implicaciones de incumplir sus requisitos.
 3. Seleccione al menos un asistente activo y, opcionalmente, revisiones
-   documentales exactas. Se admiten las mismas revisiones existentes que en
-   las confirmaciones de lectura; sus identificadores no dan acceso al texto.
+   documentales exactas. Se admite cualquier revisión existente; a diferencia de
+   las nuevas confirmaciones de lectura documental, no exige vigencia. Sus
+   identificadores no dan acceso al texto.
    Añada la evidencia o referencia, como un acta o una lista de asistencia.
 4. En la ficha, pulse **Registrar resultado** para cada asistente: **Comprende**
    o **Requiere refuerzo**, comprobado mediante **Pregunta**, **Cuestionario** u
