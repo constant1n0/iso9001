@@ -51,6 +51,8 @@ class EveryModuleTestCase(McpDbCase):
         self.assertEqual({"documentos"}, MODULES.keys() - writable.keys())  # web only (DC-1)
         for slug, module in writable.items():
             with self.subTest(module=slug):
+                if slug == 'leadership_evidence':
+                    self.prepare_leadership()
                 if slug == 'customer_order_revisions':
                     self.prepare_customer_revision()
                 if slug == 'product_releases':
@@ -77,14 +79,14 @@ class EveryModuleTestCase(McpDbCase):
                 field = next(f.name for f in sorted(module.fields, key=lambda f: not f.required)
                              if f.type == "string")
                 if slug in ('ejecuciones_control', 'comprobaciones_ambiente', 'mantenimientos_infraestructura', 'comprobaciones_equipo', 'communication_log', 'design_control_records', 'design_changes',
-                            'production_control_records', 'production_preservation_records', 'property_incidents', 'release_verifications'):
+                            'production_control_records', 'production_preservation_records', 'property_incidents', 'release_verifications', 'leadership_evidence'):
                     persisted_before = await self.call(actor, "qms_get", {
                         "module": slug, "id": record["id"]})
                     self.assertFalse(persisted_before.is_error, persisted_before.content)
                 updated = await self.call(actor, "qms_update", {
                     "module": slug, "id": record["id"], "data": {field: "Cambiado"}})
                 if slug in ('ejecuciones_control', 'comprobaciones_ambiente', 'mantenimientos_infraestructura', 'comprobaciones_equipo', 'communication_log', 'design_control_records', 'design_changes',
-                            'production_control_records', 'production_preservation_records', 'property_incidents', 'release_verifications'):
+                            'production_control_records', 'production_preservation_records', 'property_incidents', 'release_verifications', 'leadership_evidence'):
                     self.assertTrue(updated.is_error, updated.content)
                     self.assertIn('No tienes permiso' if slug in ('design_changes', 'release_verifications') else
                                   'no se modifican', error_text(updated))
@@ -96,10 +98,10 @@ class EveryModuleTestCase(McpDbCase):
                 self.assertEqual(record["id"], updated.structured_content["id"])
         db.session.expire_all()
         rows = [row for row in audit_rows() if row.channel == 'mcp']
-        # Eleven modules refuse updates; NC and immutable histories update parents;
+        # Twelve modules refuse updates; NC and immutable histories update parents;
         # Output creation also creates one DD4 version metadata row; awareness
         # creates one separately attributed/audited attendee in addition to its session.
-        self.assertEqual(len(writable) + (len(writable) - 11) + 8, len(rows))
+        self.assertEqual(len(writable) + (len(writable) - 12) + 8, len(rows))
         self.assertEqual({"mcp"}, {r.channel for r in rows})
         self.assertEqual({7}, {r.actor_user_id for r in rows})
         self.assertEqual({"create", "update"}, {r.action for r in rows})

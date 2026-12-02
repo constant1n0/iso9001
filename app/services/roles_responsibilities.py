@@ -72,6 +72,13 @@ def _role_exists(session: Session, key: str, value: int | None, current: int | N
         raise ValidationError(f"El campo «{key}» no corresponde a ningún rol.")
 
 
+def _top_management(data, key):
+    value = fields.boolean(data, key)
+    if value is None:
+        raise ValidationError('El campo «alta_direccion» debe ser verdadero o falso.')
+    return value
+
+
 _TEXT = partial(fields.text, strip=False)
 
 SPEC = crud.Spec(
@@ -81,6 +88,7 @@ SPEC = crud.Spec(
     fields=(
         crud.Field("rol", partial(fields.text, required=True, max_length=ROL_MAX), required=True),
         crud.Field("compromiso_calidad", fields.boolean),
+        crud.Field("alta_direccion", _top_management),
         crud.Field("descripcion_politica_calidad", _TEXT),
         crud.Field("responsabilidades", _TEXT),
         crud.Field("autoridades", _TEXT),
@@ -120,7 +128,10 @@ def update(session: Session, actor: Actor, rol_id: int,
            data: Mapping[str, Any]) -> RolResponsabilidad:
     """Apply the given fields; a new ``reporta_a_id`` may not close a cycle."""
     policy.require(actor, Action.UPDATE, SPEC.resource)
-    found = session.get(RolResponsabilidad, rol_id) if people.is_db_id(rol_id) else None
+    # Serialize flag changes with leadership recording, including cached identities.
+    found = session.scalar(select(RolResponsabilidad).where(
+        RolResponsabilidad.id_rol == rol_id).with_for_update()
+        .execution_options(populate_existing=True)) if people.is_db_id(rol_id) else None
     if found is not None and _well_formed(data) and "reporta_a_id" in data:
         _check_line(session, found, fields.integer(data, "reporta_a_id"))
     return crud.update(SPEC, session, actor, rol_id, data)
@@ -177,6 +188,8 @@ def delete(session: Session, actor: Actor, rol_id: int) -> None:
     policy.require(actor, Action.DELETE, Resource.ROLES_RESPONSIBILITIES)
     if not people.is_db_id(rol_id):  # same answer as an id nothing stores
         raise NotFound(SPEC.not_found)
+    session.scalar(select(RolResponsabilidad).where(RolResponsabilidad.id_rol == rol_id)
+                   .with_for_update().execution_options(populate_existing=True))
     if _in_use(session, rol_id):
         raise Conflict(IN_USE)
     if _has_subordinates(session, rol_id):

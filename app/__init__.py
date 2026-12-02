@@ -26,7 +26,7 @@ from .config import Config
 from .extensions import db, ma, migrate, csrf, login_manager, mail, limiter
 from .models import User
 from .routes import (
-    awareness_routes,
+    awareness_routes, leadership_routes,
     auth_routes,
     main_routes,
     parte_interesada_routes,
@@ -152,6 +152,7 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
 
     # Registrar Blueprints
     app.register_blueprint(awareness_routes.bp)
+    app.register_blueprint(leadership_routes.bp)
     app.register_blueprint(auth_routes.bp)
     app.register_blueprint(main_routes.bp)
     app.register_blueprint(parte_interesada_routes.bp)

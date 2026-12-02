@@ -63,7 +63,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import (
-    AwarenessSession, AwarenessAttendee,
+    AwarenessSession, AwarenessAttendee, LeadershipEvidence,
     DesignChange, DesignOutputVersion, DesignControlRecord, DesignPlannedControl,
     DesignProject, DesignStage, ProductionOrder, PRODUCTION_ASSOCIATIONS,
     ProductionControlRecord, ProductionPreservationRecord, ProductionChange, CustomerProperty,
@@ -104,7 +104,7 @@ STILL_REFERENCED = (
 # Columns that cite a person. Their foreign keys are ``ON DELETE RESTRICT``,
 # which SQLite only enforces on request, so ``delete`` also checks them.
 REFERENCES = (
-    AwarenessSession.presenter_id, AwarenessAttendee.persona_id,
+    AwarenessSession.presenter_id, AwarenessAttendee.persona_id, LeadershipEvidence.person_id,
     ProductionOrder.owner_id, PRODUCTION_ASSOCIATIONS['person_ids'].c.target_id,
     ProductionControlRecord.responsible_id, ProductionPreservationRecord.responsible_id,
     ProductionChange.authorized_by_id, CustomerProperty.responsible_id,
@@ -216,7 +216,7 @@ def update(
 ) -> Person:
     """Apply the given fields; ``rol_ids`` replaces the roles held."""
     policy.require(actor, Action.UPDATE, Resource.PEOPLE)
-    found = _load(session, person_id)
+    found = lock(session, person_id)
     values, roles = _clean(session, data)
     changes = {key: value for key, value in values.items() if getattr(found, key) != value}
     if roles is not None and {role.id_rol for role in roles} == set(found.rol_ids):
@@ -245,7 +245,7 @@ def delete(session: Session, actor: Actor, person_id: int) -> None:
     a reference committed after the check meets the foreign key at the flush.
     """
     policy.require(actor, Action.DELETE, Resource.PEOPLE)
-    found = _load(session, person_id)
+    found = lock(session, person_id)
     if _is_referenced(session, found.id):
         raise Conflict(STILL_REFERENCED)
     audit.record(session, actor, "delete", found, before=_snapshot(found))
@@ -340,8 +340,10 @@ def check_reference(
         )
 
 
-def _load(session: Session, person_id: int) -> Person:
-    found = session.get(Person, person_id)
+def lock(session: Session, person_id: int) -> Person:
+    """Refresh and lock a person; serializes activity/role edits with evidence inserts."""
+    found = session.scalar(select(Person).where(Person.id == person_id).with_for_update()
+                           .execution_options(populate_existing=True)) if is_db_id(person_id) else None
     if found is None:
         raise NotFound(NOT_FOUND)
     return found

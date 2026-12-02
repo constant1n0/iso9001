@@ -69,9 +69,44 @@ nunca puede eliminar.
 `mediciones_objetivo`, `revisiones_direccion`, `acciones_revision`,
 `riesgos`, `oportunidades`, `acciones_riesgo`, `proveedores`,
 `evaluaciones_proveedor`, `cuestiones_contexto`, `alcances_sgc`,
-`cambios_sgc`, `tareas_cambio`, `clientes`, `reclamaciones`, `confirmaciones_lectura` y `sensibilizacion`. Cada campo tiene un `type`, un indicador
+`cambios_sgc`, `tareas_cambio`, `clientes`, `reclamaciones`, `confirmaciones_lectura`, `sensibilizacion` y `leadership_evidence`. Cada campo tiene un `type`, un indicador
 `required`, los valores `allowed` de los enumerados y, cuando los indicadores
 no bastan, una breve `note`.
+
+**Liderazgo (5.1)**
+
+`roles_responsabilidades` permite crear y editar `alta_direccion` (booleano real,
+no `null`, texto ni 0/1; por defecto `false`), con los permisos habituales del módulo.
+Las personas activas con algún rol marcado son alta dirección.
+
+`leadership_evidence` permite **crear, consultar y listar**, nunca actualizar,
+eliminar ni anular. Todos leen con ámbito `read`; administradores y auditores crean
+con `write`. La anulación motivada es exclusiva del Administrador web.
+
+| Campo | Regla |
+|---|---|
+| `date` | Obligatorio, YYYY-MM-DD no futura; fechas anteriores y repetidas permitidas |
+| `person_id` | Obligatorio; persona activa con un rol de alta dirección al registrar, comprobado bajo bloqueo |
+| `subclause` | Obligatorio; uno de `5.1.1 a`…`5.1.1 j`, `5.1.2 a`…`5.1.2 c` |
+| `description` | Texto no vacío obligatorio |
+| `reference` | Documento/adjunto como referencia textual opcional; no carga archivos |
+| `review_ids` | Lista opcional de ids existentes de `revisiones_direccion` |
+| `communication_ids` | Lista opcional de ids existentes de `communication_log` |
+| `objective_ids` | Lista opcional de ids existentes de `objetivos_calidad` |
+
+Las citas no tienen límite de número: omitir o `[]` no cita nada; duplicados se
+normalizan y los ids se devuelven ordenados. Se rechazan ids desconocidos, texto,
+booleanos y `null` como listas sin guardar evidencia ni auditoría. Los vínculos
+impiden borrar los registros citados. Lecturas incluyen `annulled` y `annulment`
+(`null` o la decisión con `reason` y atribución), incluso tras anular. Cambios
+posteriores de actividad o roles no invalidan ni reescriben evidencias existentes.
+Filtros AND: `subclause` y `person_id`; valores desconocidos se ignoran.
+
+Ejemplo de `qms_create`:
+
+```json
+{"module":"leadership_evidence","data":{"date":"2020-01-02","person_id":1,"subclause":"5.1.1 a","description":"Seguimiento del desempeño del SGC","reference":"Acta L-1","review_ids":[1]}}
+```
 
 Pedidos y contratos (8.2): `customer_orders` crea y actualiza borradores con
 `code` único, `customer_id`, `kind` (`order`, `contract`, `accepted_offer`),

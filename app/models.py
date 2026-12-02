@@ -160,6 +160,7 @@ class RolResponsabilidad(RecordMetadataMixin, db.Model):
     id_rol = db.Column(db.Integer, primary_key=True)
     rol = db.Column(db.String(50), nullable=False, unique=True, index=True)
     compromiso_calidad = db.Column(db.Boolean, default=False)
+    alta_direccion = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     descripcion_politica_calidad = db.Column(db.Text)
     responsabilidades = db.Column(db.Text)
     autoridades = db.Column(db.Text)
@@ -2338,6 +2339,77 @@ class CommunicationLog(RecordMetadataMixin, db.Model):
     def stakeholder_ids(self) -> list[int]:
         """Actual interested party recipients, unique and ascending."""
         return sorted(row.id_interesado for row in self.stakeholders)
+
+
+LEADERSHIP_SUBCLAUSES = tuple(
+    [f'5.1.1 {letter}' for letter in 'abcdefghij'] +
+    [f'5.1.2 {letter}' for letter in 'abc'])
+
+# Reuse the communication citation schema, including its legacy source-column
+# name (communication_id); here that source points to leadership evidence.
+LEADERSHIP_ASSOCIATIONS = {
+    key: _communication_association(name, target, source='leadership_evidence.id')
+    for key, name, target in (
+        ('review_ids', 'leadership_reviews', 'revisiones_direccion.id'),
+        ('communication_ids', 'leadership_communications', 'communication_log.id'),
+        ('objective_ids', 'leadership_objectives', 'objetivos_calidad.id'),
+    )
+}
+
+
+class LeadershipEvidence(RecordMetadataMixin, db.Model):
+    """Append-only leadership evidence, independent of later role/person changes."""
+
+    __tablename__ = 'leadership_evidence'
+    __table_args__ = (
+        db.CheckConstraint('length(trim(description)) > 0', name='ck_leadership_description'),
+        db.CheckConstraint('CAST(subclause AS TEXT) IN (' +
+                           ', '.join(repr(code) for code in LEADERSHIP_SUBCLAUSES) + ')',
+                           name='ck_leadership_subclause'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    date = db.Column(db.Date, nullable=False)
+    person_id = db.Column(db.Integer, db.ForeignKey('personas.id',
+        name='fk_leadership_evidence_person', ondelete='RESTRICT', onupdate='RESTRICT'),
+        nullable=False, index=True)
+    subclause = db.Column(db.String(10), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    reference = db.Column(db.Text)
+    person = db.relationship('Person')
+    reviews = db.relationship('RevisionDireccion', secondary=LEADERSHIP_ASSOCIATIONS['review_ids'],
+                              order_by='RevisionDireccion.id', lazy='selectin')
+    communications = db.relationship('CommunicationLog',
+        secondary=LEADERSHIP_ASSOCIATIONS['communication_ids'],
+        order_by='CommunicationLog.id', lazy='selectin')
+    objectives = db.relationship('ObjetivoCalidad', secondary=LEADERSHIP_ASSOCIATIONS['objective_ids'],
+                                 order_by='ObjetivoCalidad.id', lazy='selectin')
+    annulment = db.relationship('LeadershipAnnulment', uselist=False, lazy='selectin')
+
+    @property
+    def review_ids(self):
+        return sorted(row.id for row in self.reviews)
+
+    @property
+    def communication_ids(self):
+        return sorted(row.id for row in self.communications)
+
+    @property
+    def objective_ids(self):
+        return sorted(row.id for row in self.objectives)
+
+
+class LeadershipAnnulment(RecordMetadataMixin, db.Model):
+    """One immutable, reasoned web decision; the original evidence is never edited."""
+
+    __tablename__ = 'leadership_annulments'
+    __table_args__ = (
+        db.CheckConstraint('length(trim(reason)) > 0', name='ck_leadership_annulment_reason'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    evidence_id = db.Column(db.Integer, db.ForeignKey('leadership_evidence.id',
+        name='fk_leadership_annulments_evidence', ondelete='RESTRICT', onupdate='RESTRICT'),
+        nullable=False, unique=True)
+    reason = db.Column(db.Text, nullable=False)
 
 
 class TipoInfraestructura(enum.Enum):

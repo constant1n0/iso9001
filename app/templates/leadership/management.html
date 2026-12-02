@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% from '_partials/ui.html' import page_header %}
+{% block title %}Alta dirección{% endblock %}
+{% block content %}
+{{ page_header('Cláusulas 5.1 y 5.3', 'Alta dirección') }}
+<p>Personas activas que desempeñan algún rol marcado como alta dirección.</p>
+<div class="card"><ul class="list">
+{% for person in persons %}<li class="list__item"><a href="{{ url_for('people.show_person', person_id=person.id) }}">{{ person.nombre }}</a><span>{% for role in person.roles if role.alta_direccion %}<a href="{{ url_for('rol.show_role', rol_id=role.id_rol) }}">{{ role.rol }}</a>{{ ', ' if not loop.last }}{% endfor %}</span></li>
+{% else %}<li class="empty">No hay personas activas de alta dirección.</li>{% endfor %}
+</ul></div>
+<a class="btn" href="{{ url_for('leadership.list_evidence') }}">Ver evidencias</a>
+{% endblock %}

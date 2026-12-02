@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% from '_partials/ui.html' import page_header %}
+{% block title %}Cobertura por apartado{% endblock %}
+{% block content %}
+{{ page_header('Cláusula 5.1 · Liderazgo', 'Cobertura por apartado') }}
+<p>Recuento y última evidencia no anulada por fecha; en empates, la última registrada. No determina por sí sola el cumplimiento.</p>
+<div class="table-wrap"><table class="table"><caption>Evidencias de liderazgo no anuladas</caption>
+<thead><tr><th scope="col">Apartado</th><th scope="col">Evidencias</th><th scope="col">Última evidencia</th></tr></thead>
+<tbody>{% for code, count, latest in rows %}<tr data-count="{{ count }}"><th scope="row">{{ code }}</th><td>{{ count }}</td><td>{% if latest %}<a href="{{ url_for('leadership.show_evidence', evidence_id=latest.id) }}">{{ latest.date.strftime('%d/%m/%Y') }} · {{ latest.description }}</a>{% else %}Sin evidencia{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+<a class="btn" href="{{ url_for('leadership.list_evidence') }}">Ver evidencias</a>
+{% endblock %}

@@ -28,6 +28,7 @@
     {{ delete_form(url_for('rol.delete_role', rol_id=rol.id_rol), '¿Eliminar el rol «' ~ rol.rol ~ '»? Las personas que lo desempeñan lo perderán.') }}
     {% endif %}
 {% endcall %}
+<p>Alta dirección: {{ 'Sí' if rol.alta_direccion else 'No' }} · <a href="{{ url_for('leadership.top_management') }}">Ver alta dirección</a></p>
 
 <section class="grid grid--3" aria-label="Responsabilidades, autoridades y política de calidad">
     {% for titulo, texto in [('Responsabilidades', rol.responsabilidades), ('Autoridades', rol.autoridades),

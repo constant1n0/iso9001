@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% from '_partials/ui.html' import page_header %}
+{% block title %}Evidencia de liderazgo #{{ row.id }}{% endblock %}
+{% block content %}
+{% call page_header('Cláusula 5.1 · Liderazgo', 'Evidencia #' ~ row.id) %}
+{% if not row.annulment and can('delete', 'leadership') %}<a class="btn" href="{{ url_for('leadership.annul_evidence', evidence_id=row.id) }}">Anular evidencia</a>{% endif %}
+{% endcall %}
+<article class="card"><div class="card__body">
+<p>{{ row.date.strftime('%d/%m/%Y') }} · {{ row.subclause }} · <a href="{{ url_for('people.show_person', person_id=row.person_id) }}">{{ row.person.nombre }}</a></p>
+<p class="card__text">{{ row.description }}</p>
+{% if row.reference %}<h2>Documento o referencia</h2><p class="card__text">{{ row.reference }}</p>{% endif %}
+{% if row.annulment %}<h2>Anulada</h2><p class="card__text">{{ row.annulment.reason }}</p><p>{{ row.annulment.created_at }} · Usuario #{{ row.annulment.created_by_id or '—' }}</p>{% endif %}
+<h2>Citas</h2><ul>
+{% for review in row.reviews %}<li>{% if can('read', 'management_review') %}<a href="{{ url_for('revision_direccion.show_review', review_id=review.id) }}">Revisión #{{ review.id }}</a>{% else %}Revisión #{{ review.id }}{% endif %}</li>{% endfor %}
+{% for log in row.communications %}<li><a href="{{ url_for('communication.show_log', log_id=log.id) }}">Comunicación #{{ log.id }}</a></li>{% endfor %}
+{% for objective in row.objectives %}<li><a href="{{ url_for('objetivo_calidad.show_objective', objective_id=objective.id) }}">{{ objective.titulo }}</a></li>{% endfor %}
+</ul>
+<p>Registrada: {{ row.created_at }} · Usuario #{{ row.created_by_id or '—' }}</p>
+</div></article>
+<a class="btn" href="{{ url_for('leadership.list_evidence') }}">Ver evidencias</a>
+{% endblock %}
