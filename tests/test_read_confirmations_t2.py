@@ -238,6 +238,19 @@ class ReadingMcp(McpDbCase):
         self.assertFalse(result.is_error)
         self.assertEqual('Still editable', result.structured_content['notas'])
 
+    async def test_objectives_get_and_list_keep_the_existing_response_fields(self):
+        id = self.seed('confirmaciones_lectura')
+        expected = {'id', 'persona_id', 'tipo', 'document_revision_id', 'fecha_confirmacion',
+                    'notas', 'created_at', 'updated_at', 'created_by_id', 'updated_by_id'}
+        before = hashes()
+        for tool, arguments in (('qms_get', {'id': id}), ('qms_list', {})):
+            result = await self.call(mcp_actor(scopes=('read',)), tool,
+                {'module': 'confirmaciones_lectura'} | arguments)
+            self.assertFalse(result.is_error, result.content)
+            record = result.structured_content if tool == 'qms_get' else result.structured_content['items'][0]
+            self.assertEqual(expected, set(record))
+            self.assertEqual(before, hashes())
+
     async def test_write_only_objectives_updates_preserve_existing_permissions(self):
         self.seed('personas')
         actor = mcp_actor(RoleEnum.OPERATIVO, scopes=('write',))

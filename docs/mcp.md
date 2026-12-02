@@ -711,8 +711,10 @@ Confirmaciones de lectura (cláusulas 5.1, 5.2 y 7.3):
   rechaza cualquier cambio, incluso vacío o para convertirla en objetivos.
   Las confirmaciones de `objetivos` siguen admitiendo actualización parcial.
   La anulación motivada es exclusiva del Administrador web y es inmutable.
-  Las lecturas incluyen `annulled` y `annulment` (`null` o decisión con `reason`
-  y atribución); las anuladas siguen visibles y no cuentan para el estado.
+  Solo las lecturas de tipo `documento` incluyen `annulled` y `annulment` (`null`
+  o decisión con `reason` y atribución); las anuladas siguen visibles y no cuentan
+  para el estado. Las respuestas de `objetivos` conservan sus campos anteriores,
+  sin estos campos de anulación.
   No se alteran las filas históricas, incluidos duplicados y citas a borradores.
 - Todos los roles leen y escriben con los ámbitos correspondientes. Ningún
   token elimina. Filtros: `persona_id`, `tipo` y `document_revision_id`;

@@ -65,7 +65,8 @@ def _prepare(session, data, found, *, today):
     if not isinstance(data, Mapping):
         return data  # crud reports the malformed payload
     fields.reject_unknown(data, SPEC.writable)
-    if found is None:
+    # Objectives retain their original field-validation-before-required-keys order.
+    if found is None and data.get('tipo') in (TipoConfirmacion.documento, 'documento'):
         fields.require_keys(data, frozenset(f.name for f in SPEC.fields if f.required))
     values = {field.name: field.clean(data, field.name)
               for field in SPEC.fields if field.name in data}
@@ -153,6 +154,9 @@ def list_page(session, actor, *, persona_id=None, tipo=None, document_revision_i
 
 
 def details(row):
+    # Annulments apply only to document readings; preserve objectives' MCP shape.
+    if row.tipo is not TipoConfirmacion.documento:
+        return {}
     return {'annulled': row.annulment is not None,
             'annulment': None if row.annulment is None else audit.snapshot(row.annulment)}
 
