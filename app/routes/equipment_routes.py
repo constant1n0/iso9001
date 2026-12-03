@@ -70,7 +70,8 @@ def show_equipment(equipment_id):
     owners = people.names(db.session, current_actor(), [item.responsable_id])
     return render_template('equipment/show.html', item=item, checks=checks,
         state=LABELS[equipment.status(db.session, item, today=local_today())],
-        owners=owners, page=page, per_page=per_page, total=total)
+        owners=owners, page=page, per_page=per_page, total=total,
+        standard_uses=equipment.checks.list_(db.session, current_actor(), patron_id=item.id))
 
 
 @bp.route('/<int:equipment_id>/editar', methods=['GET', 'POST'])
@@ -101,6 +102,10 @@ def delete_equipment(equipment_id):
 def new_check(equipment_id):
     item = equipment.equipment.get(db.session, current_actor(), equipment_id)
     form = ComprobacionEquipoForm()
+    form.patron_id.choices = [('', 'Sin equipo patrón')] + [
+        (candidate.id, candidate.codigo + ' · ' + candidate.nombre)
+        for candidate in equipment.equipment.list_(db.session, current_actor())
+        if candidate.id != item.id]
     if form.validate_on_submit():
         stored = written = None
 
@@ -129,6 +134,14 @@ def new_check(equipment_id):
                            title='Registrar comprobación · ' + item.codigo,
                            certificate_max_size=document_files.human_size(min(
                                current_app.config['DOCUMENT_MAX_BYTES'], equipment_certificates.MAX_BYTES)))
+
+
+@bp.get('/comprobaciones/<int:check_id>')
+@login_required
+@require_permission('read', RESOURCE)
+def show_check(check_id):
+    check = equipment.checks.get(db.session, current_actor(), check_id)
+    return render_template('equipment/check.html', check=check)
 
 
 @bp.get('/comprobaciones/<int:check_id>/certificado')

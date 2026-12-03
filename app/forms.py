@@ -437,6 +437,8 @@ class ComprobacionEquipoForm(BaseForm):
     resultado = SelectField('Resultado', choices=[(m.name, m.value) for m in ResultadoComprobacionEquipo])
     realizado_por = StringField('Persona o laboratorio', validators=[DataRequired(), Length(max=200)])
     referencia = TextAreaField('Patrón o referencia de trazabilidad', validators=[DataRequired()])
+    patron_id = SelectField('Equipo patrón (opcional)', coerce=optional_id, choices=[],
+                            validate_choice=False)
     certificado = StringField('Referencia del certificado', validators=[Length(max=200)])
     certificate_file = FileField('Certificado PDF (opcional)', render_kw={'accept': '.pdf'})
     fecha_proxima = DateField('Próxima comprobación (solo apto)', validators=[Optional()])

@@ -30,6 +30,11 @@ REPLAYED_SUCCESS = ('La comprobación apta repite una ya registrada; para recupe
 IMPACT_REQUIRED = 'Un resultado no apto requiere evaluar las mediciones anteriores e indicar las acciones.'
 NEXT_REQUIRED = 'Un resultado apto requiere una próxima fecha posterior a la comprobación.'
 NO_NEXT = 'Un resultado no apto no admite próxima fecha; registra una nueva comprobación para recuperarlo.'
+UNKNOWN_STANDARD = 'El campo «patron_id» no corresponde a ningún equipo.'
+SELF_STANDARD = 'El equipo patrón no puede ser el mismo equipo que se comprueba.'
+RETIRED_STANDARD = 'El equipo patrón está retirado.'
+UNFIT_STANDARD = ('El equipo patrón debe tener una última comprobación apta '
+                  'en la fecha indicada o anterior.')
 
 
 def _boolean(data: Mapping[str, Any], key: str) -> bool:
@@ -61,6 +66,7 @@ CHECK_SPEC = crud.Spec(
     model=ComprobacionEquipo, resource=RESOURCE, not_found='Comprobación no encontrada.',
     fields=(
         crud.Field('equipo_id', partial(fields.integer, required=True), required=True),
+        crud.Field('patron_id', fields.integer),
         crud.Field('fecha', fields.required_date, required=True),
         crud.Field('tipo', partial(fields.enum_member, enum_cls=TipoComprobacionEquipo), required=True),
         crud.Field('resultado', partial(fields.enum_member, enum_cls=ResultadoComprobacionEquipo), required=True),
@@ -92,11 +98,36 @@ def _lock(session: Session, equipment_id: int) -> EquipoMedicion:
     return found
 
 
-def latest(session: Session, equipment_id: int) -> ComprobacionEquipo | None:
+def latest(session: Session, equipment_id: int, *, on_or_before: date | None = None
+           ) -> ComprobacionEquipo | None:
     """Most recent immutable check; equal dates use insertion order."""
-    return session.scalar(select(ComprobacionEquipo).where(
-        ComprobacionEquipo.equipo_id == equipment_id).order_by(
-        *CHECK_SPEC.order_by).limit(1))
+    query = select(ComprobacionEquipo).where(ComprobacionEquipo.equipo_id == equipment_id)
+    if on_or_before is not None:
+        query = query.where(ComprobacionEquipo.fecha <= on_or_before)
+    return session.scalar(query.order_by(*CHECK_SPEC.order_by).limit(1))
+
+
+def _lock_check_equipment(session: Session, values: Mapping[str, Any]) -> EquipoMedicion:
+    """Serialize both histories and withdrawal, always locking in equipment id order."""
+    equipment_id, standard_id = values['equipo_id'], values.get('patron_id')
+    if standard_id is not None and not people.is_db_id(standard_id):
+        raise ValidationError(UNKNOWN_STANDARD)
+    locked = {}
+    for identity in sorted({equipment_id} | ({standard_id} if standard_id is not None else set())):
+        try:
+            locked[identity] = _lock(session, identity)
+        except NotFound as exc:
+            key = 'equipo_id' if identity == equipment_id else 'patron_id'
+            raise ValidationError(f'El campo «{key}» no corresponde a ningún equipo.') from exc
+    if standard_id is not None:
+        if standard_id == equipment_id:
+            raise ValidationError(SELF_STANDARD)
+        if locked[standard_id].retirado:
+            raise ValidationError(RETIRED_STANDARD)
+        check = latest(session, standard_id, on_or_before=values['fecha'])
+        if check is None or check.resultado is not ResultadoComprobacionEquipo.apto:
+            raise ValidationError(UNFIT_STANDARD)
+    return locked[equipment_id]
 
 
 def status(session: Session, item: EquipoMedicion, *, today: date) -> str:
@@ -152,10 +183,7 @@ def _create_check(session: Session, actor: Actor, data: Mapping[str, Any],
         raise ValidationError(NO_NEXT)
     if not failed and (following is None or following <= values['fecha']):
         raise ValidationError(NEXT_REQUIRED)
-    try:
-        item = _lock(session, values['equipo_id'])
-    except NotFound as exc:
-        raise ValidationError('El campo «equipo_id» no corresponde a ningún equipo.') from exc
+    item = _lock_check_equipment(session, values)
     previous = latest(session, item.id)
     if previous is not None and values['fecha'] < previous.fecha:
         raise ValidationError(BACKDATED)
@@ -202,10 +230,13 @@ def _equipment_conditions(codigo: str | None = None,
 
 
 def _check_conditions(equipo_id: int | None = None,
-                      resultado: str | ResultadoComprobacionEquipo | None = None) -> list[Any]:
+                      resultado: str | ResultadoComprobacionEquipo | None = None,
+                      patron_id: int | None = None) -> list[Any]:
     where = []
-    if equipo_id is not None:
-        where.append(ComprobacionEquipo.equipo_id == equipo_id if people.is_db_id(equipo_id) else false())
+    for column, identity in ((ComprobacionEquipo.equipo_id, equipo_id),
+                             (ComprobacionEquipo.patron_id, patron_id)):
+        if identity is not None:
+            where.append(column == identity if people.is_db_id(identity) else false())
     if resultado is not None:
         value = fields.enum_member({'resultado': resultado}, 'resultado', ResultadoComprobacionEquipo)
         where.append(ComprobacionEquipo.resultado == value)

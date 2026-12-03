@@ -418,6 +418,20 @@ anteriores a la última registrada; si hay varias el mismo día, manda la últim
 registrada. Los datos erróneos se rectifican mediante otra comprobación, no
 reescribiendo evidencia. Una comprobación apta no levanta una **retirada** manual.
 
+**Equipo patrón (opcional)** permite citar otro equipo del registro; déjalo en
+**Sin equipo patrón** si se ha usado un laboratorio externo u otra referencia.
+El selector ofrece los equipos salvo el que se comprueba. Al guardar, el patrón
+debe existir, no estar retirado y tener como última comprobación en esa fecha o
+anterior un resultado **Apto**; en empates se usa la última registrada. Una
+comprobación apta posterior no valida una fecha anterior. Esta regla usa el
+resultado histórico, no la fecha de próxima comprobación del patrón.
+
+La cita queda inmutable y enlaza la ficha del patrón desde la comprobación.
+En la ficha del patrón, **Utilizado como patrón en** enlaza cada comprobación
+que lo cita, también tras retirarlo. La retirada conserva la cadena histórica;
+no permite nuevas citas. Los equipos con comprobaciones no se eliminan: retíralos.
+La referencia textual de trazabilidad y los registros sin patrón siguen igual.
+
 El PDF queda inmutable junto con la comprobación: no se puede añadir después,
 sustituir ni eliminar. En el historial, **Descargar certificado** muestra su nombre,
 tamaño y SHA-256; todos los roles con permiso de consulta de equipos pueden
