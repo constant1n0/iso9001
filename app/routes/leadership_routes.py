@@ -22,7 +22,7 @@ def list_evidence():
     return render_template('leadership/list.html', rows=leadership.list_(
         db.session, actor, subclause=request.args.get('subclause'),
         person_id=request.args.get('person_id', type=int)),
-        clauses=LEADERSHIP_SUBCLAUSES, persons=leadership.top_management(db.session, actor))
+        clauses=LEADERSHIP_SUBCLAUSES, persons=leadership.filter_people(db.session, actor))
 
 
 @bp.get('/alta-direccion')

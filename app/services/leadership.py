@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from functools import partial
 
-from sqlalchemy import select
+from sqlalchemy import false, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from ..models import (
@@ -64,6 +64,14 @@ def top_management(session, actor):
         .order_by(Person.nombre, Person.id)))
 
 
+def filter_people(session, actor):
+    """People to filter the register by: current top management and anyone with evidence."""
+    policy.require(actor, Action.READ, RESOURCE)
+    return list(session.scalars(select(Person).where(or_(
+        Person.activo.is_(True) & Person.roles.any(RolResponsabilidad.alta_direccion.is_(True)),
+        Person.id.in_(select(LeadershipEvidence.person_id)))).order_by(Person.nombre, Person.id)))
+
+
 def details(row):
     return {key: getattr(row, key) for key in LINKS} | {
         'annulled': row.annulment is not None,
@@ -72,12 +80,12 @@ def details(row):
 
 
 def _conditions(session, subclause=None, person_id=None):
-    """Unknown selector values are ignored, including ids not present in the register."""
+    """An unknown subclause is ignored; an explicit person id never broadens the result."""
     where = []
     if subclause in LEADERSHIP_SUBCLAUSES:
         where.append(LeadershipEvidence.subclause == subclause)
-    if people.is_db_id(person_id) and session.get(Person, person_id) is not None:
-        where.append(LeadershipEvidence.person_id == person_id)
+    if person_id is not None:
+        where.append(LeadershipEvidence.person_id == person_id if people.is_db_id(person_id) else false())
     return where
 
 

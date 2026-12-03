@@ -100,7 +100,7 @@ booleanos y `null` como listas sin guardar evidencia ni auditoría. Los vínculo
 impiden borrar los registros citados. Lecturas incluyen `annulled` y `annulment`
 (`null` o la decisión con `reason` y atribución), incluso tras anular. Cambios
 posteriores de actividad o roles no invalidan ni reescriben evidencias existentes.
-Filtros AND: `subclause` y `person_id`; valores desconocidos se ignoran.
+Filtros AND: `subclause` y `person_id`. Un `subclause` desconocido se ignora; un `person_id` sin evidencias devuelve una lista vacía, nunca todo el registro.
 
 Ejemplo de `qms_create`:
 
