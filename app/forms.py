@@ -36,6 +36,7 @@ from .models import (
     ProductionControlKind, PreservationAspect, ProductionResult, PropertyIncidentKind, PostDeliveryKind,
 )
 from flask_wtf import FlaskForm
+from flask_wtf.file import FileField
 from wtforms import StringField, PasswordField, TextAreaField, BooleanField, SubmitField, DateField, IntegerField, SelectField, EmailField, SelectMultipleField
 from wtforms import DecimalField, widgets
 from wtforms.validators import DataRequired, InputRequired, Length, NumberRange, EqualTo, Email, Optional
@@ -437,6 +438,7 @@ class ComprobacionEquipoForm(BaseForm):
     realizado_por = StringField('Persona o laboratorio', validators=[DataRequired(), Length(max=200)])
     referencia = TextAreaField('Patrón o referencia de trazabilidad', validators=[DataRequired()])
     certificado = StringField('Referencia del certificado', validators=[Length(max=200)])
+    certificate_file = FileField('Certificado PDF (opcional)', render_kw={'accept': '.pdf'})
     fecha_proxima = DateField('Próxima comprobación (solo apto)', validators=[Optional()])
     evaluacion_impacto = TextAreaField('Validez de las mediciones anteriores (si no apto)')
     acciones = TextAreaField('Acciones sobre las mediciones y salidas afectadas (si no apto)')

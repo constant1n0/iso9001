@@ -401,7 +401,9 @@ En la ficha, pulsa **Registrar comprobación**:
 1. Indica la fecha (no futura), el tipo **Calibración** o **Verificación**,
    el resultado y la persona o laboratorio que la realiza.
 2. Describe el patrón o la referencia de trazabilidad y, si existe,
-   la referencia del certificado. No se adjuntan ficheros en este módulo.
+   la referencia del certificado (texto). Opcionalmente, selecciona el
+   **Certificado PDF** antes de guardar: solo PDF, validado por contenido,
+   máximo **20 MB**. También se puede registrar sin fichero.
 3. Si es **Apto**, indica la próxima fecha, posterior a la comprobación.
    El equipo sigue apto durante todo ese día; al siguiente figura vencido.
 4. Si es **No apto**, deja vacía la próxima fecha y explica la validez de
@@ -415,6 +417,21 @@ referencia o certificado. El historial no se edita ni se elimina. No se admiten 
 anteriores a la última registrada; si hay varias el mismo día, manda la última
 registrada. Los datos erróneos se rectifican mediante otra comprobación, no
 reescribiendo evidencia. Una comprobación apta no levanta una **retirada** manual.
+
+El PDF queda inmutable junto con la comprobación: no se puede añadir después,
+sustituir ni eliminar. En el historial, **Descargar certificado** muestra su nombre,
+tamaño y SHA-256; todos los roles con permiso de consulta de equipos pueden
+descargarlo tras iniciar sesión. La descarga es un adjunto, nunca una vista previa.
+La validación del formato no acredita el contenido ni la conformidad metrológica.
+
+Para administración: los certificados se guardan fuera de `static/`, en
+`equipment-certificates/` dentro de `DOCUMENT_STORAGE_DIR` (por defecto,
+`instance/documents/`). Incluye ese subdirectorio en las copias de seguridad junto
+con la base de datos. `DOCUMENT_MAX_BYTES` limita cada fichero: para certificados
+se aplica el menor valor entre esa configuración y 20 MB. Un fallo al guardar
+revierte la comprobación y elimina el fichero recién subido. La limpieza de
+adjuntos de documentos no elimina certificados. Si se revierte la migración,
+los ficheros permanecen en disco, aunque se pierda su metadato en la base de datos.
 
 Un equipo sin comprobaciones figura **Sin comprobar**. El estado sirve para
 el control documental del SGC: no bloquea físicamente el instrumento ni certifica

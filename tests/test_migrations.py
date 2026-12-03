@@ -36,7 +36,7 @@ LATER_AUDITED_TABLES = frozenset(
      'infraestructura', 'mantenimientos_infraestructura',
      'condiciones_ambiente', 'comprobaciones_ambiente',
      'controles_operacionales', 'ejecuciones_control', 'metas_satisfaccion',
-     "equipos_medicion", "comprobaciones_equipo", "alcances_sgc", "clientes", "reclamaciones", "cambios_sgc", "tareas_cambio",
+     "equipos_medicion", "comprobaciones_equipo", "equipment_check_certificates", "alcances_sgc", "clientes", "reclamaciones", "cambios_sgc", "tareas_cambio",
      "confirmaciones_lectura", "knowledge_items", "communication_plan", "communication_log",
      'design_projects', 'design_stages', 'design_inputs', 'design_outputs',
      'design_planned_controls', 'design_control_records',
@@ -79,6 +79,42 @@ class MigrationsTestCase(unittest.TestCase):
                 connection, opts={"compare_type": True}
             )
             return compare_metadata(context, db.metadata)
+
+    def test_equipment_certificate_upgrade_preserves_checks_and_downgrades(self):
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='e2a4c6e8f0b3')
+            with db.engine.begin() as connection:
+                connection.execute(text("INSERT INTO equipos_medicion (codigo, nombre) VALUES ('EQ-1', 'Gauge')"))
+                connection.execute(text("INSERT INTO comprobaciones_equipo (equipo_id, fecha, tipo, resultado, "
+                    "realizado_por, referencia, certificado, fecha_proxima) VALUES "
+                    "(1, '2020-01-01', 'calibracion', 'apto', 'Lab', 'Reference', 'C-1', '2099-01-01')"))
+            before = self._rows('SELECT * FROM comprobaciones_equipo')
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual(before, self._rows('SELECT * FROM comprobaciones_equipo'))
+            self.assertEqual([], self._rows('SELECT * FROM equipment_check_certificates'))
+            self.assertEqual([], self._schema_differences())
+            with db.engine.begin() as connection:
+                connection.execute(text("INSERT INTO equipment_check_certificates "
+                    "(check_id, attachment_path, attachment_name, attachment_size, attachment_sha256, attachment_mime) "
+                    "VALUES (1, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'certificate.pdf', 27, "
+                    "'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'application/pdf')"))
+            for sql in (
+                'DELETE FROM comprobaciones_equipo WHERE id=1',
+                "UPDATE equipment_check_certificates SET attachment_size=0",
+                "UPDATE equipment_check_certificates SET attachment_mime='text/html'",
+                "INSERT INTO equipment_check_certificates (check_id, attachment_path, attachment_name, "
+                "attachment_size, attachment_sha256, attachment_mime) SELECT check_id, "
+                "'cccccccccccccccccccccccccccccccc', attachment_name, attachment_size, attachment_sha256, "
+                "attachment_mime FROM equipment_check_certificates",
+            ):
+                with self.subTest(sql=sql), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(sql))
+            downgrade(directory=MIGRATIONS_DIR, revision='e2a4c6e8f0b3')
+            self.assertEqual(before, self._rows('SELECT * FROM comprobaciones_equipo'))
+            self.assertNotIn('equipment_check_certificates', inspect(db.engine).get_table_names())
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
 
     def test_read_confirmation_upgrade_preserves_legacy_duplicates_and_drafts(self):
         with self.app.app_context():

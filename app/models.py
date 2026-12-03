@@ -2639,6 +2639,27 @@ class ComprobacionEquipo(RecordMetadataMixin, db.Model):
     fecha_proxima = db.Column(db.Date)
     evaluacion_impacto = db.Column(db.Text)
     acciones = db.Column(db.Text)
+    certificate = db.relationship('EquipmentCheckCertificate', uselist=False,
+                                  lazy='selectin', viewonly=True)
+
+
+class EquipmentCheckCertificate(RecordMetadataMixin, db.Model):
+    """Insertion-only certificate, created together with its immutable check."""
+
+    __tablename__ = 'equipment_check_certificates'
+    __table_args__ = (
+        db.CheckConstraint('attachment_size > 0', name='ck_equipment_certificate_size'),
+        db.CheckConstraint("attachment_mime = 'application/pdf'", name='ck_equipment_certificate_pdf'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    check_id = db.Column(db.Integer, db.ForeignKey('comprobaciones_equipo.id',
+        name='fk_equipment_certificate_check', ondelete='RESTRICT', onupdate='RESTRICT'),
+        nullable=False, unique=True)
+    attachment_path = db.Column(db.String(32), nullable=False, unique=True)
+    attachment_name = db.Column(db.String(255), nullable=False)
+    attachment_size = db.Column(db.Integer, nullable=False)
+    attachment_sha256 = db.Column(db.String(64), nullable=False)
+    attachment_mime = db.Column(db.String(100), nullable=False)
 
 
 class DocumentCategory(enum.Enum):
