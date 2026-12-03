@@ -130,14 +130,23 @@ class IndependentEquipment(ServiceBase):
                 inspector = inspect(connection)
                 result = {}
                 for table in ("equipos_medicion", "comprobaciones_equipo"):
+                    # Compare the original migration, excluding only T2's additions.
+                    is_check = table == "comprobaciones_equipo"
                     columns = [(c["name"], str(c["type"]), c["nullable"], c["default"],
                                 getattr(c["type"], "timezone", None))
-                               for c in inspector.get_columns(table)]
+                               for c in inspector.get_columns(table)
+                               if not (is_check and c["name"] == "patron_id")]
                     result[table] = (columns, inspector.get_pk_constraint(table),
-                        sorted(inspector.get_foreign_keys(table), key=lambda x: x["name"]),
-                        sorted(inspector.get_indexes(table), key=lambda x: x["name"]),
+                        sorted((fk for fk in inspector.get_foreign_keys(table)
+                                if not (is_check and fk["name"] == "fk_comprobaciones_equipo_patron_id")),
+                               key=lambda x: x["name"]),
+                        sorted((index for index in inspector.get_indexes(table)
+                                if not (is_check and index["name"] == "ix_comprobaciones_equipo_patron_id")),
+                               key=lambda x: x["name"]),
                         sorted(inspector.get_unique_constraints(table), key=lambda x: str(x["name"])),
-                        sorted(inspector.get_check_constraints(table), key=lambda x: x["name"]))
+                        sorted((check for check in inspector.get_check_constraints(table)
+                                if not (is_check and check["name"] == "ck_comprobaciones_equipo_patron")),
+                               key=lambda x: x["name"]))
                 return result
             expected = signatures()
             equipment_before = connection.scalar(text("SELECT count(*) FROM personas"))

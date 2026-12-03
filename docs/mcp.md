@@ -664,8 +664,11 @@ Equipos y comprobaciones (7.1.5):
 - `comprobaciones_equipo`: obligatorios `equipo_id`, `fecha` (no futura),
   `tipo` (`calibracion`/`verificacion`), `resultado` (`apto`/`no_apto`),
   `realizado_por` y `referencia` de trazabilidad. `certificado` guarda texto,
-  no un fichero. Filtros `equipo_id` y `resultado`.
-  Las respuestas de creación, consulta y listado añaden únicamente `certificate`
+  no un fichero. Filtros AND: `equipo_id`, `patron_id` y `resultado`.
+  Los filtros por id desconocido o sin coincidencias devuelven una lista vacía,
+  nunca todo el registro.
+  Las respuestas de creación, consulta y listado incluyen `patron_id` (entero o
+  `null`, también en registros anteriores) y `certificate`
   de solo lectura: `null` si no hay PDF, o
   `{"name": "certificado.pdf", "size": 1234, "sha256": "…"}` (tamaño en bytes).
   La presencia se distingue por `null` frente al objeto; nunca se expone el nombre
@@ -673,6 +676,17 @@ Equipos y comprobaciones (7.1.5):
   certificados; esos campos no son payload de creación ni actualización. El PDF
   opcional solo se adjunta al registrar la comprobación en la web. Las
   comprobaciones existentes y la referencia textual `certificado` no cambian.
+- `patron_id` es opcional al crear: omitirlo o `null` no cita patrón. Debe ser
+  otro equipo existente del registro, no retirado, cuya última comprobación en
+  `fecha` o antes sea `apto` (desempate por id). Una apta posterior no valida una
+  fecha anterior. Se comprueba el resultado histórico, no su próxima fecha.
+  Ambos equipos se bloquean por id antes de validar y registrar. La cita es
+  inmutable y RESTRICT impide borrar el patrón; retirarlo conserva el historial.
+  Errores de dominio, sin cambios en datos ni auditoría:
+  - «El campo «patron_id» no corresponde a ningún equipo.»
+  - «El equipo patrón no puede ser el mismo equipo que se comprueba.»
+  - «El equipo patrón está retirado.»
+  - «El equipo patrón debe tener una última comprobación apta en la fecha indicada o anterior.»
 - `apto` exige `fecha_proxima` posterior a `fecha`; `no_apto` exige
   `fecha_proxima: null`, `evaluacion_impacto` de las mediciones anteriores
   y `acciones`. El resultado más reciente manda; no se admiten fechas anteriores

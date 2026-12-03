@@ -2622,12 +2622,18 @@ class ComprobacionEquipo(RecordMetadataMixin, db.Model):
             "(resultado = 'apto' AND fecha_proxima IS NOT NULL AND fecha_proxima > fecha) "
             "OR (resultado = 'no_apto' AND fecha_proxima IS NULL)",
             name='ck_comprobaciones_equipo_proxima'),
+        db.CheckConstraint('patron_id <> equipo_id', name='ck_comprobaciones_equipo_patron'),
+        db.Index('ix_comprobaciones_equipo_patron_id', 'patron_id'),
         db.Index('ix_comprobaciones_equipo_historial', 'equipo_id', 'fecha', 'id'),
     )
     id = db.Column(db.Integer, primary_key=True)
     equipo_id = db.Column(db.Integer, db.ForeignKey(
         'equipos_medicion.id', name='fk_comprobaciones_equipo_equipo_id', ondelete='RESTRICT'),
         nullable=False)
+    patron_id = db.Column(db.Integer, db.ForeignKey(
+        'equipos_medicion.id', name='fk_comprobaciones_equipo_patron_id', ondelete='RESTRICT'))
+    patron = db.relationship('EquipoMedicion', foreign_keys=[patron_id], viewonly=True, lazy='selectin')
+    equipo = db.relationship('EquipoMedicion', foreign_keys=[equipo_id], viewonly=True, lazy='selectin')
     fecha = db.Column(db.Date, nullable=False)
     tipo = db.Column(text_enum(TipoComprobacionEquipo, 'ck_comprobaciones_equipo_tipo'),
                      nullable=False)

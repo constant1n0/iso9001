@@ -825,11 +825,13 @@ _MODULES = (
         _f('resultado', 'enum', True, members=ResultadoComprobacionEquipo),
         _f('realizado_por', required=True),
         _f('referencia', required=True, note='Traceable standard/reference or documented basis.'),
+        _f('patron_id', 'integer', note='Optional other equipment, not retired; latest check on or before fecha must be apto. Immutable citation; null or omitted means none.'),
         _f('certificado', note='Certificate reference, not a file upload. After no_apto, replaying any earlier identical apto check is refused; record new evidence with another reference or certificate.'),
         _f('fecha_proxima', 'date', note='Required after fecha for apto; must be null for no_apto.'),
         _f('evaluacion_impacto', note='Required for no_apto: validity of previous measurements.'),
         _f('acciones', note='Required for no_apto: actions on affected measurements/outputs. Immutable record; updates are refused.'),
-    ), (_f('equipo_id', 'integer'), _f('resultado', 'enum', members=ResultadoComprobacionEquipo)),
+    ), (_f('equipo_id', 'integer'), _f('patron_id', 'integer'),
+        _f('resultado', 'enum', members=ResultadoComprobacionEquipo)),
         extras=lambda row: {'certificate': equipment_certificates.metadata(row)}),
 
     # ``estado`` is not writable: a record starts "abierta" and only the service's

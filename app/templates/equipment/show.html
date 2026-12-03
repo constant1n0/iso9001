@@ -11,14 +11,15 @@
 <h2>Calibraciones y verificaciones</h2>
 <p>Historial inmutable. Una comprobación no apta deja el equipo fuera de servicio; una nueva comprobación apta lo recupera, salvo retirada manual.</p>
 {% for check in checks %}
-<article class="card"><h3>{{ check.fecha.strftime('%d/%m/%Y') }} · {{ check.tipo.value }} · {{ check.resultado.value }}</h3>
-<dl>{% for label, value in [('Realizada por', check.realizado_por), ('Trazabilidad', check.referencia), ('Certificado', check.certificado), ('Próxima fecha', check.fecha_proxima), ('Validez de mediciones anteriores', check.evaluacion_impacto), ('Acciones', check.acciones)] %}<dt>{{ label }}</dt><dd>{{ value or '—' }}</dd>{% endfor %}</dl>
-{% if check.certificate %}<p><a href="{{ url_for('equipment.download_certificate', check_id=check.id) }}">Descargar certificado: {{ check.certificate.attachment_name }}</a> · {{ check.certificate.attachment_size }} bytes<br>SHA-256: <code>{{ check.certificate.attachment_sha256 }}</code></p>{% endif %}
-</article>
+{% include "equipment/_check.html" %}
 {% else %}<p>No hay comprobaciones registradas.</p>{% endfor %}
 <nav class="pagination" aria-label="Historial de comprobaciones">
 {% if page > 1 %}<a href="{{ url_for('equipment.show_equipment', equipment_id=item.id, page=page-1, per_page=per_page) }}">Anterior</a>{% endif %}
 <span>Página {{ page }} · {{ total }} comprobaciones</span>
 {% if page * per_page < total %}<a href="{{ url_for('equipment.show_equipment', equipment_id=item.id, page=page+1, per_page=per_page) }}">Siguiente</a>{% endif %}
 </nav>
+{% if standard_uses %}
+<h2>Utilizado como patrón en</h2>
+<ul>{% for use in standard_uses %}<li><a href="{{ url_for('equipment.show_check', check_id=use.id) }}">{{ use.equipo.codigo }} · {{ use.fecha.strftime('%d/%m/%Y') }} · {{ use.tipo.value }} · {{ use.resultado.value }}</a></li>{% endfor %}</ul>
+{% endif %}
 {% endblock %}
