@@ -4,6 +4,7 @@ from datetime import date
 from app.extensions import db
 from app.models import RoleEnum, RolResponsabilidad
 from app.services import people, roles_responsibilities
+from app.services.actor import Actor
 from register_routes import RegisterRoutesBase
 from test_communication_independent import hashes
 from mcp_support import ADMIN, AUDITOR, OPERATIVO, McpDbCase, mcp_actor
@@ -36,6 +37,24 @@ class LeadershipScreens(RegisterRoutesBase):
         response = self.client.post('/liderazgo/nueva', data=FORM | changes)
         self.assertEqual(302, response.status_code, response.get_data(as_text=True))
         return response
+
+    def test_person_filter_keeps_former_top_management_and_never_broadens(self):
+        self.create()
+        self.seed_with(people, {'nombre': 'Other leader', 'rol_ids': [1]})
+        self.assertEqual(302, self.client.post('/liderazgo/nueva', data=FORM | {'person_id': '2'}).status_code)
+        with self.app.app_context():
+            people.update(db.session, Actor(1, 'probe', RoleEnum.ADMINISTRADOR, 'web'), 1,
+                          {'activo': False, 'rol_ids': []})
+            db.session.commit()
+        before = self.state()
+        page = self.client.get('/liderazgo/?person_id=1').get_data(as_text=True)
+        self.assertIn('<option value="1" selected>Leader</option>', page)
+        self.assertEqual(1, page.count('class="list__item"'))
+        self.assertIn('· Leader ·', page)
+        page = self.client.get('/liderazgo/?person_id=999').get_data(as_text=True)
+        self.assertEqual(0, page.count('class="list__item"'))
+        self.assertEqual(2, self.client.get('/liderazgo/').get_data(as_text=True).count('class="list__item"'))
+        self.assertEqual(before, self.state())
 
     def test_flag_default_edit_and_previous_role_fields(self):
         self.assertIs(False, getattr(self.fetch(RolResponsabilidad, 1), 'alta_direccion', None))
@@ -278,9 +297,14 @@ class LeadershipMcp(McpDbCase):
             self.assertTrue(refused.is_error)
             self.assertEqual(before, hashes())
         result = await self.call(mcp_actor(OPERATIVO), 'qms_list', {'module': 'leadership_evidence',
-            'filters': {'subclause': 'unknown', 'person_id': 999}})
+            'filters': {'subclause': 'unknown'}})
         self.assertFalse(result.is_error)
         self.assertEqual(1, result.structured_content['total'])
+        for person_id in (999, 2**40):
+            result = await self.call(mcp_actor(OPERATIVO), 'qms_list', {'module': 'leadership_evidence',
+                'filters': {'person_id': person_id}})
+            self.assertFalse(result.is_error)
+            self.assertEqual(0, result.structured_content['total'])
         self.assertEqual(before, hashes())
 
     async def test_citations_any_number_roundtrip_and_rejection_atomicity(self):

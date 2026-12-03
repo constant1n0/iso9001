@@ -80,6 +80,10 @@ para la fecha indicada. Se permiten fechas anteriores y repeticiones. Cambios
 posteriores en la persona o el rol no alteran las evidencias guardadas. Los registros
 citados quedan protegidos del borrado; una cita no cambia su estado ni implica aprobación.
 
+El filtro por persona del listado ofrece la alta dirección actual y a quien tenga
+evidencias registradas, aunque ya no desempeñe un rol de alta dirección o esté
+desactivado.
+
 **Las evidencias no se editan ni eliminan.** Solo un Administrador desde la web
 puede **Anular evidencia**, con motivo obligatorio. La anulación tampoco se modifica:
 el original y el motivo permanecen visibles. Cada alta y anulación deja auditoría
