@@ -36,7 +36,7 @@ from ..models import (
 )
 from ..services import (
     audit_findings, audit_indicators, audit_programmes, audits, clientes, competence, context_issues,
-    awareness, leadership, reclamaciones, read_confirmations, equipment, infrastructure, process_environment,
+    awareness, leadership, reclamaciones, read_confirmations, equipment, equipment_certificates, infrastructure, process_environment,
     operational_controls, knowledge, communication, communication_log,
     corrective_actions, document_revisions, documents, improvements, management_reviews,
     nonconformities, people, process_operations, providers, qms_changes, qms_scope,
@@ -829,7 +829,8 @@ _MODULES = (
         _f('fecha_proxima', 'date', note='Required after fecha for apto; must be null for no_apto.'),
         _f('evaluacion_impacto', note='Required for no_apto: validity of previous measurements.'),
         _f('acciones', note='Required for no_apto: actions on affected measurements/outputs. Immutable record; updates are refused.'),
-    ), (_f('equipo_id', 'integer'), _f('resultado', 'enum', members=ResultadoComprobacionEquipo))),
+    ), (_f('equipo_id', 'integer'), _f('resultado', 'enum', members=ResultadoComprobacionEquipo)),
+        extras=lambda row: {'certificate': equipment_certificates.metadata(row)}),
 
     # ``estado`` is not writable: a record starts "abierta" and only the service's
     # explicit transitions move it (records show the Spanish label, filters take

@@ -17,7 +17,7 @@ from sqlalchemy import false, select
 
 from ..models import (EquipoMedicion, ComprobacionEquipo, TipoComprobacionEquipo,
                       ResultadoComprobacionEquipo)
-from . import crud, fields, people, policy
+from . import crud, equipment_certificates, fields, people, policy
 from .errors import Conflict, NotFound, ValidationError
 from .policy import Action, Resource
 from .quality_objectives import Register
@@ -133,7 +133,7 @@ def _delete_equipment(session: Session, actor: Actor, equipment_id: int) -> None
 
 
 def _create_check(session: Session, actor: Actor, data: Mapping[str, Any],
-                  *, today: date) -> ComprobacionEquipo:
+                  *, today: date, certificate=None) -> ComprobacionEquipo:
     policy.require(actor, Action.CREATE, RESOURCE)
     if not isinstance(today, date) or isinstance(today, datetime):
         raise ValueError('today must be a date')
@@ -170,7 +170,10 @@ def _create_check(session: Session, actor: Actor, data: Mapping[str, Any],
             recorded = {field.name: getattr(candidate, field.name) for field in CHECK_SPEC.fields}
             if _check_evidence(recorded) == evidence:
                 raise ValidationError(REPLAYED_SUCCESS)
-    return crud.create(CHECK_SPEC, session, actor, values)
+    created = crud.create(CHECK_SPEC, session, actor, values)
+    if certificate is not None:
+        equipment_certificates._record(session, actor, created.id, certificate)
+    return created
 
 
 def _immutable_update(session: Session, actor: Actor, record_id: int,

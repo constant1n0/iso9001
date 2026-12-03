@@ -665,6 +665,14 @@ Equipos y comprobaciones (7.1.5):
   `tipo` (`calibracion`/`verificacion`), `resultado` (`apto`/`no_apto`),
   `realizado_por` y `referencia` de trazabilidad. `certificado` guarda texto,
   no un fichero. Filtros `equipo_id` y `resultado`.
+  Las respuestas de creación, consulta y listado añaden únicamente `certificate`
+  de solo lectura: `null` si no hay PDF, o
+  `{"name": "certificado.pdf", "size": 1234, "sha256": "…"}` (tamaño en bytes).
+  La presencia se distingue por `null` frente al objeto; nunca se expone el nombre
+  interno de almacenamiento. MCP no permite subir, adjuntar, sustituir ni borrar
+  certificados; esos campos no son payload de creación ni actualización. El PDF
+  opcional solo se adjunta al registrar la comprobación en la web. Las
+  comprobaciones existentes y la referencia textual `certificado` no cambian.
 - `apto` exige `fecha_proxima` posterior a `fecha`; `no_apto` exige
   `fecha_proxima: null`, `evaluacion_impacto` de las mediciones anteriores
   y `acciones`. El resultado más reciente manda; no se admiten fechas anteriores

@@ -92,7 +92,10 @@ class Config:
         os.environ.get('MCP_AUTH_FAILURE_RATE_LIMIT', '').strip() or '20/minute'
     )
 
-    # Attachments of document revisions (decision DC7): files live on the
+    # Attachments of document revisions (decision DC7) and equipment checks:
+    # equipment certificates use the equipment-certificates/ subdirectory,
+    # accept only PDF and cap DOCUMENT_MAX_BYTES at 20 MB.
+    # Files live on the
     # server outside static/ and are served only by the authorized download
     # route. Empty directory = <instance path>/documents; it is created at
     # start-up and must be included in the backups. DOCUMENT_MAX_BYTES is the

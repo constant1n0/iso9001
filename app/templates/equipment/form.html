@@ -1,8 +1,25 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, form_card %}
+{% from "_partials/forms.html" import field %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {{ page_header('7.1.5 · Equipos y comprobaciones', title) }}
 <p>Un resultado no apto requiere evaluar las mediciones anteriores y sus acciones. El historial no se modifica: registra otra comprobación.</p>
+{% if form.certificate_file is defined %}
+<p>Puedes adjuntar un PDF de hasta {{ certificate_max_size }} al registrar la comprobación. Después no se puede añadir, sustituir ni eliminar.</p>
+<form method="post" enctype="multipart/form-data" class="form-card" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="form-grid">
+    {% for f in form if f.type not in ('CSRFTokenField', 'HiddenField', 'SubmitField') %}
+        {{ field(f, class_='field--wide' if f.type == 'TextAreaField' else '') }}
+    {% endfor %}
+    </div>
+    <div class="form-actions">
+        <button type="submit" class="btn btn--primary">Registrar comprobación</button>
+        <a class="btn btn--ghost" href="{{ url_for('equipment.list_equipment') }}">Cancelar</a>
+    </div>
+</form>
+{% else %}
 {{ form_card(form, url_for('equipment.list_equipment'), 'Guardar') }}
+{% endif %}
 {% endblock %}
