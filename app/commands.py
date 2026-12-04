@@ -16,8 +16,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import generate_password_hash
 
 from .extensions import db
-from .models import DocumentRevision, RoleEnum, User
-from .services import api_tokens, document_files
+from .models import DocumentRevision, EquipmentCheckCertificate, RoleEnum, User
+from .services import api_tokens, document_files, equipment_certificates
 from .services.actor import Actor
 from .services.errors import Conflict, DomainError, NotFound
 from .utils import security_logger
@@ -246,41 +246,59 @@ ORPHAN_GRACE_SECONDS = 3600
 def cleanup_document_files(dry_run: bool) -> None:
     """Delete stored attachment files that no document revision references.
 
-    The database is only read. Files changed within the last hour are kept, and
-    entries that are not stored files (such as uploads in progress) are never
-    touched.
+    Equipment-check certificates, in the ``equipment-certificates`` subdirectory,
+    are cleaned the same way against the certificates that reference them. The
+    database is only read, and every reference is read before anything is
+    deleted. Files changed within the last hour are kept, and entries that are
+    not stored files (such as uploads in progress) are never touched.
     """
     base = current_app.config["DOCUMENT_STORAGE_DIR"]
     if not os.path.isdir(base):
         raise click.ClickException(f"Document storage directory not found: {base}")
-    listing = document_files.stored_names(base)  # before reading the references
+    certificates = os.path.join(base, equipment_certificates.SUBDIRECTORY)
+    # Never follow a symlink in place of the certificate directory: it could point anywhere.
+    has_certificates = os.path.isdir(certificates) and not os.path.islink(certificates)
+    # List before reading the references, so a file stored meanwhile is never an orphan.
+    listing = document_files.stored_names(base)
+    certificate_listing = document_files.stored_names(certificates) if has_certificates else None
     try:
         referenced = set(db.session.scalars(
             select(DocumentRevision.attachment_path)
             .where(DocumentRevision.attachment_path.is_not(None))))
+        certificate_referenced = set(db.session.scalars(
+            select(EquipmentCheckCertificate.attachment_path))) if has_certificates else set()
     except SQLAlchemyError as error:
         db.session.rollback()
         raise click.ClickException("The referenced files could not be read.") from error
     cutoff = time.time() - ORPHAN_GRACE_SECONDS
+    failed = _clean_orphans(base, listing, referenced, cutoff, dry_run, prefix="", noun="file")
+    if has_certificates:
+        failed += _clean_orphans(certificates, certificate_listing, certificate_referenced, cutoff,
+                                 dry_run, prefix="Equipment certificates: ", noun="certificate file")
+    if failed:
+        raise click.ClickException(f"Could not delete: {', '.join(failed)}")
+
+
+def _clean_orphans(base, listing, referenced, cutoff, dry_run, *, prefix, noun):
+    """Report one directory and delete its old unreferenced files; return those that failed."""
     unreferenced = [entry for entry in listing.stored if entry.name not in referenced]
     orphans = [entry.name for entry in unreferenced if entry.modified <= cutoff]
     click.echo(
-        f"{len(listing.stored) - len(unreferenced)} referenced, {len(orphans)} orphaned, "
+        f"{prefix}{len(listing.stored) - len(unreferenced)} referenced, {len(orphans)} orphaned, "
         f"{len(unreferenced) - len(orphans)} too recent, {listing.ignored} ignored."
     )
     if dry_run:
-        click.echo(f"Dry run: would delete {len(orphans)} orphaned file(s)"
+        click.echo(f"Dry run: would delete {len(orphans)} orphaned {noun}(s)"
                    + (f": {', '.join(orphans)}" if orphans else "."))
-        return
+        return []
     failed = []
     for name in orphans:
         try:
             document_files.remove(base, name)
         except OSError:
             failed.append(name)
-    click.echo(f"Deleted {len(orphans) - len(failed)} orphaned file(s).")
-    if failed:
-        raise click.ClickException(f"Could not delete: {', '.join(failed)}")
+    click.echo(f"Deleted {len(orphans) - len(failed)} orphaned {noun}(s).")
+    return failed
 
 
 def register_commands(app: Flask) -> None:

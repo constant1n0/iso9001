@@ -1,4 +1,5 @@
 """Thin equipment and immutable calibration-history web adapters."""
+import logging
 import os
 
 from flask import (Blueprint, abort, current_app, flash, redirect, render_template,
@@ -13,8 +14,11 @@ from ..utils.permissions import require_permission
 from ..utils.web_actor import current_actor
 from .auditoria_routes import committed
 from .people_routes import form_data, saved
+from ..services.errors import Conflict, ValidationError
 
 bp = Blueprint('equipment', __name__, url_prefix='/equipos')
+logger = logging.getLogger(__name__)
+STANDARD_USES_SHOWN = 20
 RESOURCE = 'measuring_equipment'
 MASTER_FIELDS = tuple(field.name for field in equipment.EQUIPMENT_SPEC.fields)
 CHECK_FIELDS = tuple(field.name for field in equipment.CHECK_SPEC.fields if field.name != 'equipo_id')
@@ -68,10 +72,12 @@ def show_equipment(equipment_id):
     checks, total = equipment.checks.list_page(db.session, current_actor(), equipo_id=item.id,
                                                page=page, per_page=per_page)
     owners = people.names(db.session, current_actor(), [item.responsable_id])
+    standard_uses, standard_uses_total = equipment.checks.list_page(
+        db.session, current_actor(), patron_id=item.id, page=1, per_page=STANDARD_USES_SHOWN)
     return render_template('equipment/show.html', item=item, checks=checks,
         state=LABELS[equipment.status(db.session, item, today=local_today())],
         owners=owners, page=page, per_page=per_page, total=total,
-        standard_uses=equipment.checks.list_(db.session, current_actor(), patron_id=item.id))
+        standard_uses=standard_uses, standard_uses_total=standard_uses_total)
 
 
 @bp.route('/<int:equipment_id>/editar', methods=['GET', 'POST'])
@@ -107,26 +113,7 @@ def new_check(equipment_id):
         for candidate in equipment.equipment.list_(db.session, current_actor())
         if candidate.id != item.id]
     if form.validate_on_submit():
-        stored = written = None
-
-        def create_check():
-            nonlocal stored
-            upload = form.certificate_file.data
-            if upload and upload.filename:
-                stored = equipment_certificates.store(current_app.config['DOCUMENT_STORAGE_DIR'],
-                    upload.stream, upload.filename, max_bytes=current_app.config['DOCUMENT_MAX_BYTES'])
-            return equipment.checks.create(db.session, current_actor(),
-                {'equipo_id': item.id} | form_data(form, CHECK_FIELDS),
-                today=local_today(), certificate=stored)
-
-        try:
-            written = saved(create_check)
-        finally:
-            if written is None:
-                db.session.rollback()
-                if stored is not None:
-                    document_files.remove(equipment_certificates.storage(
-                        current_app.config['DOCUMENT_STORAGE_DIR']), stored.stored_name)
+        written = _create_check(item, form)
         if written is not None:
             flash('Comprobación registrada. El estado del equipo se ha recalculado.', 'success')
             return redirect(url_for('equipment.show_equipment', equipment_id=item.id))
@@ -134,6 +121,42 @@ def new_check(equipment_id):
                            title='Registrar comprobación · ' + item.codigo,
                            certificate_max_size=document_files.human_size(min(
                                current_app.config['DOCUMENT_MAX_BYTES'], equipment_certificates.MAX_BYTES)))
+
+
+def _create_check(item, form):
+    """Store the optional certificate, write the check and commit; return the check or None.
+
+    A refusal before the commit deletes the new file. A failed commit may have
+    succeeded with its acknowledgement lost, so it keeps the file, logs it for
+    ``flask cleanup-document-files`` and re-raises.
+    """
+    base = current_app.config['DOCUMENT_STORAGE_DIR']
+    stored = None
+    try:
+        upload = form.certificate_file.data
+        if upload and upload.filename:
+            stored = equipment_certificates.store(base, upload.stream, upload.filename,
+                                                  max_bytes=current_app.config['DOCUMENT_MAX_BYTES'])
+        written = equipment.checks.create(db.session, current_actor(),
+            {'equipo_id': item.id} | form_data(form, CHECK_FIELDS),
+            today=local_today(), certificate=stored)
+    except BaseException as error:
+        db.session.rollback()
+        if stored is not None:
+            document_files.remove(equipment_certificates.storage(base), stored.stored_name)
+        if isinstance(error, (ValidationError, Conflict)):
+            flash(error.message, 'danger')
+            return None
+        raise
+    try:
+        db.session.commit()
+    except BaseException:
+        db.session.rollback()
+        if stored is not None:
+            logger.error('The commit of an equipment check failed; stored certificate %s is kept '
+                         'for flask cleanup-document-files.', stored.stored_name)
+        raise
+    return written
 
 
 @bp.get('/comprobaciones/<int:check_id>')

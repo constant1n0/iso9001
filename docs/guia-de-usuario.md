@@ -427,8 +427,9 @@ comprobación apta posterior no valida una fecha anterior. Esta regla usa el
 resultado histórico, no la fecha de próxima comprobación del patrón.
 
 La cita queda inmutable y enlaza la ficha del patrón desde la comprobación.
-En la ficha del patrón, **Utilizado como patrón en** enlaza cada comprobación
-que lo cita, también tras retirarlo. La retirada conserva la cadena histórica;
+En la ficha del patrón, **Utilizado como patrón en** enlaza las 20 comprobaciones
+más recientes que lo citan (por fecha y, en empate, por registro), también tras
+retirarlo; si hay más, indica cuántas hay en total. La retirada conserva la cadena histórica;
 no permite nuevas citas. Los equipos con comprobaciones no se eliminan: retíralos.
 La referencia textual de trazabilidad y los registros sin patrón siguen igual.
 
@@ -442,9 +443,13 @@ Para administración: los certificados se guardan fuera de `static/`, en
 `equipment-certificates/` dentro de `DOCUMENT_STORAGE_DIR` (por defecto,
 `instance/documents/`). Incluye ese subdirectorio en las copias de seguridad junto
 con la base de datos. `DOCUMENT_MAX_BYTES` limita cada fichero: para certificados
-se aplica el menor valor entre esa configuración y 20 MB. Un fallo al guardar
-revierte la comprobación y elimina el fichero recién subido. La limpieza de
-adjuntos de documentos no elimina certificados. Si se revierte la migración,
+se aplica el menor valor entre esa configuración y 20 MB. Si la comprobación se
+rechaza, se revierte y se elimina el fichero recién subido. Si falla la
+confirmación en la base de datos, el resultado es incierto: la confirmación pudo
+completarse aunque se perdiera su respuesta, y entonces la comprobación queda
+guardada. Por eso el fichero se conserva y se anota en el registro; comprueba el
+historial del equipo antes de volver a registrarla; `flask cleanup-document-files` elimina después los
+certificados sin referencia con más de una hora. Si se revierte la migración,
 los ficheros permanecen en disco, aunque se pierda su metadato en la base de datos.
 
 Un equipo sin comprobaciones figura **Sin comprobar**. El estado sirve para

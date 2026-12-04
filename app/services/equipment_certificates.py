@@ -7,6 +7,7 @@ from .errors import NotFound, PermissionDenied, ValidationError
 from .policy import Action, Resource
 
 MAX_BYTES = 20 * 1024 * 1024
+SUBDIRECTORY = 'equipment-certificates'
 PDF_ONLY = 'Solo se admiten certificados PDF.'
 SPEC = crud.Spec(
     model=EquipmentCheckCertificate, resource=Resource.MEASURING_EQUIPMENT,
@@ -21,8 +22,8 @@ SPEC = crud.Spec(
 
 
 def storage(base_dir):
-    """Keep certificates separate from the controlled-document orphan cleaner."""
-    directory = os.path.join(base_dir, 'equipment-certificates')
+    """Certificates live in their own subdirectory, cleaned against their own references."""
+    directory = os.path.join(base_dir, SUBDIRECTORY)
     os.makedirs(directory, mode=0o700, exist_ok=True)
     return directory
 
