@@ -256,7 +256,8 @@ def cleanup_document_files(dry_run: bool) -> None:
     if not os.path.isdir(base):
         raise click.ClickException(f"Document storage directory not found: {base}")
     certificates = os.path.join(base, equipment_certificates.SUBDIRECTORY)
-    has_certificates = os.path.isdir(certificates)
+    # Never follow a symlink in place of the certificate directory: it could point anywhere.
+    has_certificates = os.path.isdir(certificates) and not os.path.islink(certificates)
     # List before reading the references, so a file stored meanwhile is never an orphan.
     listing = document_files.stored_names(base)
     certificate_listing = document_files.stored_names(certificates) if has_certificates else None

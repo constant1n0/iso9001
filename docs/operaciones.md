@@ -294,7 +294,8 @@ comprobado por su contenido además de por su extensión).
   La orden solo lee la base de datos y lee todas las referencias antes de
   borrar nada. Conserva los ficheros modificados en la última hora (puede que
   una subida aún se esté guardando) y todo lo que no sea un fichero
-  almacenado. Si existe el subdirectorio `equipment-certificates/`, revisa
+  almacenado. Si existe el subdirectorio `equipment-certificates/` (un enlace
+  simbólico en su lugar se ignora), revisa
   también los certificados de comprobaciones de equipos frente a los
   certificados registrados y lo informa en una línea propia
   (`Equipment certificates: …`).
