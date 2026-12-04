@@ -442,9 +442,12 @@ Para administración: los certificados se guardan fuera de `static/`, en
 `equipment-certificates/` dentro de `DOCUMENT_STORAGE_DIR` (por defecto,
 `instance/documents/`). Incluye ese subdirectorio en las copias de seguridad junto
 con la base de datos. `DOCUMENT_MAX_BYTES` limita cada fichero: para certificados
-se aplica el menor valor entre esa configuración y 20 MB. Un fallo al guardar
-revierte la comprobación y elimina el fichero recién subido. La limpieza de
-adjuntos de documentos no elimina certificados. Si se revierte la migración,
+se aplica el menor valor entre esa configuración y 20 MB. Si la comprobación se
+rechaza, se revierte y se elimina el fichero recién subido. Si falla la
+confirmación en la base de datos, la comprobación se revierte pero el fichero se
+conserva (la confirmación pudo completarse aunque se perdiera su respuesta) y se
+anota en el registro; `flask cleanup-document-files` elimina después los
+certificados sin referencia con más de una hora. Si se revierte la migración,
 los ficheros permanecen en disco, aunque se pierda su metadato en la base de datos.
 
 Un equipo sin comprobaciones figura **Sin comprobar**. El estado sirve para

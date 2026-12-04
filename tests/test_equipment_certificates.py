@@ -154,15 +154,74 @@ class CertificateWebTests(RegisterRoutesBase):
         self.assertEqual(before, self.state())
         self.assertEqual([], self.files())
 
-    def test_failed_commit_rolls_back_check_and_removes_file(self):
+    def test_failed_commit_rolls_back_check_but_keeps_file_for_cleanup(self):
+        # The commit may have succeeded with its acknowledgement lost: never delete then.
         before = self.state()
         def fail_commit():
             self.assertEqual(1, len(self.files()), 'file must exist before commit')
             raise RuntimeError('simulated commit failure')
-        with patch.object(db.session, 'commit', side_effect=fail_commit):
+        with patch.object(db.session, 'commit', side_effect=fail_commit), \
+                self.assertLogs('app.routes.equipment_routes', 'ERROR') as logs:
             self.assertEqual(500, self.upload().status_code)
         self.assertEqual(before, self.state())
-        self.assertEqual([], self.files())
+        kept = self.files()
+        self.assertEqual(1, len(kept))
+        self.assertIn(kept[0].name, '\n'.join(logs.output))
+        self.assertIn('flask cleanup-document-files', '\n'.join(logs.output))
+
+    def orphan(self, name, age_seconds):
+        import os
+        import time
+        directory = self.storage / 'equipment-certificates'
+        directory.mkdir(mode=0o700, exist_ok=True)
+        path = directory / name
+        path.write_bytes(b'x')
+        moment = time.time() - age_seconds
+        os.utime(path, (moment, moment))
+        return name
+
+    def certificate_names(self):
+        directory = self.storage / 'equipment-certificates'
+        return sorted(p.name for p in directory.iterdir())
+
+    def test_cleanup_removes_only_old_unreferenced_certificates(self):
+        self.assertEqual(302, self.upload().status_code)
+        referenced = self.certificate_names()[0]
+        old, recent = self.orphan('a' * 32, 2 * 3600), self.orphan('b' * 32, 60)
+        self.orphan('.upload-x.tmp', 2 * 3600)
+        before = self.state()
+        runner = self.app.test_cli_runner()
+        with patch.object(db.session, 'commit', side_effect=AssertionError('no writes')):
+            dry = runner.invoke(args=['cleanup-document-files', '--dry-run'])
+        self.assertEqual(0, dry.exit_code, dry.output)
+        self.assertIn('0 referenced, 0 orphaned, 0 too recent, 1 ignored.', dry.output)
+        self.assertIn('Equipment certificates: 1 referenced, 1 orphaned, 1 too recent, 1 ignored.',
+                      dry.output)
+        self.assertIn(f'Dry run: would delete 1 orphaned certificate file(s): {old}', dry.output)
+        self.assertEqual(4, len(self.certificate_names()))
+        with patch.object(db.session, 'commit', side_effect=AssertionError('no writes')):
+            real = runner.invoke(args=['cleanup-document-files'])
+        self.assertEqual(0, real.exit_code, real.output)
+        self.assertIn('Deleted 1 orphaned certificate file(s).', real.output)
+        self.assertEqual(sorted(['.upload-x.tmp', referenced, recent]), self.certificate_names())
+        self.assertEqual(before, self.state())
+        self.assertEqual(200, self.client.get(DOWNLOAD).status_code)
+
+    def test_cleanup_reads_every_reference_before_deleting_anything(self):
+        from sqlalchemy.exc import SQLAlchemyError
+        old = self.orphan('a' * 32, 2 * 3600)
+        with patch.object(db.session, 'scalars', side_effect=SQLAlchemyError('down')):
+            result = self.app.test_cli_runner().invoke(args=['cleanup-document-files'])
+        self.assertNotEqual(0, result.exit_code)
+        self.assertIn('The referenced files could not be read.', result.output)
+        self.assertEqual([old], self.certificate_names())
+
+    def test_cleanup_without_certificate_directory_keeps_previous_output(self):
+        result = self.app.test_cli_runner().invoke(args=['cleanup-document-files'])
+        self.assertEqual(0, result.exit_code, result.output)
+        self.assertEqual('0 referenced, 0 orphaned, 0 too recent, 0 ignored.\n'
+                         'Deleted 0 orphaned file(s).\n', result.output)
+        self.assertFalse((self.storage / 'equipment-certificates').exists())
 
     def test_download_requires_login_and_equipment_read_permission(self):
         self.assertEqual(302, self.upload().status_code)

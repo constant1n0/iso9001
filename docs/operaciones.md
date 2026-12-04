@@ -291,9 +291,13 @@ comprobado por su contenido además de por su extensión).
   venv/bin/flask --app run.py cleanup-document-files
   ```
 
-  La orden solo lee la base de datos. Conserva los ficheros modificados en la
-  última hora (puede que una subida aún se esté guardando) y todo lo que no
-  sea un fichero almacenado.
+  La orden solo lee la base de datos y lee todas las referencias antes de
+  borrar nada. Conserva los ficheros modificados en la última hora (puede que
+  una subida aún se esté guardando) y todo lo que no sea un fichero
+  almacenado. Si existe el subdirectorio `equipment-certificates/`, revisa
+  también los certificados de comprobaciones de equipos frente a los
+  certificados registrados y lo informa en una línea propia
+  (`Equipment certificates: …`).
 
 Las subidas, las eliminaciones, los ficheros rechazados y los borradores
 descartados se escriben en el registro de seguridad con el usuario, el

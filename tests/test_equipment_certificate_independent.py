@@ -241,7 +241,11 @@ class IndependentCertificates(RegisterRoutesBase):
         with patch.object(db.session, 'commit', side_effect=RuntimeError(
                 'independent failed commit')):
             self.assertEqual(500, self.upload().status_code)
-        self.assertEqual(before, (self.state(), self.files()))
+        # An uncertain commit keeps the new file for the cleanup command; nothing else changes.
+        state, files = self.state(), self.files()
+        self.assertEqual(before[0], state)
+        self.assertEqual(before[1], {k: v for k, v in files.items() if k in before[1]})
+        self.assertEqual(1, len(files) - len(before[1]))
 
 
 class IndependentCertificateMcp(McpDbCase):

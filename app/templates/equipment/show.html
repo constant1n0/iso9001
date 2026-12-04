@@ -21,5 +21,6 @@
 {% if standard_uses %}
 <h2>Utilizado como patrón en</h2>
 <ul>{% for use in standard_uses %}<li><a href="{{ url_for('equipment.show_check', check_id=use.id) }}">{{ use.equipo.codigo }} · {{ use.fecha.strftime('%d/%m/%Y') }} · {{ use.tipo.value }} · {{ use.resultado.value }}</a></li>{% endfor %}</ul>
+{% if standard_uses_total > standard_uses|length %}<p>Se muestran las {{ standard_uses|length }} más recientes de {{ standard_uses_total }}.</p>{% endif %}
 {% endif %}
 {% endblock %}

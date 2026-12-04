@@ -72,6 +72,19 @@ class StandardWebTests(RegisterRoutesBase):
         self.assertEqual(404, self.client.get('/equipos/comprobaciones/999').status_code)
         self.assertEqual(302, self.app.test_client().get('/equipos/comprobaciones/2').status_code)
 
+    def test_standard_uses_are_bounded_to_the_twenty_most_recent(self):
+        self.standard_check()
+        for _ in range(21):
+            self.assertEqual(302, self.client.post(NEW, data=CHECK | {'patron_id': '2'}).status_code)
+        html = self.client.get('/equipos/2').get_data(as_text=True)
+        uses = html.split('Utilizado como patrón en', 1)[1]
+        self.assertEqual(20, uses.count('href="/equipos/comprobaciones/'))
+        self.assertIn('href="/equipos/comprobaciones/22"', uses)
+        self.assertNotIn('href="/equipos/comprobaciones/2"', uses)
+        self.assertIn('Se muestran las 20 más recientes de 21.', uses)
+        few = self.client.get('/equipos/1').get_data(as_text=True)
+        self.assertNotIn('Utilizado como patrón en', few)
+
     def test_self_reference_is_rejected_atomically(self):
         self.standard_check()
         self.reject(1, SELF)
