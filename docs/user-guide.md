@@ -40,6 +40,7 @@ Installation and server administration are in the
 - [External providers](#external-providers)
 - [Management review](#management-review)
 - [Measuring equipment and calibrations](#measuring-equipment-and-calibrations)
+- [Leadership evidence and awareness sessions](#leadership-evidence-and-awareness-sessions)
 - [Other registers](#other-registers)
 - [Reports and e-mail notifications](#reports-and-e-mail-notifications)
 - [Glossary](#glossary)
@@ -1758,6 +1759,29 @@ The organization remains responsible for applying the label and the protection
 in practice, for deciding which measures are enough for each item, and for
 acting on the observations. The application records what was done; it does not
 verify it.
+
+## Leadership evidence and awareness sessions
+
+**Liderazgo** (leadership, `/liderazgo/`, clause 5.1) keeps immutable evidence of
+top management's commitment. Every role reads it; administrators and auditors
+record it, and only an administrator can annul an entry, with a reason, from
+the web. Each entry has a date, a person of top management, an **Apartado**
+(item), a description and an optional reference. The items are **5.1.1 a** to
+**5.1.1 j**, **Promover la cultura de la calidad y el comportamiento ético**
+(promote a culture of quality and ethical behaviour; stored as `5.1.1 cultura`)
+and **5.1.2 a** to **5.1.2 c**, in that order. The culture item has no letter
+because its lettering in the Spanish standard text has not been confirmed. The
+coverage page lists all fourteen items with their count of evidence, and the
+list filters by item and person.
+
+**Sensibilización** (awareness, `/sensibilizacion/`, clause 7.3) records
+awareness sessions. A session needs at least one topic from a fixed list: a)
+the quality policy, b) the relevant quality objectives, c) the person's
+contribution to the effectiveness of the QMS, d) the implications of not
+conforming, and **Cultura de la calidad y comportamiento ético** (quality
+culture and ethical behaviour), which has no letter for the same reason. It can
+be the only topic of a session. Sessions recorded before this topic existed do
+not have it marked.
 
 ## Other registers
 

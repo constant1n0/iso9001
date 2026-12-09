@@ -22,7 +22,8 @@ def list_evidence():
     return render_template('leadership/list.html', rows=leadership.list_(
         db.session, actor, subclause=request.args.get('subclause'),
         person_id=request.args.get('person_id', type=int)),
-        clauses=LEADERSHIP_SUBCLAUSES, persons=leadership.filter_people(db.session, actor))
+        clauses=LEADERSHIP_SUBCLAUSES, label=leadership.clause_label,
+        persons=leadership.filter_people(db.session, actor))
 
 
 @bp.get('/alta-direccion')
@@ -38,7 +39,8 @@ def top_management():
 @require_permission('read', 'leadership')
 def coverage():
     return render_template('leadership/coverage.html',
-                           rows=leadership.coverage(db.session, current_actor()))
+                           rows=leadership.coverage(db.session, current_actor()),
+                           label=leadership.clause_label)
 
 
 @bp.route('/nueva', methods=['GET', 'POST'])
@@ -68,7 +70,8 @@ def new_evidence():
 @require_permission('read', 'leadership')
 def show_evidence(evidence_id):
     return render_template('leadership/show.html',
-        row=leadership.get(db.session, current_actor(), evidence_id))
+        row=leadership.get(db.session, current_actor(), evidence_id),
+        label=leadership.clause_label)
 
 
 @bp.route('/<int:evidence_id>/anular', methods=['GET', 'POST'])

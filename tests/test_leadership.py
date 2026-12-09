@@ -148,14 +148,17 @@ class LeadershipScreens(RegisterRoutesBase):
         self.assertIn('Duplicate', self.client.get('/liderazgo/1').get_data(as_text=True))
         self.assertEqual(['create', 'create', 'update', 'create', 'create'], self.actions())
 
-    def test_coverage_counts_latest_non_annulled_and_all_thirteen_clauses(self):
+    def test_coverage_counts_latest_non_annulled_and_all_fourteen_items(self):
         self.create()
         self.assertEqual(302, self.client.post('/liderazgo/nueva', data=FORM | {
             'description': 'Latest evidence', 'date': '2020-01-03'}).status_code)
         response = self.client.get('/liderazgo/cobertura')
         self.assertEqual(200, response.status_code)
         html = response.get_data(as_text=True)
-        for clause in [f'5.1.1 {c}' for c in 'abcdefghij'] + [f'5.1.2 {c}' for c in 'abc']:
+        # The culture item has no letter: the page shows its wording instead of the stored code.
+        for clause in ([f'5.1.1 {c}' for c in 'abcdefghij'] +
+                       ['Promover la cultura de la calidad y el comportamiento ético'] +
+                       [f'5.1.2 {c}' for c in 'abc']):
             self.assertIn(clause, html)
         self.assertIn('Latest evidence', html)
         self.assertIn('data-count="2"', html)
@@ -257,7 +260,8 @@ class LeadershipMcp(McpDbCase):
     async def test_all_subclauses_and_today_boundary_allow_repeats_and_backdates(self):
         from app.audit_notifications import local_today
         await self.prepare()
-        clauses = [f'5.1.1 {letter}' for letter in 'abcdefghij'] + [f'5.1.2 {letter}' for letter in 'abc']
+        clauses = ([f'5.1.1 {letter}' for letter in 'abcdefghij'] + ['5.1.1 cultura']
+                   + [f'5.1.2 {letter}' for letter in 'abc'])
         for clause in clauses:
             result = await self.call(mcp_actor(), 'qms_create', {'module': 'leadership_evidence',
                 'data': PAYLOAD | {'date': local_today().isoformat(), 'subclause': clause}})

@@ -1315,7 +1315,7 @@ _MODULES = (
         _f('reference', note='Optional document/attachment reference, not a file upload.'),
         *(_f(key, 'integer_list', note='Optional existing citation ids; create only, normalized set.')
           for key in leadership.LINKS),
-    ), (_f('subclause', note='5.1.1 a–j / 5.1.2 a–c; unknown values ignored.'),
+    ), (_f('subclause', note='5.1.1 a–j, 5.1.1 cultura / 5.1.2 a–c; unknown values ignored.'),
         _f('person_id', 'integer', note='Unknown ids ignored.')),
         extras=leadership.details),
     Module('sensibilizacion', 'Awareness sessions (7.3)', Resource.AWARENESS, awareness, (
