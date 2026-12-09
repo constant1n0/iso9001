@@ -223,6 +223,8 @@ class MigrationsTestCase(unittest.TestCase):
                 connection.execute(text("DELETE FROM leadership_evidence WHERE id = 2"))
             downgrade(directory=MIGRATIONS_DIR, revision='c8e0a2b4d6f1')
             self.assertNotIn('topic_e', {c['name'] for c in inspect(db.engine).get_columns('awareness_sessions')})
+            columns = {c['name']: c['type'] for c in inspect(db.engine).get_columns('leadership_evidence')}
+            self.assertEqual(10, columns['subclause'].length)
             self.assertEqual(sessions, self._rows('SELECT * FROM awareness_sessions'))
             self.assertEqual(evidence, self._rows('SELECT * FROM leadership_evidence'))
             for sql in ("INSERT INTO leadership_evidence (date, person_id, subclause, description) "
