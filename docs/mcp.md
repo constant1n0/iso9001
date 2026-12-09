@@ -772,7 +772,7 @@ Sesiones de sensibilización (cláusula 7.3):
 
 - `sensibilizacion`: obligatorios `fecha` (YYYY-MM-DD), `presenter_id` (persona
   activa al elegirla) y `attendee_ids` (lista no vacía de personas activas).
-  `topic_a`, `topic_b`, `topic_c`, `topic_d`, `topic_e` son booleanos, falsos por
+  `topic_a`, `topic_b`, `topic_c`, `topic_d`, `topic_culture` son booleanos, falsos por
   defecto; al menos uno debe ser verdadero. Representan política, objetivos,
   contribución al SGC, consecuencias del incumplimiento y cultura de la calidad
   y comportamiento ético (sin letra), respectivamente.

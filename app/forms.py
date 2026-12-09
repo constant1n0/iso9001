@@ -679,7 +679,7 @@ class AwarenessForm(BaseForm):
     topic_b = BooleanField('b) Los objetivos de la calidad pertinentes')
     topic_c = BooleanField('c) Su contribución a la eficacia del SGC, incluidos los beneficios de una mejora del desempeño')
     topic_d = BooleanField('d) Las implicaciones de no cumplir los requisitos del SGC')
-    topic_e = BooleanField('Cultura de la calidad y comportamiento ético')
+    topic_culture = BooleanField('Cultura de la calidad y comportamiento ético')
     attendee_ids = SelectMultipleField('Asistentes', coerce=int, choices=[], validators=[DataRequired()])
     revision_ids = SelectMultipleField('Revisiones documentales tratadas (opcional)', coerce=int, choices=[])
     evidence = TextAreaField('Evidencia o referencia (obligatoria para cerrar)')

@@ -1,6 +1,6 @@
 """Record quality culture and ethical behaviour (5.1.1 and 7.3).
 
-Adds the fifth awareness topic ``topic_e`` (false for existing sessions; nothing
+Adds the fifth awareness topic ``topic_culture`` (false for existing sessions; nothing
 is backfilled) and the leadership item stored as ``5.1.1 cultura``. Both
 CHECK constraints are replaced with versions that accept the new values and the
 leadership code column is widened, because the new code is 13 characters.
@@ -26,7 +26,7 @@ SUBCLAUSE_CHECK = 'ck_leadership_subclause'
 OLD_CODES = [f'5.1.1 {letter}' for letter in 'abcdefghij'] + [f'5.1.2 {letter}' for letter in 'abc']
 NEW_CODES = OLD_CODES[:10] + ['5.1.1 cultura'] + OLD_CODES[10:]
 OLD_TOPICS = 'topic_a OR topic_b OR topic_c OR topic_d'
-NEW_TOPICS = OLD_TOPICS + ' OR topic_e'
+NEW_TOPICS = OLD_TOPICS + ' OR topic_culture'
 
 
 def _codes(codes):
@@ -36,7 +36,7 @@ def _codes(codes):
 def upgrade():
     with op.batch_alter_table(SESSIONS) as batch:
         batch.drop_constraint(TOPICS_CHECK, type_='check')
-        batch.add_column(sa.Column('topic_e', sa.Boolean(), nullable=False,
+        batch.add_column(sa.Column('topic_culture', sa.Boolean(), nullable=False,
                                    server_default=sa.false()))
         batch.create_check_constraint(TOPICS_CHECK, NEW_TOPICS)
     with op.batch_alter_table(EVIDENCE) as batch:
@@ -48,7 +48,8 @@ def upgrade():
 
 def downgrade():
     connection = op.get_bind()
-    sessions = connection.execute(sa.text(f'SELECT COUNT(*) FROM {SESSIONS} WHERE topic_e')).scalar()
+    sessions = connection.execute(
+        sa.text(f'SELECT COUNT(*) FROM {SESSIONS} WHERE topic_culture')).scalar()
     items = connection.execute(sa.text(
         f"SELECT COUNT(*) FROM {EVIDENCE} WHERE subclause = '5.1.1 cultura'")).scalar()
     if sessions or items:
@@ -63,5 +64,5 @@ def downgrade():
         batch.create_check_constraint(SUBCLAUSE_CHECK, _codes(OLD_CODES))
     with op.batch_alter_table(SESSIONS) as batch:
         batch.drop_constraint(TOPICS_CHECK, type_='check')
-        batch.drop_column('topic_e')
+        batch.drop_column('topic_culture')
         batch.create_check_constraint(TOPICS_CHECK, OLD_TOPICS)

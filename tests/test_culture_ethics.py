@@ -44,38 +44,38 @@ class CultureEthicsService(ServiceBase):
         seed_leader()
 
     def test_a_session_with_only_the_new_topic_is_accepted_and_stored(self):
-        row = awareness.create(db.session, ADMIN, SESSION | {'topic_e': True})
+        row = awareness.create(db.session, ADMIN, SESSION | {'topic_culture': True})
         db.session.commit()
-        self.assertIs(True, row.topic_e)
+        self.assertIs(True, row.topic_culture)
         self.assertEqual([False] * 4, [getattr(row, key) for key in OLD_TOPICS])
-        self.assertTrue(db.session.get(AwarenessSession, row.id).topic_e)
+        self.assertTrue(db.session.get(AwarenessSession, row.id).topic_culture)
         logged = [r for r in self.audit_rows() if r.entity_type == 'awareness_sessions']
-        self.assertIs(True, logged[-1].after['topic_e'])
-        self.assertEqual(TOPIC_LABEL, awareness.TOPICS['topic_e'])
+        self.assertIs(True, logged[-1].after['topic_culture'])
+        self.assertEqual(TOPIC_LABEL, awareness.TOPICS['topic_culture'])
 
     def test_the_new_topic_combines_with_the_others_and_defaults_to_false(self):
-        combined = awareness.create(db.session, ADMIN, SESSION | {'topic_a': True, 'topic_e': True})
+        combined = awareness.create(db.session, ADMIN, SESSION | {'topic_a': True, 'topic_culture': True})
         plain = awareness.create(db.session, ADMIN, SESSION | {'topic_a': True})
         db.session.commit()
-        self.assertEqual((True, True), (combined.topic_a, combined.topic_e))
-        self.assertIs(False, plain.topic_e)
+        self.assertEqual((True, True), (combined.topic_a, combined.topic_culture))
+        self.assertIs(False, plain.topic_culture)
 
     def test_the_new_topic_alone_can_be_cleared_only_while_another_remains(self):
-        row = awareness.create(db.session, ADMIN, SESSION | {'topic_e': True})
+        row = awareness.create(db.session, ADMIN, SESSION | {'topic_culture': True})
         db.session.commit()
         before = hashes()
         with self.assertRaises(ValidationError) as caught:
-            awareness.update(db.session, ADMIN, row.id, {'topic_e': False})
+            awareness.update(db.session, ADMIN, row.id, {'topic_culture': False})
         self.assertEqual(NEW_MESSAGE, caught.exception.message)
         db.session.rollback()
         self.assertEqual(before, hashes())
-        awareness.update(db.session, ADMIN, row.id, {'topic_e': False, 'topic_b': True})
+        awareness.update(db.session, ADMIN, row.id, {'topic_culture': False, 'topic_b': True})
         db.session.commit()
-        self.assertEqual((False, True), (row.topic_e, row.topic_b))
+        self.assertEqual((False, True), (row.topic_culture, row.topic_b))
 
     def test_a_session_without_any_topic_is_still_refused_with_the_updated_message(self):
         self.assertEqual(NEW_MESSAGE, awareness.TOPIC_REQUIRED)
-        for data in ({}, {'topic_e': False}, {'topic_a': False, 'topic_e': False}):
+        for data in ({}, {'topic_culture': False}, {'topic_a': False, 'topic_culture': False}):
             before = hashes()
             with self.assertRaises(ValidationError) as caught:
                 awareness.create(db.session, ADMIN, SESSION | data)
@@ -88,10 +88,10 @@ class CultureEthicsService(ServiceBase):
             row = awareness.create(db.session, ADMIN, SESSION | {key: True})
             db.session.commit()
             self.assertEqual([key == name for name in OLD_TOPICS], [getattr(row, n) for n in OLD_TOPICS])
-            self.assertIs(False, row.topic_e)
+            self.assertIs(False, row.topic_culture)
         row = awareness.update(db.session, ADMIN, row.id, {'evidence': 'Minutes'})
         db.session.commit()
-        self.assertEqual(('Minutes', False), (row.evidence, row.topic_e))
+        self.assertEqual(('Minutes', False), (row.evidence, row.topic_culture))
 
     def test_leadership_accepts_the_new_item_and_lists_filters_and_counts_it(self):
         for code in ('5.1.1 a', ITEM_CODE, ITEM_CODE):
@@ -138,18 +138,18 @@ class CultureEthicsWeb(RegisterRoutesBase):
 
     def test_the_session_form_offers_the_topic_and_saves_it_alone(self):
         page = self.client.get('/sensibilizacion/nueva').get_data(as_text=True)
-        self.assertIn('name="topic_e"', page)
+        self.assertIn('name="topic_culture"', page)
         self.assertIn(TOPIC_LABEL, page)
         self.assertNotIn(f'e) {TOPIC_LABEL}', page)
-        response = self.client.post('/sensibilizacion/nueva', data=self.form | {'topic_e': 'y'})
+        response = self.client.post('/sensibilizacion/nueva', data=self.form | {'topic_culture': 'y'})
         self.assertEqual(302, response.status_code)
         with self.app.app_context():
             row = db.session.get(AwarenessSession, 1)
-            self.assertEqual((True, False), (row.topic_e, row.topic_a))
+            self.assertEqual((True, False), (row.topic_culture, row.topic_a))
         shown = self.client.get('/sensibilizacion/1').get_data(as_text=True)
         self.assertIn(f'<li>{TOPIC_LABEL}</li>', shown)
         edit = self.client.get('/sensibilizacion/1/editar').get_data(as_text=True)
-        self.assertIn('<input checked id="topic_e" name="topic_e"', edit)
+        self.assertIn('<input checked id="topic_culture" name="topic_culture"', edit)
 
     def test_a_session_without_topics_is_refused_with_the_updated_message(self):
         with self.app.app_context():
@@ -165,7 +165,7 @@ class CultureEthicsWeb(RegisterRoutesBase):
                                                data=self.form | {'topic_d': 'y'}).status_code)
         with self.app.app_context():
             row = db.session.get(AwarenessSession, 1)
-            self.assertEqual((True, False), (row.topic_d, row.topic_e))
+            self.assertEqual((True, False), (row.topic_d, row.topic_culture))
         shown = self.client.get('/sensibilizacion/1').get_data(as_text=True)
         self.assertIn('d) Las implicaciones de no cumplir los requisitos del SGC', shown)
         self.assertNotIn(TOPIC_LABEL, shown)
@@ -202,6 +202,8 @@ class CultureEthicsWeb(RegisterRoutesBase):
         response = self.client.post('/liderazgo/nueva', data=dict(
             date='2020-01-02', person_id='1', subclause='5.1.1 k', description='x'))
         self.assertEqual(200, response.status_code)
+        # The select field refuses the code before the service message is reached.
+        self.assertIn('Opción inválida.', response.get_data(as_text=True))
         with self.app.app_context():
             self.assertEqual(before, hashes())
 
@@ -222,19 +224,19 @@ class CultureEthicsMcp(McpDbCase):
         modules = (await self.call(mcp_actor(), 'qms_modules')).structured_content
         listing = str(modules)
         self.assertIn(TOPIC_LABEL, listing)
-        self.assertIn('topic_e', listing)
+        self.assertIn('topic_culture', listing)
         self.assertIn(ITEM_CODE, listing)
 
     async def test_a_session_with_only_the_new_topic_is_accepted_and_refusal_is_unchanged(self):
         self.seed('personas')
         data = {'fecha': '2026-11-29', 'presenter_id': 1, 'attendee_ids': [1]}
         created = await self.call(mcp_actor(), 'qms_create', {
-            'module': 'sensibilizacion', 'data': data | {'topic_e': True}})
+            'module': 'sensibilizacion', 'data': data | {'topic_culture': True}})
         self.assertFalse(created.is_error, created.content)
-        self.assertIs(True, created.structured_content['topic_e'])
+        self.assertIs(True, created.structured_content['topic_culture'])
         got = await self.call(mcp_actor(), 'qms_get', {
             'module': 'sensibilizacion', 'id': created.structured_content['id']})
-        self.assertIs(True, got.structured_content['topic_e'])
+        self.assertIs(True, got.structured_content['topic_culture'])
         self.assertIs(False, got.structured_content['topic_a'])
         before = hashes()
         refused = await self.call(mcp_actor(), 'qms_create', {'module': 'sensibilizacion', 'data': data})
@@ -248,7 +250,7 @@ class CultureEthicsMcp(McpDbCase):
             'fecha': '2026-11-29', 'presenter_id': 1, 'attendee_ids': [1], 'topic_c': True}})
         self.assertFalse(created.is_error, created.content)
         self.assertEqual((True, False), (created.structured_content['topic_c'],
-                                         created.structured_content['topic_e']))
+                                         created.structured_content['topic_culture']))
 
     async def test_leadership_evidence_for_the_new_item_is_created_listed_and_filtered(self):
         await self.prepare()
@@ -267,4 +269,5 @@ class CultureEthicsMcp(McpDbCase):
         result = await self.call(mcp_actor(), 'qms_create', {
             'module': 'leadership_evidence', 'data': EVIDENCE_JSON | {'subclause': '5.1.1 k'}})
         self.assertTrue(result.is_error)
+        self.assertIn(CLAUSE_MESSAGE, result.content[0].text)
         self.assertEqual(before, hashes())

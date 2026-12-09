@@ -181,17 +181,17 @@ class MigrationsTestCase(unittest.TestCase):
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
             columns = {c['name']: c for c in inspect(db.engine).get_columns('awareness_sessions')}
-            self.assertFalse(columns['topic_e']['nullable'])
+            self.assertFalse(columns['topic_culture']['nullable'])
             self.assertEqual(20, {c['name']: c for c in inspect(db.engine).get_columns(
                 'leadership_evidence')}['subclause']['type'].length)
             # Existing records are untouched: the new topic is false and nothing is backfilled.
             self.assertEqual([row + (False,) for row in sessions],
                              self._rows('SELECT * FROM awareness_sessions'))
-            self.assertEqual([(False,)], self._rows('SELECT topic_e FROM awareness_sessions'))
+            self.assertEqual([(False,)], self._rows('SELECT topic_culture FROM awareness_sessions'))
             self.assertEqual(evidence, self._rows('SELECT * FROM leadership_evidence'))
             insert_session = "INSERT INTO awareness_sessions (fecha, presenter_id, {}) VALUES ('2020-02-01', 1, {})"
             with db.engine.begin() as connection:
-                connection.execute(text(insert_session.format('topic_e', 'true')))
+                connection.execute(text(insert_session.format('topic_culture', 'true')))
                 connection.execute(text("INSERT INTO leadership_evidence (date, person_id, subclause, description) "
                                         "VALUES ('2020-02-01', 1, '5.1.1 cultura', 'Ethics')"))
             for sql in (insert_session.format('topic_a', 'false'),
@@ -209,7 +209,7 @@ class MigrationsTestCase(unittest.TestCase):
                 downgrade(directory=MIGRATIONS_DIR, revision='c8e0a2b4d6f1')
             self.assertEqual(1, exited.exception.code)
             self.assertIn('Cannot downgrade', stderr.getvalue())
-            self.assertEqual([(False,), (True,)], self._rows('SELECT topic_e FROM awareness_sessions ORDER BY id'))
+            self.assertEqual([(False,), (True,)], self._rows('SELECT topic_culture FROM awareness_sessions ORDER BY id'))
             self.assertEqual([], self._schema_differences())
             with db.engine.begin() as connection:
                 connection.execute(text("DELETE FROM awareness_sessions WHERE id = 2"))
@@ -222,7 +222,7 @@ class MigrationsTestCase(unittest.TestCase):
             with db.engine.begin() as connection:
                 connection.execute(text("DELETE FROM leadership_evidence WHERE id = 2"))
             downgrade(directory=MIGRATIONS_DIR, revision='c8e0a2b4d6f1')
-            self.assertNotIn('topic_e', {c['name'] for c in inspect(db.engine).get_columns('awareness_sessions')})
+            self.assertNotIn('topic_culture', {c['name'] for c in inspect(db.engine).get_columns('awareness_sessions')})
             columns = {c['name']: c['type'] for c in inspect(db.engine).get_columns('leadership_evidence')}
             self.assertEqual(10, columns['subclause'].length)
             self.assertEqual(sessions, self._rows('SELECT * FROM awareness_sessions'))

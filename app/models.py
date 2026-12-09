@@ -2862,7 +2862,7 @@ class AwarenessSession(RecordMetadataMixin, db.Model):
 
     __tablename__ = 'awareness_sessions'
     __table_args__ = (
-        db.CheckConstraint('topic_a OR topic_b OR topic_c OR topic_d OR topic_e',
+        db.CheckConstraint('topic_a OR topic_b OR topic_c OR topic_d OR topic_culture',
                            name='ck_awareness_sessions_topics'),
         db.CheckConstraint("state = 'borrador' OR (evidence IS NOT NULL AND trim(evidence) <> '')",
                            name='ck_awareness_sessions_evidence'),
@@ -2879,7 +2879,8 @@ class AwarenessSession(RecordMetadataMixin, db.Model):
     topic_b = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     topic_c = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     topic_d = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
-    topic_e = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Added by the 2026 text, whose lettering is unknown, so the name has no letter.
+    topic_culture = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     evidence = db.Column(db.Text)
     state = db.Column(text_enum(AwarenessState, 'ck_awareness_sessions_state'),
                       nullable=False, default=AwarenessState.borrador, server_default='borrador')

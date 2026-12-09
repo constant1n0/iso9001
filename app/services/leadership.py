@@ -183,7 +183,7 @@ def annul(session, actor, record_id, reason):
 
 
 def coverage(session, actor):
-    """All fourteen items; latest by evidence date, then insertion id."""
+    """Every code in LEADERSHIP_SUBCLAUSES; latest by evidence date, then insertion id."""
     by_clause = {code: [] for code in LEADERSHIP_SUBCLAUSES}
     for row in list_(session, actor):
         if row.annulment is None:

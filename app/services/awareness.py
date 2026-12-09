@@ -32,7 +32,7 @@ TOPICS = {
     'topic_c': 'c) Su contribución a la eficacia del SGC, incluidos los beneficios de una mejora del desempeño',
     'topic_d': 'd) Las implicaciones de no cumplir los requisitos del SGC',
     # Added by the 2026 text; its final lettering is unknown, so it has none.
-    'topic_e': 'Cultura de la calidad y comportamiento ético',
+    'topic_culture': 'Cultura de la calidad y comportamiento ético',
 }
 TOPIC_REQUIRED = 'Indica al menos un tema de la lista de 7.3.'
 ATTENDEES_REQUIRED = 'Indica al menos un asistente.'
