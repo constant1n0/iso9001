@@ -127,8 +127,13 @@ class CatalogueTestCase(unittest.TestCase):
         rows = re.findall(r"^\| (\d+(?:\.\d+)+) ([^|]+?) \|", GAP_ANALYSIS.read_text("utf-8"),
                           re.MULTILINE)
         titles = dict(qs().catalogue())
-        shared = [(code, title) for code, title in rows if code in titles]
-        self.assertGreaterEqual(len(shared), 25)
+        # The gap analysis follows the ISO 9001:2026 structure; the catalogue still
+        # follows 2015 until its own alignment (6.1 split, 10.3 merged into 10.1
+        # «Mejora continua»), which the gap analysis lists as pending work.
+        pending_2026 = {"10.1"}
+        shared = [(code, title) for code, title in rows
+                  if code in titles and code not in pending_2026]
+        self.assertGreaterEqual(len(shared), 23)
         for code, title in shared:
             with self.subTest(code=code):
                 self.assertEqual(title, titles[code])

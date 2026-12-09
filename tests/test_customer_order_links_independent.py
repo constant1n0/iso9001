@@ -106,7 +106,7 @@ class IndependentDocs(unittest.TestCase):
     def test_s1_summary_matches_all_detail_rows(self):
         text = (Path(__file__).resolve().parents[1] / 'docs/analisis-brechas-iso-9001.md').read_text()
         rows = re.findall(r'^\| (\d+(?:\.\d+)+) [^|]+\| \**([CPND])\b', text, re.M)
-        self.assertEqual(34, len(rows))
+        self.assertEqual(35, len(rows))
         for label, state in (('Cubierto', 'C'), ('Parcial', 'P'), ('No cubierto', 'N'), ('Solo soporte documental', 'D')):
             actual = [part for part, status in rows if status == state]
             summary = re.search(r'^\| ' + label + r' \| (\d+) \(([^)]*)\)', text, re.M)
