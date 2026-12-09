@@ -2604,6 +2604,8 @@ class EquipoMedicion(RecordMetadataMixin, db.Model):
     numero_serie = db.Column(db.String(100))
     ubicacion = db.Column(db.String(200))
     uso_previsto = db.Column(db.Text)
+    identificacion_estado = db.Column(db.Text)
+    medidas_proteccion = db.Column(db.Text)
     responsable_id = person_link('equipos_medicion', 'responsable_id')
     retirado = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
 
@@ -2623,6 +2625,15 @@ class ComprobacionEquipo(RecordMetadataMixin, db.Model):
             "OR (resultado = 'no_apto' AND fecha_proxima IS NULL)",
             name='ck_comprobaciones_equipo_proxima'),
         db.CheckConstraint('patron_id <> equipo_id', name='ck_comprobaciones_equipo_patron'),
+        # Rows recorded before the answers existed keep all three empty; a new row
+        # carries both answers, and a "no" needs a non-blank observation.
+        db.CheckConstraint(
+            "(etiqueta_actualizada IS NULL AND proteccion_intacta IS NULL "
+            "AND observacion_proteccion IS NULL) "
+            "OR (etiqueta_actualizada IS NOT NULL AND proteccion_intacta IS NOT NULL "
+            "AND ((etiqueta_actualizada AND proteccion_intacta) "
+            "OR (observacion_proteccion IS NOT NULL AND length(trim(observacion_proteccion)) > 0)))",
+            name='ck_comprobaciones_equipo_proteccion'),
         db.Index('ix_comprobaciones_equipo_patron_id', 'patron_id'),
         db.Index('ix_comprobaciones_equipo_historial', 'equipo_id', 'fecha', 'id'),
     )
@@ -2645,6 +2656,9 @@ class ComprobacionEquipo(RecordMetadataMixin, db.Model):
     fecha_proxima = db.Column(db.Date)
     evaluacion_impacto = db.Column(db.Text)
     acciones = db.Column(db.Text)
+    etiqueta_actualizada = db.Column(db.Boolean)
+    proteccion_intacta = db.Column(db.Boolean)
+    observacion_proteccion = db.Column(db.Text)
     certificate = db.relationship('EquipmentCheckCertificate', uselist=False,
                                   lazy='selectin', viewonly=True)
 

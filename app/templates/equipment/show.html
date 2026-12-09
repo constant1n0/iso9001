@@ -7,7 +7,8 @@
 {% if can('delete', 'measuring_equipment') and total == 0 %}{{ delete_form(url_for('equipment.delete_equipment', equipment_id=item.id), '¿Eliminar el equipo?') }}{% endif %}
 {% endcall %}
 <article class="card"><h2>{{ state }}</h2>
-<dl>{% for label, value in [('Número de serie', item.numero_serie), ('Ubicación', item.ubicacion), ('Uso previsto', item.uso_previsto), ('Responsable', owners.get(item.responsable_id))] %}<dt>{{ label }}</dt><dd>{{ value or '—' }}</dd>{% endfor %}</dl></article>
+<dl>{% for label, value in [('Número de serie', item.numero_serie), ('Ubicación', item.ubicacion), ('Uso previsto', item.uso_previsto), ('Responsable', owners.get(item.responsable_id))] %}<dt>{{ label }}</dt><dd>{{ value or '—' }}</dd>{% endfor %}
+{% for label, value in [('Identificación del estado de calibración', item.identificacion_estado), ('Medidas de protección', item.medidas_proteccion)] %}<dt>{{ label }}</dt><dd>{{ value or 'Sin registrar' }}</dd>{% endfor %}</dl></article>
 <h2>Calibraciones y verificaciones</h2>
 <p>Historial inmutable. Una comprobación no apta deja el equipo fuera de servicio; una nueva comprobación apta lo recupera, salvo retirada manual.</p>
 {% for check in checks %}

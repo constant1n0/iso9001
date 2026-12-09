@@ -657,13 +657,22 @@ Ejemplo de ejecución (el control 1 debe existir y estar en uso):
 Equipos y comprobaciones (7.1.5):
 
 - `equipos_medicion`: `codigo` único y `nombre` obligatorios; `numero_serie`,
-  `ubicacion`, `uso_previsto`, `responsable_id` y `retirado` opcionales.
+  `ubicacion`, `uso_previsto`, `identificacion_estado` (cómo se identifica el
+  estado de calibración: etiqueta y dónde), `medidas_proteccion` (almacenamiento,
+  manipulación, precintos), `responsable_id` y `retirado` opcionales. Los dos
+  campos nuevos se devuelven como texto o `null` si están vacíos.
   Filtros `codigo` y `retirado`. Devuelve también `estado` calculado
   (`sin_comprobar`, `apto`, `vencido`, `no_apto`, `retirado`) y
   `fecha_proxima`. Administrador y Auditor escriben; todos consultan.
 - `comprobaciones_equipo`: obligatorios `equipo_id`, `fecha` (no futura),
   `tipo` (`calibracion`/`verificacion`), `resultado` (`apto`/`no_apto`),
-  `realizado_por` y `referencia` de trazabilidad. `certificado` guarda texto,
+  `realizado_por`, `referencia` de trazabilidad y las dos respuestas
+  booleanas `etiqueta_actualizada` y `proteccion_intacta` (verdadero o falso,
+  no texto ni `null`). `observacion_proteccion` es obligatoria, no vacía, si
+  alguna respuesta es `false`; no cambia el resultado, la próxima fecha ni las
+  demás reglas. Sin ambas respuestas la creación se rechaza con «Faltan campos
+  obligatorios: etiqueta_actualizada, proteccion_intacta.». Las comprobaciones
+  anteriores devuelven los tres valores como `null`. `certificado` guarda texto,
   no un fichero. Filtros AND: `equipo_id`, `patron_id` y `resultado`.
   Los filtros por id desconocido o sin coincidencias devuelven una lista vacía,
   nunca todo el registro.

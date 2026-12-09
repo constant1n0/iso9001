@@ -56,6 +56,16 @@ def optional_id(value):
     return int(value)
 
 
+YES_NO = [('', '— Elige una respuesta —'), ('si', 'Sí'), ('no', 'No')]
+
+
+def optional_answer(value):
+    """Yes/no select value to a boolean; the empty choice stays unanswered (``None``)."""
+    if value is None or isinstance(value, bool):
+        return value
+    return {'si': True, 'no': False}.get(value)
+
+
 def person_choices(people, empty=NO_PERSON):
     """Picker choices: the ``empty`` one, then each person; inactive ones are marked."""
     return [empty, *((p.id, p.nombre if p.activo else f'{p.nombre} (desactivada)')
@@ -426,6 +436,10 @@ class EquipoMedicionForm(BaseForm):
     numero_serie = StringField('Número de serie', validators=[Length(max=100)])
     ubicacion = StringField('Ubicación', validators=[Length(max=200)])
     uso_previsto = TextAreaField('Uso previsto')
+    identificacion_estado = TextAreaField(
+        'Identificación del estado de calibración (etiqueta y dónde se coloca)')
+    medidas_proteccion = TextAreaField(
+        'Medidas de protección (almacenamiento, manipulación, precintos)')
     responsable_id = person_field('Responsable')
     retirado = BooleanField('Retirado')
     submit = SubmitField('Guardar')
@@ -444,6 +458,11 @@ class ComprobacionEquipoForm(BaseForm):
     fecha_proxima = DateField('Próxima comprobación (solo apto)', validators=[Optional()])
     evaluacion_impacto = TextAreaField('Validez de las mediciones anteriores (si no apto)')
     acciones = TextAreaField('Acciones sobre las mediciones y salidas afectadas (si no apto)')
+    etiqueta_actualizada = SelectField('Etiqueta de estado actualizada', coerce=optional_answer,
+                                       choices=YES_NO)
+    proteccion_intacta = SelectField('Protección intacta (sin ajustes, daños ni deterioro)',
+                                     coerce=optional_answer, choices=YES_NO)
+    observacion_proteccion = TextAreaField('Observación (obligatoria si alguna respuesta es «No»)')
     submit = SubmitField('Registrar comprobación')
 
 

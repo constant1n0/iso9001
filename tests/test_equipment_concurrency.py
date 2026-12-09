@@ -31,7 +31,8 @@ URI = os.environ.get('TEST_POSTGRES_URI')
 DAY = date(2026, 11, 2)
 ADMIN = Actor(None, 'contention-test', RoleEnum.ADMINISTRADOR, 'cli')
 PASS = dict(tipo='verificacion', resultado='apto', realizado_por='Laboratorio',
-            referencia='Patrón trazable R-1', fecha_proxima=DAY + timedelta(days=365))
+            referencia='Patrón trazable R-1', fecha_proxima=DAY + timedelta(days=365),
+            etiqueta_actualizada=True, proteccion_intacta=True)
 FAIL = dict(resultado='no_apto', fecha_proxima=None,
             evaluacion_impacto='Revisadas mediciones del lote A', acciones='Recomprobar lote A')
 

@@ -95,7 +95,8 @@ class RecordScreens(RegisterRoutesBase):
             tool = equipment.equipment.create(db.session, actor(), {'codigo': 'E', 'nombre': 'Tool'})
             equipment.checks.create(db.session, actor(), dict(equipo_id=tool.id,
                 fecha=date(2020, 1, 1), tipo='calibracion', resultado='apto', realizado_por='Lab',
-                referencia='Standard', fecha_proxima=date(2099, 1, 1)), today=date(2026, 1, 1))
+                referencia='Standard', fecha_proxima=date(2099, 1, 1),
+                etiqueta_actualizada=True, proteccion_intacta=True), today=date(2026, 1, 1))
             nc = nonconformities.create(db.session, actor(),
                                        {'descripcion': 'Defect', 'fecha_detectada': date(2020, 1, 1)})
             db.session.commit()

@@ -95,7 +95,7 @@ class MigrationsTestCase(unittest.TestCase):
             checks = self._rows('SELECT * FROM comprobaciones_equipo')
             certificates = self._rows('SELECT * FROM equipment_check_certificates')
             upgrade(directory=MIGRATIONS_DIR)
-            self.assertEqual([row + (None,) for row in checks], self._rows('SELECT * FROM comprobaciones_equipo'))
+            self.assertEqual([row + (None,) * 4 for row in checks], self._rows('SELECT * FROM comprobaciones_equipo'))
             self.assertEqual(certificates, self._rows('SELECT * FROM equipment_check_certificates'))
             for standard in (1, 999):
                 with self.subTest(standard=standard), self.assertRaises(IntegrityError):
@@ -113,6 +113,37 @@ class MigrationsTestCase(unittest.TestCase):
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 
+    def test_equipment_identification_upgrade_keeps_history_and_enforces_the_answers(self):
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='a4c6e8f0b2d5')
+            with db.engine.begin() as connection:
+                connection.execute(text("INSERT INTO equipos_medicion (codigo, nombre) VALUES ('EQ-1', 'Gauge')"))
+                connection.execute(text("INSERT INTO comprobaciones_equipo (equipo_id, fecha, tipo, resultado, "
+                    "realizado_por, referencia, fecha_proxima) VALUES "
+                    "(1, '2020-01-01', 'calibracion', 'apto', 'Lab', 'Reference', '2099-01-01')"))
+            before = self._rows('SELECT * FROM comprobaciones_equipo')
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([row + (None,) * 3 for row in before],
+                             self._rows('SELECT * FROM comprobaciones_equipo'))
+            self.assertEqual([], self._schema_differences())
+            insert = ("INSERT INTO comprobaciones_equipo (equipo_id, fecha, tipo, resultado, "
+                      "realizado_por, referencia, fecha_proxima, etiqueta_actualizada, "
+                      "proteccion_intacta, observacion_proteccion) VALUES "
+                      "(1, '2020-02-01', 'calibracion', 'apto', 'Lab', 'Reference', '2099-01-01', ")
+            for values in ("true, NULL, NULL)", "NULL, true, NULL)", "NULL, NULL, 'x')",
+                           "true, false, NULL)", "false, true, ' ')"):
+                with self.subTest(values=values), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(insert + values))
+            with db.engine.begin() as connection:
+                connection.execute(text(insert + "true, true, NULL)"))
+                connection.execute(text(insert + "false, true, 'Etiqueta ilegible')"))
+                connection.execute(text('DELETE FROM comprobaciones_equipo WHERE id > 1'))
+            downgrade(directory=MIGRATIONS_DIR, revision='a4c6e8f0b2d5')
+            self.assertEqual(before, self._rows('SELECT * FROM comprobaciones_equipo'))
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
     def test_equipment_certificate_upgrade_preserves_checks_and_downgrades(self):
         with self.app.app_context():
             upgrade(directory=MIGRATIONS_DIR, revision='e2a4c6e8f0b3')
@@ -123,7 +154,7 @@ class MigrationsTestCase(unittest.TestCase):
                     "(1, '2020-01-01', 'calibracion', 'apto', 'Lab', 'Reference', 'C-1', '2099-01-01')"))
             before = self._rows('SELECT * FROM comprobaciones_equipo')
             upgrade(directory=MIGRATIONS_DIR)
-            self.assertEqual([row + (None,) for row in before],
+            self.assertEqual([row + (None,) * 4 for row in before],
                              self._rows('SELECT * FROM comprobaciones_equipo'))
             self.assertEqual([], self._rows('SELECT * FROM equipment_check_certificates'))
             self.assertEqual([], self._schema_differences())

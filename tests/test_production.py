@@ -96,7 +96,8 @@ class ProductionTests(RegisterRoutesBase):
         row = equipment.equipment.create(db.session, self.who, {'codigo': code, 'nombre': code})
         equipment.checks.create(db.session, self.who, dict(equipo_id=row.id,
             fecha=date(2020, 1, 1), tipo='calibracion', resultado='apto', realizado_por='Lab',
-            referencia='Standard', fecha_proxima=date(2099, 1, 1)), today=TODAY)
+            referencia='Standard', fecha_proxima=date(2099, 1, 1),
+            etiqueta_actualizada=True, proteccion_intacta=True), today=TODAY)
         db.session.commit()
         return row
 

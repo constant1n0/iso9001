@@ -21,7 +21,11 @@ from app.services.errors import ValidationError, PermissionDenied
 DAY = date(2026, 11, 2)
 ADMIN = Actor(None, "verifier", RoleEnum.ADMINISTRADOR, "cli")
 PASS = dict(fecha=DAY, tipo="verificacion", resultado="apto", realizado_por="Lab",
-            referencia="REF-1", fecha_proxima=DAY + timedelta(days=1))
+            referencia="REF-1", fecha_proxima=DAY + timedelta(days=1),
+            etiqueta_actualizada=True, proteccion_intacta=True)
+LATER_COLUMNS = {"patron_id", "identificacion_estado", "medidas_proteccion", "etiqueta_actualizada",
+                 "proteccion_intacta", "observacion_proteccion"}
+LATER_CHECKS = {"ck_comprobaciones_equipo_patron", "ck_comprobaciones_equipo_proteccion"}
 FAIL = dict(resultado="no_apto", fecha_proxima=None,
             evaluacion_impacto="Revisadas mediciones de lote A", acciones="Revisar lote A")
 
@@ -130,12 +134,12 @@ class IndependentEquipment(ServiceBase):
                 inspector = inspect(connection)
                 result = {}
                 for table in ("equipos_medicion", "comprobaciones_equipo"):
-                    # Compare the original migration, excluding only T2's additions.
+                    # Compare the original migration, excluding only later additions.
                     is_check = table == "comprobaciones_equipo"
                     columns = [(c["name"], str(c["type"]), c["nullable"], c["default"],
                                 getattr(c["type"], "timezone", None))
                                for c in inspector.get_columns(table)
-                               if not (is_check and c["name"] == "patron_id")]
+                               if c["name"] not in LATER_COLUMNS]
                     result[table] = (columns, inspector.get_pk_constraint(table),
                         sorted((fk for fk in inspector.get_foreign_keys(table)
                                 if not (is_check and fk["name"] == "fk_comprobaciones_equipo_patron_id")),
@@ -145,7 +149,7 @@ class IndependentEquipment(ServiceBase):
                                key=lambda x: x["name"]),
                         sorted(inspector.get_unique_constraints(table), key=lambda x: str(x["name"])),
                         sorted((check for check in inspector.get_check_constraints(table)
-                                if not (is_check and check["name"] == "ck_comprobaciones_equipo_patron")),
+                                if not (is_check and check["name"] in LATER_CHECKS)),
                                key=lambda x: x["name"]))
                 return result
             expected = signatures()

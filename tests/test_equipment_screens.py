@@ -7,7 +7,8 @@ from app.models import ComprobacionEquipo, EquipoMedicion, RoleEnum
 MASTER = dict(codigo='EQ-1', nombre='Balanza', responsable_id='')
 CHECK = dict(fecha='2020-01-01', tipo='calibracion', resultado='apto',
              realizado_por='Lab', referencia='Patrón C-1', certificado='C-1',
-             fecha_proxima='2099-01-01', evaluacion_impacto='', acciones='')
+             fecha_proxima='2099-01-01', evaluacion_impacto='', acciones='',
+             etiqueta_actualizada='si', proteccion_intacta='si', observacion_proteccion='')
 
 
 class EquipmentScreensTestCase(RegisterRoutesBase):
