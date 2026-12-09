@@ -1546,8 +1546,10 @@ página.
 - **Auditor** (texto heredado) y **Auditor (persona)**: el auditor jefe;
 - **Equipo auditor** (varias personas);
 - **Responsable del área auditada** (una persona);
-- **Alcance** y **Criterios de auditoría** (por ejemplo, *ISO 9001:2026,
-  procedimientos internos*);
+- **Objetivos de la auditoría** (opcional; cláusula 9.2.2), **Alcance** y
+  **Criterios de auditoría** (por ejemplo, *ISO 9001:2026, procedimientos
+  internos*). Las auditorías anteriores se quedan sin objetivos; muestran
+  **—** hasta que se rellenen;
 - **Resultado** (obligatorio) y **Acción Correctiva** (texto libre);
 - **Estado**: **Pendiente**, **En Proceso**, **Completada** o **Cancelada**.
 
@@ -1557,15 +1559,16 @@ auditor jefe no puede ser el responsable del área auditada.** o **Ningún
 miembro del equipo auditor puede ser el responsable del área auditada.**
 
 **La página de la auditoría** (**Auditoría n.º** *N*) muestra la
-planificación, el alcance y los criterios, el resultado y los **Hallazgos**.
+planificación, los objetivos, el alcance y los criterios, el resultado y los
+**Hallazgos**.
 
 **Eliminar** una auditoría (administradores) se rechaza mientras tenga
 hallazgos: **No se puede eliminar una auditoría que tiene hallazgos; elimina
 antes sus hallazgos.**
 
 **PDF** genera el **Informe de auditoría**: programa, área, responsable del
-área, auditor jefe, equipo, fecha, estado, alcance, criterios, resultado y
-acción correctiva, y una tabla de hallazgos (tipo, cláusula, descripción,
+área, auditor jefe, equipo, fecha, estado, objetivos, alcance, criterios,
+resultado y acción correctiva, y una tabla de hallazgos (tipo, cláusula, descripción,
 evidencia y número de no conformidad).
 
 ### Hallazgos

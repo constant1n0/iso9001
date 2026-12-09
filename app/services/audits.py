@@ -28,7 +28,7 @@ Planning fields (decisions AP2 and AP3 of ``audit-programme``), all optional:
 - ``programa_id`` puts the audit in a programme (``audit_programmes``); the
   audit's date must fall in the programme's year. The programme row is read
   with a shared lock so its year cannot change meanwhile.
-- ``alcance`` and ``criterios`` are free text; ``responsable_area_id`` cites the
+- ``objetivos`` (9.2.2), ``alcance`` and ``criterios`` are free text; ``responsable_area_id`` cites the
   audited-area owner.
 - ``equipo_ids`` is a list of people that replaces the team. The association
   table has no audit row of its own, so every audit row carries ``equipo_ids``
@@ -175,7 +175,8 @@ AREA_MAX = 50  # mirrors Auditoria.area_auditada and the web form
 AUDITOR_MAX = 50  # mirrors Auditoria.auditor and the web form
 WRITABLE_FIELDS = frozenset({
     "area_auditada", "fecha", "auditor", "auditor_id", "resultado", "accion_correctiva",
-    "estado", "programa_id", "alcance", "criterios", "responsable_area_id", "equipo_ids",
+    "estado", "programa_id", "objetivos", "alcance", "criterios", "responsable_area_id",
+    "equipo_ids",
 })
 REQUIRED_ON_CREATE = frozenset({"area_auditada", "fecha", "resultado"})
 NAME_OR_PERSON = "auditor"  # required on create unless ``auditor_id`` fills it
@@ -207,7 +208,7 @@ def _clean(
         clean["accion_correctiva"] = fields.text(data, "accion_correctiva", strip=False)
     if "estado" in data:
         clean["estado"] = fields.enum_member(data, "estado", EstadoAuditoriaEnum)
-    for key in ("alcance", "criterios"):
+    for key in ("objetivos", "alcance", "criterios"):
         if key in data:
             clean[key] = fields.text(data, key, strip=False)
     if "programa_id" in data:

@@ -52,7 +52,7 @@ from .people_routes import form_data, saved
 bp = Blueprint('auditoria', __name__, url_prefix='/auditorias')
 
 FORM_FIELDS = ('area_auditada', 'fecha', 'auditor', 'auditor_id', 'resultado',
-               'accion_correctiva', 'estado', 'programa_id', 'alcance', 'criterios',
+               'accion_correctiva', 'estado', 'programa_id', 'objetivos', 'alcance', 'criterios',
                'responsable_area_id', 'equipo_ids')
 FINDING_FIELDS = ('tipo', 'clausula', 'descripcion', 'evidencia')
 

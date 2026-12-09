@@ -930,7 +930,8 @@ escriben, y ningún token elimina.
   `accion_correctiva` y `estado`:
   - `programa_id` incluye la auditoría en un programa; su `fecha` debe caer
     dentro del año del programa;
-  - `alcance` y `criterios` son texto;
+  - `objetivos` (los objetivos de la auditoría, 9.2.2), `alcance` y
+    `criterios` son texto opcional;
   - `responsable_area_id` cita al responsable del área auditada (una
     persona);
   - `equipo_ids` es una lista de personas que sustituye al equipo; los

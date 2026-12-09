@@ -491,6 +491,7 @@ class AuditoriaForm(BaseForm):
     auditor_id = person_field('Auditor (persona)')
     equipo_ids = SelectMultipleField('Equipo auditor', coerce=int, choices=[])
     responsable_area_id = person_field('Responsable del área auditada')
+    objetivos = TextAreaField('Objetivos de la auditoría')
     alcance = TextAreaField('Alcance')
     criterios = TextAreaField('Criterios de auditoría')
     resultado = TextAreaField('Resultado', validators=[DataRequired()])

@@ -570,7 +570,7 @@ class PdfTestCase(ScreensBase):
                 self.assertEqual("—", fields[label])
         self.assertEqual("Luis", fields["Auditor jefe"])
         self.assertIn("Sin hallazgos.", html)
-        self.assertEqual(2, html.count("No indicado"))  # scope and criteria
+        self.assertEqual(3, html.count("No indicado"))  # objectives, scope and criteria
 
     def test_the_programme_pdf_holds_its_approval_and_its_audits_by_date(self) -> None:
         pid = self.programme(2026, approved=True)  # approved by Luis on 15/01/2026

@@ -41,6 +41,7 @@
     ('Fecha', auditoria.fecha.strftime('%d/%m/%Y')),
     ('Estado', auditoria.estado.value if auditoria.estado else '—'),
 ]) }}
+{{ section('Objetivos', auditoria.objetivos, 'No indicado') }}
 {{ section('Alcance', auditoria.alcance, 'No indicado') }}
 {{ section('Criterios', auditoria.criterios, 'No indicado') }}
 {{ section('Resultado', auditoria.resultado) }}
