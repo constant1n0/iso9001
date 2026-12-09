@@ -29,7 +29,7 @@ Este informe evalúa si la aplicación proporciona la información documentada y
 
 **En la línea base, ningún apartado estaba cubierto por completo.** La aplicación era un conjunto de registros CRUD independientes. Sus entradas no estaban vinculadas, versionadas, aprobadas ni atribuidas a una persona.
 
-**En la reevaluación, los apartados críticos para la auditoría estaban cubiertos frente a la estructura de 2015.** La lista usa la numeración de 2026; los cambios candidatos de 2026 dejan parciales las filas 4.2, 5.3, 8.2, 8.3 y 8.4 (véase la tabla de apartados):
+**En la reevaluación, los apartados críticos para la auditoría estaban cubiertos frente a la estructura de 2015.** La lista usa la numeración de 2026; los cambios candidatos de 2026 dejan parciales las filas 4.2, 5.3, 7.3, 8.2, 8.3 y 8.4 (véase la tabla de apartados):
 
 - información documentada: 7.5.1, 7.5.2 y 7.5.3;
 - competencia y toma de conciencia: 7.2 y 7.3;
@@ -51,7 +51,7 @@ Este informe evalúa si la aplicación proporciona la información documentada y
 - requisitos del cliente, diseño, producción, liberación y salidas no conformes: 8.2, 8.3, 8.5, 8.6 y 8.7;
 - análisis y evaluación y mejora continua: 9.1.3 y 10.1 (que en 2026 absorbe el antiguo 10.3).
 
-Cada entrada guarda quién la creó y quién la modificó por última vez, y queda en un registro de auditoría de solo inserción. En los registros que tocó la fase 1, las personas son entradas de un registro, no texto libre. Frente a la estructura de 2015 ningún apartado quedaba parcial; frente a 2026 quedan ocho filas parciales, por requisitos candidatos que la aplicación aún no soporta. Liderazgo (5.1) dispone de identificación de la alta dirección, evidencia inmutable y confirmaciones de lectura de revisiones vigentes.
+Cada entrada guarda quién la creó y quién la modificó por última vez, y queda en un registro de auditoría de solo inserción. En los registros que tocó la fase 1, las personas son entradas de un registro, no texto libre. Frente a la estructura de 2015 ningún apartado quedaba parcial; frente a 2026 quedan siete filas parciales, por requisitos candidatos que la aplicación aún no soporta. Liderazgo (5.1) dispone de identificación de la alta dirección, evidencia inmutable y confirmaciones de lectura de revisiones vigentes.
 
 | Estado | Apartados en la reevaluación | En la línea base |
 |---|---|---|
