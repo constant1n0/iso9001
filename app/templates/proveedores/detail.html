@@ -114,6 +114,26 @@
     </article>
 </section>
 
+{% if comunicaciones is not none %}
+<section aria-labelledby="comunicaciones">
+    <div class="section-header">
+        <h2 id="comunicaciones">Comunicaciones al proveedor</h2><span class="card__meta">8.4.3</span>
+    </div>
+    <article class="card">
+        {% if comunicaciones %}
+        <ul class="list">
+            {% for plan, ultima in comunicaciones %}
+            <li class="list__item">
+                <a class="list__primary" href="{{ url_for('communication.show_item', item_id=plan.id) }}">{{ plan.title }}</a>{% if plan.retired %} <span class="badge badge--warn">Retirada</span>{% endif %}
+                <span class="list__secondary">{% if ultima %}Última comunicación: {{ dia(ultima.date) }} · {{ ultima.evidence }}{% else %}Sin comunicaciones registradas{% endif %}</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="empty">Ningún plan de comunicación se dirige a este proveedor.</p>{% endif %}
+    </article>
+</section>
+{% endif %}
+
 <section aria-labelledby="evaluaciones">
     <div class="section-header">
         <h2 id="evaluaciones">Evaluaciones</h2>

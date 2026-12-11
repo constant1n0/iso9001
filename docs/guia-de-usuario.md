@@ -2538,6 +2538,32 @@ la próxima evaluación antes de hoy.
   enlace, y la de la no conformidad enlaza al proveedor.
 - La lista de no conformidades se filtra por **Proveedor**.
 
+### Información comunicada al proveedor (8.4.3)
+
+La aplicación no tiene un registro aparte para lo que se comunica a los
+proveedores externos: se registra como un **plan de comunicación** (apartado
+[Plan de comunicación](#plan-de-comunicación)) que tiene al proveedor como
+destinatario. La aplicación no envía nada.
+
+1. En **Personas y competencia → Plan de comunicación**, pulsa **Nueva
+   comunicación planificada**. En **Asunto** y **Contenido o propósito**
+   escribe los requisitos que se le comunican (por ejemplo, los criterios de
+   aprobación del producto o servicio, los controles, las competencias que
+   se exigen o la verificación que la organización hará en sus instalaciones).
+2. Elige el ámbito **Externa** y selecciona el proveedor en **Proveedores**
+   (un proveedor bloqueado no se ofrece para planes nuevos).
+3. Tras comunicarlos, pulsa **Registrar comunicación** en el plan y guarda la
+   fecha y la evidencia (por ejemplo, la referencia del correo o del acta).
+
+La página del proveedor lista en **Comunicaciones al proveedor** los planes que
+lo tienen como destinatario, cada uno con su enlace y su última comunicación
+registrada (fecha y evidencia), o **Sin comunicaciones registradas** si aún no
+hay ninguna. Si ningún plan se dirige al proveedor, la sección indica que
+ningún plan de comunicación se dirige a este proveedor. Los planes retirados
+siguen apareciendo con la etiqueta **Retirada**, porque son evidencia de lo
+comunicado. La sección solo la ven los usuarios que pueden consultar el plan de
+comunicación.
+
 ### Pantallas
 
 - **La lista**, por nombre, muestra lo que suministra cada proveedor, su
@@ -2550,7 +2576,8 @@ la próxima evaluación antes de hoy.
   su **Desempeño** (9.1.3 f: evaluaciones, último resultado, puntuación media
   y no conformidades abiertas sobre el total), lo que suministra, sus
   criterios de selección y sus notas, sus **Procesos afectados**, sus **No
-  conformidades** y sus **Evaluaciones**.
+  conformidades**, sus **Comunicaciones al proveedor** (8.4.3) y sus
+  **Evaluaciones**.
 - **Eliminación** (administradores): un proveedor con evaluaciones o no
   conformidades no se elimina. Su página no muestra **Eliminar** y el sistema
   lo rechaza (**No se puede eliminar un proveedor que tiene evaluaciones;
