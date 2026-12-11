@@ -43,10 +43,10 @@ BLOCKED_PROVIDER = (
     'El proveedor del campo «provider_ids» está bloqueado; elige otro proveedor.')
 
 
-def _retired(data: Mapping[str, Any], key: str) -> bool:
+def _boolean(data: Mapping[str, Any], key: str) -> bool:
     value = fields.boolean(data, key)
     if value is None:
-        raise ValidationError('El campo «retired» debe ser verdadero o falso.')
+        raise ValidationError(f'El campo «{key}» debe ser verdadero o falso.')
     return value
 
 
@@ -64,7 +64,8 @@ SPEC = crud.Spec(
                    check=people.check_reference),
         crud.Field('frequency', partial(fields.text, required=True), required=True),
         crud.Field('next_date', fields.required_date, required=True),
-        crud.Field('retired', _retired),
+        crud.Field('retired', _boolean),
+        crud.Field('contingency', _boolean),
     ),
     order_by=(CommunicationPlan.title, CommunicationPlan.id),
 )
@@ -78,7 +79,7 @@ def is_overdue(item: CommunicationPlan, *, today: date) -> bool:
 
 def _conditions(scope: Any = None, channel: Any = None, *,
                 retired: bool | None = False, overdue: bool | None = None,
-                today: date | None = None) -> list[Any]:
+                contingency: bool | None = None, today: date | None = None) -> list[Any]:
     """Combine filters; retired plans are hidden unless explicitly requested."""
     where = []
     for key, value, enum_cls in (('scope', scope, CommunicationScope),
@@ -87,7 +88,10 @@ def _conditions(scope: Any = None, channel: Any = None, *,
             member = fields.enum_member({key: value}, key, enum_cls)
             where.append(getattr(CommunicationPlan, key) == member)
     if retired is not None:
-        where.append(CommunicationPlan.retired.is_(_retired({'retired': retired}, 'retired')))
+        where.append(CommunicationPlan.retired.is_(_boolean({'retired': retired}, 'retired')))
+    if contingency is not None:
+        where.append(CommunicationPlan.contingency.is_(
+            _boolean({'contingency': contingency}, 'contingency')))
     if overdue is not None:
         value = fields.boolean({'overdue': overdue}, 'overdue')
         if not isinstance(today, date) or isinstance(today, datetime):

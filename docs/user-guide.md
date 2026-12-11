@@ -1836,6 +1836,31 @@ Notes:
 - Every role records training, improvements and surveys; only administrators
   delete them.
 
+### Communication to customers in a contingency (8.2.1 e)
+
+The application has no separate register for what is communicated to customers
+when a contingency occurs: record it as a **communication plan** (the **Plan de
+comunicación** register, clause 7.4) marked **Plan de contingencia** and
+addressed to the customers concerned. The application sends nothing.
+
+1. Under **Personas y competencia → Plan de comunicación**, press **Nueva
+   comunicación planificada**. In **Asunto** (subject) and **Contenido o
+   propósito** (content or purpose), write what is communicated to the
+   customers and why (for example the service interruption, the expected
+   time to recover or the measures taken).
+2. Choose the scope **Externa**, select the customers under **Clientes
+   destinatarios** (or describe the recipients) and tick **Plan de
+   contingencia**.
+3. After communicating it, press **Registrar comunicación** on the plan and
+   save the date and the evidence (for example the e-mail or minutes
+   reference).
+
+The mark can be cleared and set again when the plan is edited. The list of
+plans filters by **Plan de contingencia** (**Todos**, **Solo planes de
+contingencia** or **Sin marca de contingencia**), and the plan page shows the
+mark. Existing plans start unmarked. In MCP, the `communication` module accepts
+the `contingency` field and filter.
+
 ### Training resources
 
 **Recursos de capacitación** (training resources, `/recursos-formacion/`), in

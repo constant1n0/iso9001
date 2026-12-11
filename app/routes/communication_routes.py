@@ -33,17 +33,22 @@ def list_items() -> ResponseReturnValue:
     channel = request.args.get('channel', '')
     overdue = request.args.get('overdue', '')
     retired = request.args.get('retired', '0')
+    contingency = request.args.get('contingency', '')
     if overdue not in ('', '0', '1') or retired not in ('', '0', '1'):
         raise ValidationError('Los filtros de vencimiento y retirada no son válidos.')
+    if contingency not in ('', '0', '1'):
+        raise ValidationError('El filtro de plan de contingencia no es válido.')
     today = local_today()
     items, total = communication.items.list_page(
         db.session, current_actor(), page=page, per_page=per_page,
         scope=scope or None, channel=channel or None,
         overdue={'': None, '0': False, '1': True}[overdue],
-        retired={'': None, '0': False, '1': True}[retired], today=today)
+        retired={'': None, '0': False, '1': True}[retired],
+        contingency={'': None, '0': False, '1': True}[contingency], today=today)
     return render_template('communication/list.html', items=items, total=total,
                            page=page, per_page=per_page, scope=scope, channel=channel,
-                           overdue=overdue, retired=retired, scopes=CommunicationScope,
+                           overdue=overdue, retired=retired, contingency=contingency,
+                           scopes=CommunicationScope,
                            channels=CommunicationChannel, today=today,
                            is_overdue=communication.is_overdue)
 

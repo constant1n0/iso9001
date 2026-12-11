@@ -7,7 +7,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from sqlalchemy import inspect, select
+from sqlalchemy import MetaData, Table, inspect, select
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from register_routes import RegisterRoutesBase
@@ -132,7 +132,10 @@ class IndependentWeb(RegisterRoutesBase):
                                 indexed = [i['column_names'] for i in info.get_indexes(table.name)]
                                 indexed += [info.get_pk_constraint(table.name)['constrained_columns']]
                                 self.assertTrue(any(cols[:1] == fk['constrained_columns'] for cols in indexed))
-                    connection.execute(CommunicationPlan.__table__.insert().values(
+                    # The table as this migration creates it: later migrations add columns
+                    # (such as ``contingency``) that the model's insert would include.
+                    created = Table(CommunicationPlan.__tablename__, MetaData(), autoload_with=connection)
+                    connection.execute(created.insert().values(
                         **(FORM | {'owner_id': 1, 'next_date': date(2026, 12, 1)})))
                     for key, table in COMMUNICATION_ASSOCIATIONS.items():
                         connection.execute(table.insert().values(communication_id=1, target_id=ids[key]))

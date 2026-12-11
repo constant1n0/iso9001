@@ -564,10 +564,15 @@ solo Administrador elimina entradas que nadie cite. MCP nunca elimina.
 5. Guarda. La ficha muestra todos los datos y enlaza los destinatarios.
    **Editar comunicación planificada** permite cambiarlos o marcar **Retirada**
    cuando ya no se use. Sigue siendo legible y nunca aparece como vencida.
+   La casilla **Plan de contingencia** marca el plan como de contingencia
+   (véase [Comunicación con los clientes en una contingencia (8.2.1 e)](#comunicación-con-los-clientes-en-una-contingencia-821-e)).
+   La ficha y la lista muestran la marca.
 
 La lista oculta las retiradas por defecto. Filtra por **Ámbito**, **Canal**,
-**Vencimiento** y **Estado**; pulsa **Filtrar**. **Retiradas** muestra solo esas
-entradas y **Todas**, ambos estados. Se conserva la selección al pasar de página.
+**Vencimiento**, **Estado** y **Plan de contingencia** (**Todos**, **Solo planes
+de contingencia** o **Sin marca de contingencia**); pulsa **Filtrar**.
+**Retiradas** muestra solo esas entradas y **Todas**, ambos estados. Se conserva
+la selección al pasar de página.
 
 Mantén Ctrl (Cmd en macOS) para seleccionar o quitar varias opciones.
 Guardar sustituye cada grupo seleccionado; vaciarlo quita esos vínculos, siempre
@@ -2840,6 +2845,29 @@ Todos los roles consultan la ficha. Solo un administrador elimina clientes;
 si hay encuestas o reclamaciones asociadas, el sistema lo impide con un aviso.
 La ficha enlaza las encuestas y reclamaciones del cliente. Este registro no
 sustituye una revisión de requisitos, pedidos o contratos (8.2.2–8.2.4).
+
+### Comunicación con los clientes en una contingencia (8.2.1 e)
+
+La aplicación no tiene un registro aparte para lo que se comunica a los clientes
+cuando ocurre una contingencia: se registra como un **plan de comunicación**
+(apartado [Plan de comunicación](#plan-de-comunicación)) marcado como **Plan de
+contingencia** y con los clientes afectados como destinatarios. La aplicación no
+envía nada.
+
+1. En **Personas y competencia → Plan de comunicación**, pulsa **Nueva
+   comunicación planificada**. En **Asunto** y **Contenido o propósito** escribe
+   qué se comunica a los clientes y con qué propósito (por ejemplo, la
+   interrupción del servicio, el plazo previsto o las medidas que se toman).
+2. Elige el ámbito **Externa**, selecciona los clientes en **Clientes
+   destinatarios** (o describe a los destinatarios) y marca **Plan de
+   contingencia**.
+3. Tras comunicarlo, pulsa **Registrar comunicación** en el plan y guarda la
+   fecha y la evidencia (por ejemplo, la referencia del correo o del acta).
+
+La marca se puede quitar y volver a poner al editar el plan. La lista de planes
+se filtra por **Plan de contingencia** y la ficha del plan muestra la marca.
+Los planes existentes empiezan sin marcar. En MCP, el módulo `communication`
+admite el campo y el filtro `contingency`.
 
 ### Reclamaciones (9.1.2)
 

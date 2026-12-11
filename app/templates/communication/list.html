@@ -31,6 +31,12 @@
         <option value="1" {% if retired == '1' %}selected{% endif %}>Retiradas</option>
         <option value="" {% if retired == '' %}selected{% endif %}>Todas</option>
     </select>
+    <label for="contingency">Plan de contingencia</label>
+    <select id="contingency" name="contingency">
+        <option value="">Todos</option>
+        <option value="1" {% if contingency == '1' %}selected{% endif %}>Solo planes de contingencia</option>
+        <option value="0" {% if contingency == '0' %}selected{% endif %}>Sin marca de contingencia</option>
+    </select>
     <button class="btn" type="submit">Filtrar</button>
 </form>
 {% if items %}
@@ -40,7 +46,7 @@
         <tbody>
         {% for item in items %}
         <tr>
-            <td><a href="{{ url_for('communication.show_item', item_id=item.id) }}">{{ item.title }}</a></td>
+            <td><a href="{{ url_for('communication.show_item', item_id=item.id) }}">{{ item.title }}</a>{% if item.contingency %} <span class="badge">Plan de contingencia</span>{% endif %}</td>
             <td>{{ item.scope.value }}</td>
             <td>{{ item.channel.value }}</td>
             <td>{{ item.next_date.strftime('%d/%m/%Y') }}</td>
@@ -55,11 +61,11 @@
 {% endif %}
 <nav class="pagination" aria-label="Páginas del plan de comunicación">
     {% if page > 1 %}
-    <a href="{{ url_for('communication.list_items', scope=scope, channel=channel, overdue=overdue, retired=retired, page=page-1, per_page=per_page) }}">Anterior</a>
+    <a href="{{ url_for('communication.list_items', scope=scope, channel=channel, overdue=overdue, retired=retired, contingency=contingency, page=page-1, per_page=per_page) }}">Anterior</a>
     {% endif %}
     <span>Página {{ page }} · {{ total }} comunicaciones planificadas</span>
     {% if page * per_page < total %}
-    <a href="{{ url_for('communication.list_items', scope=scope, channel=channel, overdue=overdue, retired=retired, page=page+1, per_page=per_page) }}">Siguiente</a>
+    <a href="{{ url_for('communication.list_items', scope=scope, channel=channel, overdue=overdue, retired=retired, contingency=contingency, page=page+1, per_page=per_page) }}">Siguiente</a>
     {% endif %}
 </nav>
 {% endblock %}

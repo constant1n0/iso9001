@@ -16,6 +16,9 @@ from sqlalchemy.schema import CreateSchema
 from app.extensions import db
 from app.models import Person
 
+# Columns of the communication tables added by migrations after ``a0c2e4f6b8d0``.
+LATER_COLUMNS = {'communication_plan': {'contingency'}}
+
 MIGRATION = (Path(__file__).resolve().parents[1] / 'migrations' / 'versions' /
              'a0c2e4f6b8d0_add_communication_plan.py')
 
@@ -107,7 +110,10 @@ class CommunicationMigrationTestCase(unittest.TestCase):
                     inspector = inspect(connection)
                     for table in tables:
                         self.assertIn(table.name, inspector.get_table_names())
-                        self.assertEqual({c.name: (str(c.type), c.nullable) for c in table.columns},
+                        # Columns added by later migrations are not created by this one.
+                        later = LATER_COLUMNS.get(table.name, set())
+                        self.assertEqual({c.name: (str(c.type), c.nullable) for c in table.columns
+                                          if c.name not in later},
                                          {c['name']: (str(c['type']), c['nullable'])
                                           for c in inspector.get_columns(table.name)})
                         self.assertEqual({i.name for i in table.indexes},

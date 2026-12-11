@@ -237,6 +237,42 @@ class MigrationsTestCase(unittest.TestCase):
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 
+    def test_contingency_mark_upgrade_keeps_plans_unmarked_and_downgrade_drops_the_column(self):
+        from alembic.script import ScriptDirectory
+        scripts = ScriptDirectory(MIGRATIONS_DIR)
+        self.assertEqual(1, len(scripts.get_heads()))
+        self.assertEqual('e2c4a6b8d0f1', scripts.get_revision('f4a6c8e0b2d3').down_revision)
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='e2c4a6b8d0f1')
+            self.assertNotIn('contingency', {c['name'] for c in inspect(db.engine).get_columns('communication_plan')})
+            with db.engine.begin() as connection:
+                connection.execute(text("INSERT INTO personas (nombre) VALUES ('Owner')"))
+                connection.execute(text(
+                    "INSERT INTO communication_plan (title, content, scope, channel, owner_id, "
+                    "frequency, next_date, audience_text) VALUES ('Results', 'Explain', 'ambas', "
+                    "'correo', 1, 'Monthly', '2020-02-01', 'Staff')"))
+            before = self._rows('SELECT * FROM communication_plan')
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([row + (False,) for row in before],
+                             self._rows('SELECT * FROM communication_plan'))
+            column = {c['name']: c for c in inspect(db.engine).get_columns('communication_plan')}['contingency']
+            self.assertFalse(column['nullable'])
+            self.assertEqual([], self._schema_differences())
+            with db.engine.begin() as connection:
+                connection.execute(text(
+                    "INSERT INTO communication_plan (title, content, scope, channel, owner_id, "
+                    "frequency, next_date, audience_text, contingency) VALUES ('Crisis', 'Warn', "
+                    "'externa', 'correo', 1, 'On demand', '2020-03-01', 'Customers', true)"))
+            self.assertEqual([(1, False), (2, True)],
+                             self._rows('SELECT id, contingency FROM communication_plan ORDER BY id'))
+            downgrade(directory=MIGRATIONS_DIR, revision='e2c4a6b8d0f1')
+            self.assertNotIn('contingency', {c['name'] for c in inspect(db.engine).get_columns('communication_plan')})
+            # The plans survive; only the marks are lost.
+            self.assertEqual([(1, 'Results'), (2, 'Crisis')],
+                             self._rows('SELECT id, title FROM communication_plan ORDER BY id'))
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
     def test_equipment_certificate_upgrade_preserves_checks_and_downgrades(self):
         with self.app.app_context():
             upgrade(directory=MIGRATIONS_DIR, revision='e2a4c6e8f0b3')
@@ -716,7 +752,9 @@ class MigrationsTestCase(unittest.TestCase):
                 if fk['referred_table'] != 'users':
                     self.assertEqual('RESTRICT', fk['options']['ondelete'])
                     self.assertEqual('RESTRICT', fk['options']['onupdate'])
-            self.assertEqual(before, self._rows('SELECT * FROM communication_plan'))
+            # Later revisions add the unmarked contingency flag (f4a6c8e0b2d3).
+            self.assertEqual([row + (False,) for row in before],
+                             self._rows('SELECT * FROM communication_plan'))
             self.assertEqual([], self._schema_differences())
             downgrade(directory=MIGRATIONS_DIR, revision='a0c2e4f6b8d0')
             self.assertNotIn('communication_log', inspect(db.engine).get_table_names())

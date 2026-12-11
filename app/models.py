@@ -2253,6 +2253,8 @@ class CommunicationPlan(RecordMetadataMixin, db.Model):
     frequency = db.Column(db.Text, nullable=False)
     next_date = db.Column(db.Date, nullable=False)
     retired = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Marks plans for what is communicated to customers in a contingency (8.2.1 e).
+    contingency = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
 
     # No backrefs: changing the audience must never dirty a cited record.
     stakeholders = db.relationship(
