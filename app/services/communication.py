@@ -15,9 +15,9 @@ from datetime import date, datetime
 from functools import partial
 from typing import Any
 
-from sqlalchemy import exists, not_, select
+from sqlalchemy import exists, func, not_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from ..models import (
     Cliente, CommunicationChannel, CommunicationLog, CommunicationPlan, CommunicationScope,
@@ -244,10 +244,16 @@ def for_provider(session: Session, actor: Actor, provider_id: int
         select(CommunicationPlan)
         .where(CommunicationPlan.providers.any(Proveedor.id == provider_id))
         .order_by(CommunicationPlan.retired, *SPEC.order_by)).all()
-    return [(plan, session.scalar(
-        select(CommunicationLog).where(CommunicationLog.plan_id == plan.id)
-        .order_by(CommunicationLog.date.desc(), CommunicationLog.id.desc()).limit(1)))
-        for plan in plans]
+    if not plans:
+        return []
+    # One query for every plan: rank each plan's logs, latest date then latest id first.
+    ranked = select(CommunicationLog, func.row_number().over(
+        partition_by=CommunicationLog.plan_id,
+        order_by=(CommunicationLog.date.desc(), CommunicationLog.id.desc())).label('rank')
+    ).where(CommunicationLog.plan_id.in_([plan.id for plan in plans])).subquery()
+    latest = aliased(CommunicationLog, ranked)
+    by_plan = {log.plan_id: log for log in session.scalars(select(latest).where(ranked.c.rank == 1))}
+    return [(plan, by_plan.get(plan.id)) for plan in plans]
 
 
 items = Register(SPEC, _conditions, _create, _update, _delete)

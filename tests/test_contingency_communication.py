@@ -100,7 +100,8 @@ class ContingencyWeb(RegisterRoutesBase):
         # Like the other invalid filters, it redirects with a message instead of listing.
         self.assertEqual(302, self.client.get('/comunicaciones/?overdue=maybe').status_code)
         self.assertEqual(302, self.client.get('/comunicaciones/?contingency=maybe').status_code)
-        self.assertNotIn(MARK, self.page('/comunicaciones/?contingency=1'))
+        refused = self.client.get('/comunicaciones/?contingency=maybe', follow_redirects=True)
+        self.assertIn('El filtro de plan de contingencia no es válido.', refused.get_data(as_text=True))
 
     def test_existing_plans_without_the_field_still_list_filter_and_show(self):
         with self.app.app_context():
