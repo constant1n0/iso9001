@@ -35,6 +35,11 @@ An interested party that risks or opportunities cite cannot be deleted
 ``ON DELETE RESTRICT`` foreign keys, which SQLite only enforces on request,
 refuse a citation added after the check. Any other conflict keeps its own
 message.
+
+A party that still has requirements (4.2 c, ``stakeholder_requirements``) cannot
+be deleted either (``Conflict`` with ``HAS_REQUIREMENTS``); its requirements are
+deleted first. The foreign key, ``ON DELETE RESTRICT``, covers a requirement
+added after the check.
 """
 
 from __future__ import annotations
@@ -48,8 +53,8 @@ from sqlalchemy import and_, exists, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..models import (Oportunidad, ParteInteresada, Riesgo, TipoContexto,
-                      communication_log_stakeholders)
+from ..models import (Oportunidad, ParteInteresada, Riesgo, StakeholderRequirement,
+                      TipoContexto, communication_log_stakeholders)
 from . import crud, fields, people, policy
 from .actor import Actor
 from .errors import Conflict, ValidationError
@@ -105,6 +110,11 @@ CITED_BY_RISKS = (
     "oportunidades; quítala antes de esos registros."
 )
 
+HAS_REQUIREMENTS = (
+    "No se puede eliminar una parte interesada que tiene requisitos; elimina antes "
+    "sus requisitos."
+)
+
 get = partial(crud.get, SPEC)
 
 
@@ -133,12 +143,13 @@ def update(session: Session, actor: Actor, record_id: int, data: Mapping[str, An
 
 
 def delete(session: Session, actor: Actor, record_id: int) -> None:
-    """Hard-delete an interested party no risk or opportunity cites, keeping an audit snapshot.
+    """Hard-delete an interested party that nothing cites, keeping an audit snapshot.
 
-    A cited party raises ``Conflict`` (``CITED_BY_RISKS``); so does one cited
-    after the check, when the flush breaks one of those foreign keys and the
-    database names it (PostgreSQL). Any other ``Conflict``, or one SQLite
-    does not name, is raised as it came.
+    A cited party raises ``Conflict`` (``CITED_BY_RISKS``), and one that has
+    requirements raises ``Conflict`` (``HAS_REQUIREMENTS``); so does one cited or
+    given a requirement after the check, when the flush breaks one of those
+    foreign keys and the database names it (PostgreSQL). Any other ``Conflict``,
+    or one SQLite does not name, is raised as it came.
     """
     policy.require(actor, Action.DELETE, SPEC.resource)
     found = crud.get(SPEC, session, actor, record_id)
@@ -147,11 +158,17 @@ def delete(session: Session, actor: Actor, record_id: int) -> None:
         raise Conflict('No se puede eliminar una parte interesada citada en una comunicación registrada.')
     if _cited_by_risks(session, found.id_interesado):
         raise Conflict(CITED_BY_RISKS)
+    if session.scalar(select(exists().where(
+            StakeholderRequirement.stakeholder_id == found.id_interesado))):
+        raise Conflict(HAS_REQUIREMENTS)
     try:
         crud.delete(SPEC, session, actor, found.id_interesado)
     except Conflict as exc:
-        if _violated_constraint(exc.__cause__) in RISKS_FKS:
+        constraint = _violated_constraint(exc.__cause__)
+        if constraint in RISKS_FKS:
             raise Conflict(CITED_BY_RISKS) from exc.__cause__
+        if constraint == REQUIREMENTS_FK:
+            raise Conflict(HAS_REQUIREMENTS) from exc.__cause__
         raise
 
 
@@ -205,6 +222,7 @@ def _foreign_key(model: type) -> str:
 
 
 RISKS_FKS = frozenset({_foreign_key(Riesgo), _foreign_key(Oportunidad)})
+REQUIREMENTS_FK = _foreign_key(StakeholderRequirement)
 
 
 def _violated_constraint(exc: BaseException | None) -> str | None:

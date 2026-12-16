@@ -137,6 +137,34 @@ class ParteInteresada(RecordMetadataMixin, db.Model):
         db.Boolean, nullable=False, default=False, server_default=db.false()
     )
 
+class StakeholderRequirement(RecordMetadataMixin, db.Model):
+    """A requirement of an interested party and whether the QMS addresses it (4.2 c).
+
+    ``addressed`` is a decision, never NULL, and ``how_addressed`` holds how the
+    QMS addresses it (a process or an objective) or why it does not. A party that
+    has requirements cannot be deleted (``ON DELETE RESTRICT``).
+    """
+
+    __tablename__ = 'stakeholder_requirements'
+    __table_args__ = (
+        db.PrimaryKeyConstraint('id', name='pk_stakeholder_requirements'),
+        *(db.CheckConstraint(f'length(trim({column})) > 0',
+                             name=f'ck_stakeholder_requirements_{column}')
+          for column in ('requirement', 'how_addressed')),
+        db.ForeignKeyConstraint(
+            ['stakeholder_id'], ['partes_interesadas.id_interesado'],
+            name='fk_stakeholder_requirements_stakeholder_id',
+            ondelete='RESTRICT', onupdate='RESTRICT'),
+        db.Index('ix_stakeholder_requirements_stakeholder_id', 'stakeholder_id'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    stakeholder_id = db.Column(db.Integer, nullable=False)
+    requirement = db.Column(db.Text, nullable=False)
+    addressed = db.Column(db.Boolean, nullable=False)
+    how_addressed = db.Column(db.Text, nullable=False)
+
+
 class RolResponsabilidad(RecordMetadataMixin, db.Model):
     """A QMS role, its responsibilities and its authorities (ISO 9001 clause 5.3).
 

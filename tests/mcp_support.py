@@ -55,6 +55,8 @@ SEEDS = {
     "satisfaccion_clientes": {"cliente_id": 1, "tipo_encuesta": "otra", "canal": "otro",
                               "fecha_encuesta": "2026-10-01", "puntuacion": 8},
     "partes_interesadas": {"nombre": "Clientes"},
+    "stakeholder_requirements": {"stakeholder_id": 1, "requirement": "Entregas en plazo",
+                                 "addressed": True, "how_addressed": "Objetivo de entregas"},
     "mejoras": {"descripcion": "NC-1", "fecha_identificacion": "2026-10-01"},
     "roles_responsabilidades": {"rol": "Director"},
     "recursos_capacitacion": {"recurso_necesario": "Formacion"},
@@ -230,6 +232,10 @@ class McpDbCase(unittest.IsolatedAsyncioTestCase):
             from app.models import ProcesoOperacion
             if db.session.get(ProcesoOperacion, 1) is None:
                 self.seed('procesos')
+        if slug == 'stakeholder_requirements':
+            from app.models import ParteInteresada
+            if db.session.get(ParteInteresada, 1) is None:
+                self.seed('partes_interesadas')
         if slug == 'ejecuciones_control':
             from app.models import ControlOperacional
             if db.session.get(ControlOperacional, 1) is None:

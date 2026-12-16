@@ -45,7 +45,8 @@ LATER_AUDITED_TABLES = frozenset(
      'design_changes', 'design_output_versions', 'production_orders',
      'production_control_records', 'production_preservation_records', 'production_changes',
      'customer_property', 'property_incidents', 'post_delivery_activities',
-     'product_releases', 'release_verifications', 'customer_orders', 'customer_order_revisions'}
+     'product_releases', 'release_verifications', 'customer_orders', 'customer_order_revisions',
+     'stakeholder_requirements'}
 )
 
 
@@ -2016,6 +2017,62 @@ class MigrationsTestCase(unittest.TestCase):
             self.assertNotIn("proveedor_id", {c["name"] for c in inspector.get_columns(ncs)})
             self.assertEqual([("Lote defectuoso", "proveedor")], self._rows(
                 "SELECT descripcion, origen FROM no_conformidades"))
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
+    def test_stakeholder_requirements_upgrade_keeps_parties_and_downgrade_drops_the_table(self):
+        from alembic.script import ScriptDirectory
+        scripts = ScriptDirectory(MIGRATIONS_DIR)
+        self.assertEqual(1, len(scripts.get_heads()))
+        self.assertEqual('f4a6c8e0b2d3', scripts.get_revision('a6c8e0b2d4f5').down_revision)
+        table = 'stakeholder_requirements'
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='f4a6c8e0b2d3')
+            self.assertNotIn(table, inspect(db.engine).get_table_names())
+            with db.engine.begin() as connection:
+                connection.execute(text(
+                    "INSERT INTO partes_interesadas (nombre, requisitos_identificados) "
+                    "VALUES ('Clientes', 'Plazos')"))
+            before = self._rows('SELECT * FROM partes_interesadas')
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual(before, self._rows('SELECT * FROM partes_interesadas'))
+            inspector = inspect(db.engine)
+            columns = {c['name']: c for c in inspector.get_columns(table)}
+            self.assertEqual(
+                {'id', 'stakeholder_id', 'requirement', 'addressed', 'how_addressed',
+                 'created_at', 'updated_at', 'created_by_id', 'updated_by_id'}, set(columns))
+            for name in ('stakeholder_id', 'requirement', 'addressed', 'how_addressed'):
+                self.assertFalse(columns[name]['nullable'], name)
+                self.assertIsNone(columns[name]['default'], name)
+            fk = next(f for f in inspector.get_foreign_keys(table)
+                      if f['name'] == 'fk_stakeholder_requirements_stakeholder_id')
+            self.assertEqual(('partes_interesadas', 'RESTRICT'),
+                             (fk['referred_table'], fk['options'].get('ondelete')))
+            self.assertIn('ix_stakeholder_requirements_stakeholder_id',
+                          {i['name'] for i in inspector.get_indexes(table)})
+            self.assertLessEqual({'ck_stakeholder_requirements_requirement',
+                                  'ck_stakeholder_requirements_how_addressed'},
+                                 {c['name'] for c in inspector.get_check_constraints(table)})
+            self.assertEqual([], self._schema_differences())
+            insert = ("INSERT INTO stakeholder_requirements "
+                      "(stakeholder_id, requirement, addressed, how_addressed) VALUES ")
+            with db.engine.begin() as connection:
+                connection.execute(text(insert + "(1, 'Plazos', true, 'Objetivo OTD')"))
+            for refused in (
+                insert + "(1, 'Plazos', NULL, 'Objetivo OTD')",  # no "undecided"
+                insert + "(1, '  ', true, 'Objetivo OTD')",
+                insert + "(1, 'Plazos', true, '')",
+                insert + "(1, NULL, true, 'Objetivo OTD')",
+                insert + "(1, 'Plazos', true, NULL)",
+                insert + "(99, 'Plazos', true, 'Objetivo OTD')",  # unknown party
+                "DELETE FROM partes_interesadas",  # it has a requirement
+            ):
+                with self.subTest(refused=refused), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(refused))
+            downgrade(directory=MIGRATIONS_DIR, revision='f4a6c8e0b2d3')
+            self.assertNotIn(table, inspect(db.engine).get_table_names())
+            self.assertEqual(before, self._rows('SELECT * FROM partes_interesadas'))
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 
