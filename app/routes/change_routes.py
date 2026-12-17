@@ -92,7 +92,7 @@ from ..utils.pdf import pdf_response, render_pdf
 from ..utils.permissions import can, require_permission
 from ..utils.web_actor import current_actor
 from .auditoria_routes import committed
-from .people_routes import form_data
+from .people_routes import all_roles, form_data
 
 bp = Blueprint('changes', __name__, url_prefix='/cambios')
 
@@ -101,7 +101,7 @@ PER_PAGE = 20
 T = TypeVar('T')
 CHANGE_FIELDS = ('titulo', 'descripcion', 'origen', 'proposito', 'consecuencias', 'integridad',
                  'recursos', 'responsabilidades', 'comunicacion', 'responsable_id',
-                 'fecha_propuesta', 'fecha_prevista', 'procesos', 'documentos')
+                 'fecha_propuesta', 'fecha_prevista', 'procesos', 'documentos', 'roles')
 TASK_FIELDS = ('descripcion', 'responsable_id', 'fecha_limite', 'estado', 'fecha_completada',
                'resultado')
 LINK_FIELD = 'registro_origen'  # ``<link column>:<id>``, or empty
@@ -459,12 +459,14 @@ def _change_form(actor: Actor, cambio: CambioSGC | None = None) -> CambioSGCForm
     form.procesos.choices = [(p.id_proceso, p.proceso) for p in _processes(actor)]
     visible = documents.list_(db.session, actor)
     form.documentos.choices = [(document.id, _document_label(document)) for document in visible]
+    form.roles.choices = [(role.id_rol, role.rol) for role in all_roles(actor)]
     if cambio is None or cambio.estado is EstadoCambio.propuesto:
         form.registro_origen.choices = _origin_choices(actor, cambio)
     if cambio is not None and request.method == 'GET':
         shown = {document.id for document in visible}
         form.procesos.data = cambio.proceso_ids
         form.documentos.data = [i for i in cambio.documento_ids if i in shown]
+        form.roles.data = cambio.rol_ids
         link = _link(cambio)
         form.registro_origen.data = '' if link is None else f'{link[0]}:{link[1]}'
     if cambio is not None and cambio.estado is EstadoCambio.aprobado:

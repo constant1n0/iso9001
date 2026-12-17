@@ -785,6 +785,15 @@ Sesiones de sensibilización (cláusula 7.3):
   documentales, que exigen la vigente). `[]` las
   quita del borrador. Solo se exponen ids, nunca contenido documental protegido.
   `evidence` es texto o referencia a evidencia, no una carga de archivo.
+- `role_ids` (opcional, apartado 5.3) reemplaza los roles de
+  `roles_responsabilidades` cuyas responsabilidades y autoridades se
+  comunicaron en la sesión; `[]` los quita del borrador. Como las revisiones
+  documentales, solo cambian mientras la sesión es un borrador y quedan fijados
+  al cerrarla. Un id desconocido se rechaza (`El campo «role_ids» no
+  corresponde a ningún rol.`) y no se guarda nada. Los registros devuelven
+  `role_ids`, vacío en las sesiones anteriores. La ficha del rol, en la web,
+  muestra por cada persona que lo desempeña su última sesión cerrada que lo cita
+  y su resultado.
 - `results` actualiza los asistentes indicados, por id en texto. Cada resultado
   enviado reemplaza sus tres campos. Los resultados no indicados se conservan;
   quitar un asistente mediante `attendee_ids` elimina su resultado del borrador.
@@ -1360,17 +1369,20 @@ token elimina ni cambia el estado de un cambio.
     `comunicacion` (a quién y cómo). Aprobar el cambio exige las cuatro
     últimas, `fecha_prevista` (la implantación prevista, nunca anterior a la
     propuesta) y al menos una tarea que no esté cancelada.
-  - `procesos` y `documentos` son listas de ids (`procesos`, `documentos`;
-    también documentos retirados) que sustituyen a las anteriores.
+  - `procesos`, `documentos` y `roles` son listas de ids (`procesos`,
+    `documentos`, `roles_responsabilidades`; también documentos retirados) que
+    sustituyen a las anteriores. Un rol desconocido se rechaza (`Roles
+    desconocidos en «roles»: …`); los roles afectados se cambian en los mismos
+    estados que los procesos y los documentos.
   - Lo que se puede escribir depende del estado: un cambio `propuesto` admite
     todos los campos; uno `aprobado`, solo `responsable_id`, `fecha_prevista`
-    (que se puede mover pero no quitar), `comunicacion`, `procesos` y
-    `documentos`; uno `implantado`, `eficacia_revisada` o `cancelado`, nada.
+    (que se puede mover pero no quitar), `comunicacion`, `procesos`,
+    `documentos` y `roles`; uno `implantado`, `eficacia_revisada` o `cancelado`, nada.
   - `estado` (`propuesto` al empezar) y los campos de cada etapa
     (`aprobado_por_id`, `fecha_aprobacion`, `fecha_implantacion`, `eficacia`,
     `fecha_eficacia`, `revisor_eficacia_id`, `comentario_eficacia`,
     `motivo_cancelacion`, `fecha_cancelacion`) nunca se escriben. Los
-    registros añaden `procesos`, `documentos` y `fuera_de_plazo` (`aprobado`,
+    registros añaden `procesos`, `documentos`, `roles` y `fuera_de_plazo` (`aprobado`,
     con `fecha_prevista` anterior a hoy).
   - Filtros: `estado`, `origen`, `responsable_id`, `proceso_id`,
     `documento_id`, `fuera_de_plazo` y `texto` (en el título o la

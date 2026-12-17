@@ -496,7 +496,7 @@ class ChangeFormTestCase(ChangeScreensBase):
         self.assertEqual(["titulo", "descripcion", "origen", "registro_origen", "proposito",
                           "consecuencias", "integridad", "recursos", "responsabilidades",
                           "comunicacion", "responsable_id", "fecha_propuesta", "fecha_prevista",
-                          "procesos", "documentos"], self.names(form))
+                          "procesos", "documentos", "roles"], self.names(form))
         self.assertIn(f'<option selected value="riesgo_id:{records["risk"]}">',
                       self.select(form, "registro_origen"))
         # Changing the origin clears the old link (the form posts every link).
@@ -508,7 +508,7 @@ class ChangeFormTestCase(ChangeScreensBase):
             self.assertEqual((None, records["issue"]), (found.riesgo_id, found.cuestion_id))
         form = self.html(f"{BASE}/{approved}/editar")
         self.assertEqual(["comunicacion", "responsable_id", "fecha_prevista", "procesos",
-                          "documentos"], self.names(form))
+                          "documentos", "roles"], self.names(form))
         compras = self.process("Compras")
         self.post(f"{BASE}/{approved}/editar", {
             "titulo": "No se cambia", "comunicacion": "Correo a todos",

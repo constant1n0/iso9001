@@ -85,6 +85,19 @@
     </article>
 </section>
 
+<section class="grid grid--2" aria-label="Roles afectados">
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="roles">Roles afectados</h2><span class="badge">{{ c.roles | length }}</span></header>
+        {% if c.roles %}
+        <ul class="list">
+            {% for rol in c.roles %}
+            <li class="list__item"><a class="list__primary" href="{{ url_for('rol.show_role', rol_id=rol.id_rol) }}">{{ rol.rol }}</a></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="empty">No afecta a ningún rol.</p>{% endif %}
+    </article>
+</section>
+
 <section aria-label="Tareas">
     <article class="card">
         <header class="card__header">

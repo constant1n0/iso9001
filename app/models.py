@@ -2887,6 +2887,27 @@ awareness_revisions = db.Table(
 )
 
 
+# The roles whose responsibilities and authorities a session communicated (5.3); a
+# plain table like ``awareness_revisions``: its changes are recorded on the
+# session's own audit rows (``role_ids``). Both keys are ``ON DELETE RESTRICT``: a
+# role a session cites cannot be deleted, and the links go before the session.
+awareness_roles = db.Table(
+    'awareness_roles',
+    db.Column('session_id', db.Integer, nullable=False),
+    db.Column('rol_id', db.Integer, nullable=False),
+    db.PrimaryKeyConstraint('session_id', 'rol_id', name='pk_awareness_roles'),
+    db.ForeignKeyConstraint(
+        ['session_id'], ['awareness_sessions.id'],
+        name='fk_awareness_roles_session_id_awareness_sessions', ondelete='RESTRICT',
+    ),
+    db.ForeignKeyConstraint(
+        ['rol_id'], ['roles_responsabilidades.id_rol'],
+        name='fk_awareness_roles_rol_id_roles_responsabilidades', ondelete='RESTRICT',
+    ),
+    db.Index('ix_awareness_roles_rol_id', 'rol_id'),
+)
+
+
 class AwarenessSession(RecordMetadataMixin, db.Model):
     """Draft awareness session; closing freezes every part of the aggregate."""
 
@@ -2920,6 +2941,8 @@ class AwarenessSession(RecordMetadataMixin, db.Model):
                                 passive_deletes='all')
     revisions = db.relationship('DocumentRevision', secondary=awareness_revisions,
                                 order_by='DocumentRevision.id')
+    roles = db.relationship('RolResponsabilidad', secondary=awareness_roles,
+                            order_by='RolResponsabilidad.id_rol')
 
     @property
     def attendee_ids(self):
@@ -2928,6 +2951,10 @@ class AwarenessSession(RecordMetadataMixin, db.Model):
     @property
     def revision_ids(self):
         return sorted(row.id for row in self.revisions)
+
+    @property
+    def role_ids(self):
+        return sorted(row.id_rol for row in self.roles)
 
 
 class AwarenessAttendee(RecordMetadataMixin, db.Model):
@@ -3268,6 +3295,25 @@ cambio_documentos = db.Table(
 )
 
 
+# The roles a change affects (5.3); like the two tables above, ``ON DELETE
+# RESTRICT`` on both keys, so a role a change cites cannot be deleted.
+cambio_roles = db.Table(
+    'cambio_roles',
+    db.Column('cambio_id', db.Integer, nullable=False),
+    db.Column('rol_id', db.Integer, nullable=False),
+    db.PrimaryKeyConstraint('cambio_id', 'rol_id', name='pk_cambio_roles'),
+    db.ForeignKeyConstraint(
+        ['cambio_id'], ['cambios_sgc.id'],
+        name='fk_cambio_roles_cambio_id_cambios_sgc', ondelete='RESTRICT',
+    ),
+    db.ForeignKeyConstraint(
+        ['rol_id'], ['roles_responsabilidades.id_rol'],
+        name='fk_cambio_roles_rol_id_roles_responsabilidades', ondelete='RESTRICT',
+    ),
+    db.Index('ix_cambio_roles_rol_id', 'rol_id'),
+)
+
+
 class CambioSGC(RecordMetadataMixin, db.Model):
     """A planned change to the QMS (ISO 9001 clause 6.3, decisions CP1-CP4 of ``change-planning``).
 
@@ -3276,7 +3322,7 @@ class CambioSGC(RecordMetadataMixin, db.Model):
     consequences (a), integrity of the QMS (b), resources (c) and
     responsibilities and authorities (d), which the service requires to approve
     it; how it is communicated; an owner, the proposal and planned dates, the
-    processes and documents it affects and the tasks that carry it out. Each
+    processes, documents and roles it affects and the tasks that carry it out. Each
     stage of its lifecycle (approval, implementation, effectiveness review,
     cancellation) has columns that only the states carrying them hold (CHECK
     constraints); the effectiveness reviewer is never the owner. People and
@@ -3367,6 +3413,12 @@ class CambioSGC(RecordMetadataMixin, db.Model):
         order_by='Document.code',
         lazy='selectin',
     )
+    roles = db.relationship(
+        'RolResponsabilidad',
+        secondary=cambio_roles,
+        order_by='RolResponsabilidad.rol',
+        lazy='selectin',
+    )
     # Read-only in practice: tasks are written on their own rows (``cambio_id``),
     # so the change is not marked as changed. ``passive_deletes='all'`` leaves the
     # foreign key to refuse deleting a change that still has tasks.
@@ -3386,6 +3438,11 @@ class CambioSGC(RecordMetadataMixin, db.Model):
     def documento_ids(self) -> list[int]:
         """Ids of the affected documents, ascending."""
         return sorted(document.id for document in self.documentos)
+
+    @property
+    def rol_ids(self) -> list[int]:
+        """Ids of the affected roles, ascending."""
+        return sorted(role.id_rol for role in self.roles)
 
     def __repr__(self):
         return f'<CambioSGC {self.id} {self.titulo}>'

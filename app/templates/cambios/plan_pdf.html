@@ -55,6 +55,12 @@
 {% else %}
 <p class="muted">No afecta a ningún documento que puedas consultar.</p>
 {% endif %}
+<h2 class="grupo" id="roles">Roles afectados</h2>
+{% if c.roles %}
+<p>{{ c.roles | map(attribute='rol') | join(', ') }}</p>
+{% else %}
+<p class="muted">No afecta a ningún rol.</p>
+{% endif %}
 <h2 class="grupo" id="tareas">Tareas</h2>
 {% if tareas %}
 <table class="tabla">

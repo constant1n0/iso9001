@@ -23,7 +23,8 @@ itself nor one that already reports to it, directly or not, so the reporting
 line never forms a cycle (``ValidationError``). ``holders`` gathers the people
 holding a role and its competence requirements.
 
-A role that competence requirements cite cannot be deleted (``Conflict`` with
+A role that competence requirements, awareness sessions (``awareness_roles``) or
+QMS changes (``cambio_roles``) cite cannot be deleted (``Conflict`` with
 ``IN_USE``), nor one that other roles report to (``HAS_SUBORDINATES``); the
 people holding a deleted role simply lose it. The foreign keys are ``ON DELETE
 RESTRICT``, which SQLite only enforces on request, hence the explicit checks;
@@ -42,7 +43,9 @@ from sqlalchemy import exists, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..models import CompetenceRequirement, Person, RolResponsabilidad
+from ..models import (
+    CompetenceRequirement, Person, RolResponsabilidad, awareness_roles, cambio_roles,
+)
 from . import competence, crud, fields, people, policy
 from .actor import Actor
 from .errors import Conflict, NotFound, ValidationError
@@ -50,8 +53,8 @@ from .policy import Action, Resource
 
 ROL_MAX = 50  # mirrors RolResponsabilidad.rol
 IN_USE = (
-    "No se puede eliminar un rol que citan requisitos de competencia; "
-    "elimínalos o asígnalos a otro rol antes."
+    "No se puede eliminar un rol que citan requisitos de competencia, sesiones de "
+    "sensibilización o cambios del SGC; quita antes esas citas."
 )
 HAS_SUBORDINATES = (
     "No se puede eliminar un rol al que reportan otros roles; "
@@ -163,12 +166,20 @@ def _well_formed(data: Any) -> bool:
 
 
 def _in_use(session: Session, rol_id: int) -> bool:
-    """Whether a competence requirement cites the role."""
+    """Whether a competence requirement, an awareness session or a QMS change cites the role."""
     if not people.is_db_id(rol_id):  # no stored id can match
         return False
     return bool(session.scalar(
         select(exists().where(CompetenceRequirement.rol_id == rol_id))
-    ))
+    )) or cited_by_records(session, rol_id)
+
+
+def cited_by_records(session: Session, rol_id: int) -> bool:
+    """Whether an awareness session or a QMS change cites the role, whoever may read them."""
+    if not people.is_db_id(rol_id):
+        return False
+    return any(session.scalar(select(exists().where(table.c.rol_id == rol_id)))
+               for table in (awareness_roles, cambio_roles))
 
 
 def _has_subordinates(session: Session, rol_id: int) -> bool:

@@ -7,6 +7,7 @@
 <p>{{ session.fecha.strftime('%d/%m/%Y') }} · {{ names.get(session.presenter_id, '—') }} · {{ session.state.value }}</p>
 <h2>Temas tratados</h2><ul>{% for key, label in topics.items() %}{% if session[key] %}<li>{{ label }}</li>{% endif %}{% endfor %}</ul>
 <h2>Revisiones documentales tratadas</h2><ul>{% for revision in session.revisions %}<li>Documento n.º {{ revision.document_id }} · Revisión {{ revision.numero }} (id {{ revision.id }})</li>{% else %}<li>Sin revisiones vinculadas.</li>{% endfor %}</ul>
+<h2>Roles cuyas responsabilidades y autoridades se comunicaron</h2><ul>{% for role in session.roles %}<li><a href="{{ url_for('rol.show_role', rol_id=role.id_rol) }}">{{ role.rol }}</a></li>{% else %}<li>Sin roles citados.</li>{% endfor %}</ul>
 <h2>Evidencia</h2><p class="preline">{{ session.evidence or 'Pendiente' }}</p>
 <h2>Asistentes y comprensión</h2>
 <div class="table-wrap"><table><thead><tr><th scope="col">Persona</th><th scope="col">Resultado</th><th scope="col">Comprobación</th><th scope="col">Acción de refuerzo</th></tr></thead><tbody>

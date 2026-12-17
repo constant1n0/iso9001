@@ -52,7 +52,7 @@ from flask_login import login_required
 from ..extensions import db
 from ..forms import NO_MANAGER, ProcesoForm, RolForm, person_choices
 from ..models import ProcesoOperacion, RolResponsabilidad, TipoProceso
-from ..services import (people, operational_controls, process_environment,
+from ..services import (awareness, people, operational_controls, process_environment,
                         process_operations, qms_changes, roles_responsibilities)
 from ..services.actor import Actor
 from ..utils.permissions import can, require_permission
@@ -227,16 +227,28 @@ def list_roles() -> ResponseReturnValue:
 @login_required
 @require_permission('read', ROLES)
 def show_role(rol_id: int) -> ResponseReturnValue:
-    """A role's page: its texts, reporting line, subordinates, holders and requirements."""
+    """A role's page: its texts, reporting line, subordinates, holders and requirements.
+
+    Each holder shows the latest closed session citing the role that they attended
+    (or «Pendiente»), only to users who may read awareness sessions; the changes
+    citing the role, only to users who may read changes. A role either cites is
+    not offered for deletion, whoever reads them.
+    """
     actor = current_actor()
     rol = roles_responsibilities.get(db.session, actor, rol_id)
     holders = roles_responsibilities.holders(db.session, actor, rol_id)
     every = all_roles(actor)
     subordinados = [role for role in every if role.reporta_a_id == rol.id_rol]
+    comunicacion = ({found.person.id: found for found in awareness.role_communication(
+        db.session, actor, rol_id, holders.personas)} if can('read', 'awareness') else None)
+    cambios = (qms_changes.citing_role(db.session, actor, rol_id)
+               if can('read', 'qms_changes') else None)
     return render_template(
         'roles/detail.html', rol=rol, linea=_line(rol, {role.id_rol: role for role in every}),
         subordinados=subordinados, personas=holders.personas, requisitos=holders.requisitos,
-        eliminable=not subordinados and not holders.requisitos)
+        comunicacion=comunicacion, cambios=cambios,
+        eliminable=(not subordinados and not holders.requisitos
+                    and not roles_responsibilities.cited_by_records(db.session, rol_id)))
 
 
 def _role_form(actor: Actor, rol: RolResponsabilidad | None = None) -> RolForm:

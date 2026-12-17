@@ -301,9 +301,9 @@ Decisions PR1-PR3 and PR5 of `process-role-registers` (ISO 9001:2026 clauses
     close a cycle; the role page stops its walk at a repeated role.
   - `holders` returns the people holding a role (inactive ones included) and
     its competence requirements.
-  - Delete is refused while competence requirements cite the role (`IN_USE`)
-    or other roles report to it (`HAS_SUBORDINATES`); the people holding a
-    deleted role simply lose it.
+  - Delete is refused while competence requirements, awareness sessions or
+    QMS changes cite the role (`IN_USE`) or other roles report to it
+    (`HAS_SUBORDINATES`); the people holding a deleted role simply lose it.
 - Writes flush and never commit, and an update that changes nothing writes
   nothing.
 - Adapters: the web screens `/procesos/` and `/roles/`
