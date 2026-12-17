@@ -7,8 +7,12 @@ existing behaviour the change touches.
 
 from __future__ import annotations
 
+import re
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
+
+from sqlalchemy.exc import IntegrityError
 
 from mcp_support import ADMIN, OPERATIVO, McpDbCase, mcp_actor
 from register_routes import RegisterRoutesBase
@@ -173,7 +177,8 @@ class RequirementServiceTestCase(ServiceBase):
             self.assertEqual(1, len(requirements().items.list_(db.session, actor())))
         db.session.rollback()
         self.assertEqual(before, len(self.audit_rows()))
-        self.assertEqual((TEXT, True), (db.session.get(StakeholderRequirement, created.id).requirement, True))
+        stored = db.session.get(StakeholderRequirement, created.id)
+        self.assertEqual((TEXT, True), (stored.requirement, stored.addressed))
 
     def test_a_read_only_token_cannot_write_requirements(self) -> None:
         party_id = self.party()
@@ -198,6 +203,21 @@ class RequirementServiceTestCase(ServiceBase):
         stakeholders.delete(db.session, admin, party_id)
         db.session.commit()
         self.assertIsNone(db.session.get(ParteInteresada, party_id))
+
+    def test_a_requirement_added_after_the_check_still_refuses_the_party_delete(self) -> None:
+        # A requirement inserted between the pre-check and the flush breaks the
+        # foreign key; PostgreSQL names it, and the delete reports the same reason.
+        party_id = self.party()
+        db.session.commit()
+        violation = IntegrityError("DELETE", {}, SimpleNamespace(
+            diag=SimpleNamespace(constraint_name="fk_stakeholder_requirements_stakeholder_id")))
+        raced = errors().Conflict("generic")
+        raced.__cause__ = violation
+        with patch.object(stakeholders.crud, "delete", side_effect=raced), \
+                self.assertRaises(errors().Conflict) as caught:
+            stakeholders.delete(db.session, actor(RoleEnum.ADMINISTRADOR), party_id)
+        self.assertEqual(stakeholders.HAS_REQUIREMENTS, caught.exception.message)
+        self.assertIs(violation, caught.exception.__cause__)
 
     def test_the_requirements_leave_the_free_text_of_the_party_untouched(self) -> None:
         party_id = self.party(requisitos_identificados="Texto libre de siempre")
@@ -255,9 +275,12 @@ class RequirementWebTestCase(RegisterRoutesBase):
                                r.created_by_id) for r in rows])
         self.assertEqual(["create", "create", "create"], self.actions()[:3])  # the party, then both
         html = self.page()
-        for text in (TEXT, HOW, "Cumplir la normativa", "Fuera del alcance", "Sí", "No",
-                     "Requisitos de la parte interesada"):
-            self.assertIn(text, html)
+        self.assertIn("Requisitos de la parte interesada", html)
+        for requirement, decision, how in ((TEXT, "Sí", HOW),
+                                           ("Cumplir la normativa", "No", "Fuera del alcance")):
+            with self.subTest(requirement):  # each row shows its own decision
+                self.assertRegex(html, rf"<td>{re.escape(requirement)}</td>\s*"
+                                       rf"<td>{decision}</td>\s*<td>{re.escape(how)}</td>")
 
     def test_a_requirement_is_edited_and_an_unchanged_edit_writes_nothing(self) -> None:
         record_id = self.requirement()

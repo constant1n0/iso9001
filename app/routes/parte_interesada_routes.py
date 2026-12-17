@@ -186,7 +186,7 @@ def editar_requisito(id: int, requirement_id: int) -> ResponseReturnValue:
 
 
 @bp.route('/<int:id>/requisitos/<int:requirement_id>/eliminar', methods=['POST'])
-@login_required
+@login_required  # the service delete checks the delete permission, as for the party
 def eliminar_requisito(id: int, requirement_id: int) -> ResponseReturnValue:
     actor = current_actor()
     _requirement(actor, id, requirement_id)
