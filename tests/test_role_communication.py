@@ -206,6 +206,15 @@ class RoleCommunicationTestCase(AwarenessRolesBase):
              2: (first.id, AwarenessResult.requiere_refuerzo), 3: (None, None)},
             {s.person.id: (getattr(s.latest_session, "id", None), s.result) for s in found})
 
+    def test_a_tie_on_the_date_goes_to_the_higher_id_and_an_unattended_later_session_is_ignored(self) -> None:
+        calidad = new_role()
+        self.closed(date(2026, 3, 1), [calidad], [1], {1: "refuerzo"})
+        higher = self.closed(date(2026, 3, 1), [calidad], [1])
+        self.closed(date(2026, 4, 1), [calidad], [2])  # later, but person 1 did not attend
+        found = aw().role_communication(db.session, WEB, calidad, [people.get(db.session, WEB, 1)])
+        self.assertEqual([(higher.id, AwarenessResult.comprende)],
+                         [(s.latest_session.id, s.result) for s in found])
+
     def test_it_needs_the_read_grant_of_awareness_and_no_holders_means_no_rows(self) -> None:
         calidad = new_role()
         holders = people.list_(db.session, WEB)
@@ -327,13 +336,20 @@ class RoleDeleteTestCase(Helpers, ServiceBase):
                 rol_id = new_role(f"Rol {name}")
                 cite(rol_id)
                 audits = len(self.rows("roles_responsabilidades"))
-                self.assertEqual(rr().IN_USE, self.refused(
+                self.assertEqual(rr().CITED_AS_EVIDENCE, self.refused(
                     errors().Conflict, rr().delete, WEB, rol_id))
                 self.assertIsNotNone(db.session.get(RolResponsabilidad, rol_id))
                 self.assertEqual(audits, len(self.rows("roles_responsabilidades")))
-        for word in ("requisitos de competencia", "sesiones de sensibilización",
-                     "cambios del SGC"):
-            self.assertIn(word, rr().IN_USE)
+        for word in ("sesiones de sensibilización", "cambios del SGC", "en borrador",
+                     "como evidencia"):
+            self.assertIn(word, rr().CITED_AS_EVIDENCE)
+        self.assertEqual(
+            "No se puede eliminar un rol que citan requisitos de competencia; "
+            "elimínalos o asígnalos a otro rol antes.", rr().IN_USE)  # unchanged
+
+    def test_the_foreign_keys_of_the_citations_map_to_their_own_refusal(self) -> None:
+        self.assertEqual({"fk_awareness_roles_rol_id_roles_responsabilidades",
+                          "fk_cambio_roles_rol_id_roles_responsabilidades"}, rr().CITATION_FKS)
 
     def test_a_citation_added_after_the_check_meets_the_foreign_key(self) -> None:
         for name, cite in (("sesión", self.cite_in_session),
@@ -342,14 +358,29 @@ class RoleDeleteTestCase(Helpers, ServiceBase):
                 rol_id = new_role(f"Rol tardío {name}")
                 cite(rol_id)
                 db.session.execute(text("PRAGMA foreign_keys=ON"))
-                with patch.object(rr(), "_in_use", return_value=False):
+                with patch.object(rr(), "_in_use", return_value=False), \
+                        patch.object(rr(), "cited_by_records", return_value=False):
                     with self.assertRaises(errors().Conflict) as caught:
                         rr().delete(db.session, WEB, rol_id)
                 db.session.rollback()
                 db.session.execute(text("PRAGMA foreign_keys=OFF"))
                 self.assertIsInstance(caught.exception.__cause__, IntegrityError)
+                # SQLite does not name the violated key; PostgreSQL does (see below).
                 self.assertEqual(rr().IN_USE, caught.exception.message)
                 self.assertIsNotNone(db.session.get(RolResponsabilidad, rol_id))
+                for named in rr().CITATION_FKS:
+                    with patch.object(rr(), "_violated_constraint", return_value=named):
+                        self.assertEqual(rr().CITED_AS_EVIDENCE, self.late_message(rol_id))
+
+    def late_message(self, rol_id: int) -> str:
+        db.session.execute(text("PRAGMA foreign_keys=ON"))
+        with patch.object(rr(), "_in_use", return_value=False), \
+                patch.object(rr(), "cited_by_records", return_value=False):
+            with self.assertRaises(errors().Conflict) as caught:
+                rr().delete(db.session, WEB, rol_id)
+        db.session.rollback()
+        db.session.execute(text("PRAGMA foreign_keys=OFF"))
+        return caught.exception.message
 
     def tearDown(self) -> None:
         db.session.rollback()
@@ -544,7 +575,7 @@ class WebTestCase(ChangeScreensBase):
                 page = f"{ROLES}/{rol_id}"
                 self.assertNotIn(f'action="{page}/eliminar"', self.html(page))
                 self.post(f"{page}/eliminar", expect=page)
-                self.assertIn(("danger", rr().IN_USE), self.flashes())
+                self.assertIn(("danger", rr().CITED_AS_EVIDENCE), self.flashes())
                 with self.app.app_context():
                     self.assertIsNotNone(db.session.get(RolResponsabilidad, rol_id))
         self.assertIn(f'action="{ROLES}/{free}/eliminar"', self.html(f"{ROLES}/{free}"))

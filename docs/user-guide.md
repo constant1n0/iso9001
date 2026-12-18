@@ -369,10 +369,16 @@ role. To add a role, click **+ Nuevo rol** and fill in:
   it report to a role that already reports to it, directly or not: **La línea
   de reporte no puede formar un ciclo: ese rol ya reporta, directa o
   indirectamente, a este.**
-- A role cited by competence requirements, awareness sessions or QMS changes
-  cannot be deleted: **No se puede eliminar un rol que citan requisitos de
-  competencia, sesiones de sensibilización o cambios del SGC; quita antes esas
-  citas.**
+- A role cited by competence requirements cannot be deleted: **No se puede
+  eliminar un rol que citan requisitos de competencia; elimínalos o asígnalos
+  a otro rol antes.**
+- A role cited by awareness sessions or QMS changes cannot be deleted: **No se
+  puede eliminar un rol que citan sesiones de sensibilización o cambios del
+  SGC: quita la cita de las sesiones en borrador y de los cambios que aún se
+  pueden editar; las sesiones cerradas y los demás cambios la conservan como
+  evidencia.** The citations of a closed session, or of an implemented,
+  effectiveness-reviewed or cancelled change, can no longer be removed: that
+  role is kept.
 - A role that other roles report to cannot be deleted: **No se puede eliminar
   un rol al que reportan otros roles; cambia antes a quién reportan.** The
   people holding a deleted role simply lose it.

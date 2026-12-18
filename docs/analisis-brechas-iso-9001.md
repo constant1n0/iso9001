@@ -51,7 +51,7 @@ Este informe evalúa si la aplicación proporciona la información documentada y
 - requisitos del cliente, diseño, producción, liberación y salidas no conformes: 8.2, 8.3, 8.5, 8.6 y 8.7;
 - análisis y evaluación y mejora continua: 9.1.3 y 10.1 (que en 2026 absorbe el antiguo 10.3).
 
-Cada entrada guarda quién la creó y quién la modificó por última vez, y queda en un registro de auditoría de solo inserción. En los registros que tocó la fase 1, las personas son entradas de un registro, no texto libre. Frente a la estructura de 2015 ningún apartado quedaba parcial; frente a 2026 quedan tres filas parciales, por requisitos candidatos que la aplicación aún no soporta. Liderazgo (5.1) dispone de identificación de la alta dirección, evidencia inmutable y confirmaciones de lectura de revisiones vigentes.
+Cada entrada guarda quién la creó y quién la modificó por última vez, y queda en un registro de auditoría de solo inserción. En los registros que tocó la fase 1, las personas son entradas de un registro, no texto libre. Frente a la estructura de 2015 ningún apartado quedaba parcial; frente a 2026 queda una fila parcial (8.3), por requisitos candidatos que la aplicación aún no soporta. Liderazgo (5.1) dispone de identificación de la alta dirección, evidencia inmutable y confirmaciones de lectura de revisiones vigentes.
 
 | Estado | Apartados en la reevaluación | En la línea base |
 |---|---|---|

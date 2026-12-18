@@ -23,13 +23,18 @@ itself nor one that already reports to it, directly or not, so the reporting
 line never forms a cycle (``ValidationError``). ``holders`` gathers the people
 holding a role and its competence requirements.
 
-A role that competence requirements, awareness sessions (``awareness_roles``) or
-QMS changes (``cambio_roles``) cite cannot be deleted (``Conflict`` with
-``IN_USE``), nor one that other roles report to (``HAS_SUBORDINATES``); the
-people holding a deleted role simply lose it. The foreign keys are ``ON DELETE
-RESTRICT``, which SQLite only enforces on request, hence the explicit checks;
+A role that competence requirements cite cannot be deleted (``Conflict`` with
+``IN_USE``), nor one that awareness sessions (``awareness_roles``) or QMS changes
+(``cambio_roles``) cite (``CITED_AS_EVIDENCE``), nor one that other roles report
+to (``HAS_SUBORDINATES``); the people holding a deleted role simply lose it.
+The foreign keys are ``ON DELETE RESTRICT``, which SQLite only enforces on
+request, hence the explicit checks;
 one added after the check meets the foreign key at the flush, with the same
 message when the database names it (PostgreSQL) and ``IN_USE`` otherwise.
+
+``lock_existing`` is how a new citation of a role checks that it exists: it
+takes a key-share lock, so a concurrent delete either waits for the citation
+(and then refuses) or has committed first (and the citation is refused).
 """
 
 from __future__ import annotations
@@ -53,8 +58,13 @@ from .policy import Action, Resource
 
 ROL_MAX = 50  # mirrors RolResponsabilidad.rol
 IN_USE = (
-    "No se puede eliminar un rol que citan requisitos de competencia, sesiones de "
-    "sensibilización o cambios del SGC; quita antes esas citas."
+    "No se puede eliminar un rol que citan requisitos de competencia; "
+    "elimínalos o asígnalos a otro rol antes."
+)
+CITED_AS_EVIDENCE = (
+    "No se puede eliminar un rol que citan sesiones de sensibilización o cambios del SGC: "
+    "quita la cita de las sesiones en borrador y de los cambios que aún se pueden editar; "
+    "las sesiones cerradas y los demás cambios la conservan como evidencia."
 )
 HAS_SUBORDINATES = (
     "No se puede eliminar un rol al que reportan otros roles; "
@@ -166,12 +176,28 @@ def _well_formed(data: Any) -> bool:
 
 
 def _in_use(session: Session, rol_id: int) -> bool:
-    """Whether a competence requirement, an awareness session or a QMS change cites the role."""
+    """Whether a competence requirement cites the role."""
     if not people.is_db_id(rol_id):  # no stored id can match
         return False
     return bool(session.scalar(
         select(exists().where(CompetenceRequirement.rol_id == rol_id))
-    )) or cited_by_records(session, rol_id)
+    ))
+
+
+def lock_existing(session: Session, key: str, rol_id: Any) -> RolResponsabilidad:
+    """The role ``rol_id`` read afresh under a key-share lock, for a new citation of it.
+
+    Raises ``ValidationError`` (the message of ``_role_exists``) when no such
+    role is stored, also when a concurrent delete has just committed.
+    """
+    found = None
+    if people.is_db_id(rol_id):
+        found = session.scalar(select(RolResponsabilidad).where(
+            RolResponsabilidad.id_rol == rol_id).with_for_update(key_share=True)
+            .execution_options(populate_existing=True))
+    if found is None:
+        raise ValidationError(f"El campo «{key}» no corresponde a ningún rol.")
+    return found
 
 
 def cited_by_records(session: Session, rol_id: int) -> bool:
@@ -190,11 +216,12 @@ def _has_subordinates(session: Session, rol_id: int) -> bool:
 
 
 def delete(session: Session, actor: Actor, rol_id: int) -> None:
-    """Hard-delete a role nothing cites; ``Conflict`` with ``IN_USE`` or ``HAS_SUBORDINATES``.
+    """Hard-delete a role nothing cites; ``Conflict`` with ``IN_USE``,
+    ``CITED_AS_EVIDENCE`` or ``HAS_SUBORDINATES``, checked in that order.
 
-    A requirement or a subordinate added after the checks meets its foreign
-    key at the flush: ``HAS_SUBORDINATES`` when the database names the
-    reporting line's key, ``IN_USE`` otherwise.
+    A citation or a subordinate added after the checks meets its foreign
+    key at the flush: ``HAS_SUBORDINATES`` or ``CITED_AS_EVIDENCE`` when the
+    database names that key, ``IN_USE`` otherwise.
     """
     policy.require(actor, Action.DELETE, Resource.ROLES_RESPONSIBILITIES)
     if not people.is_db_id(rol_id):  # same answer as an id nothing stores
@@ -203,19 +230,28 @@ def delete(session: Session, actor: Actor, rol_id: int) -> None:
                    .with_for_update().execution_options(populate_existing=True))
     if _in_use(session, rol_id):
         raise Conflict(IN_USE)
+    if cited_by_records(session, rol_id):
+        raise Conflict(CITED_AS_EVIDENCE)
     if _has_subordinates(session, rol_id):
         raise Conflict(HAS_SUBORDINATES)
     try:
         crud.delete(SPEC, session, actor, rol_id)
     except Conflict as exc:
         cause = exc.__cause__
-        line = _violated_constraint(cause) == REPORTS_TO_FK
-        raise Conflict(HAS_SUBORDINATES if line else IN_USE) from cause
+        violated = _violated_constraint(cause)
+        message = (HAS_SUBORDINATES if violated == REPORTS_TO_FK
+                   else CITED_AS_EVIDENCE if violated in CITATION_FKS else IN_USE)
+        raise Conflict(message) from cause
 
 
 # The reporting line's foreign key, as the model declares it.
 (REPORTS_TO_FK,) = {fk.constraint.name for fk in RolResponsabilidad.__table__.foreign_keys
                     if fk.column.table is RolResponsabilidad.__table__}
+
+
+# The foreign keys of the tables that cite a role as evidence, as the models name them.
+CITATION_FKS = {fk.constraint.name for table in (awareness_roles, cambio_roles)
+                for fk in table.foreign_keys if fk.column.table is RolResponsabilidad.__table__}
 
 
 def _violated_constraint(exc: BaseException | None) -> str | None:

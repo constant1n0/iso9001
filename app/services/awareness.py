@@ -294,10 +294,10 @@ def _clean(session, data, found=None):
         roles = []
         current = set(found.role_ids) if found else set()
         for rid in _ids(data, 'role_ids'):
-            # The same check as a role a person is given: it must exist when newly cited.
-            roles_responsibilities._role_exists(session, 'role_ids', rid,
-                                                rid if rid in current else None)
-            roles.append(session.get(RolResponsabilidad, rid))
+            # A newly cited role is read under a key-share lock, so a concurrent delete
+            # either waits for this write or has already removed it (refused here).
+            roles.append(session.get(RolResponsabilidad, rid) if rid in current
+                         else roles_responsibilities.lock_existing(session, 'role_ids', rid))
     results = {}
     if 'results' in data:
         if not isinstance(data['results'], Mapping):

@@ -7,14 +7,15 @@ import unittest
 from uuid import uuid4
 
 import test_auth_bootstrap as bootstrap
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app.extensions import db
-from app.models import AuditLog, Person
+from app.models import AuditLog, Person, RolResponsabilidad, awareness_roles
 from app.services import audit
-from app.services.errors import ValidationError
+from app.services import roles_responsibilities as rr
+from app.services.errors import Conflict, ValidationError
 from test_awareness import ADMIN, RESULT, VALID, service
 from test_equipment_concurrency import _worker_backend
 
@@ -99,3 +100,105 @@ class AwarenessConcurrency(unittest.TestCase):
             self.assertEqual([], found.objectives_snapshot)
             self.assertEqual(1, len(list(session.scalars(select(AuditLog).where(
                 AuditLog.entity_type == 'awareness_sessions', AuditLog.action == 'update')))))
+
+
+@unittest.skipUnless(URI or os.environ.get('CI'), 'TEST_POSTGRES_URI is not set')
+class RoleCitationConcurrency(unittest.TestCase):
+    """A role delete and a new citation of that role never end in a raw foreign-key error."""
+
+    def setUp(self):
+        self.assertTrue(URI, 'CI must provide TEST_POSTGRES_URI')
+        schema = 'awareness_role_race_' + uuid4().hex
+        base = create_engine(URI, connect_args={'connect_timeout': 5}, pool_timeout=5)
+        self.addCleanup(base.dispose)
+        with base.begin() as connection:
+            connection.execute(CreateSchema(schema))
+
+        def cleanup():
+            with base.begin() as connection:
+                connection.execute(text("SET LOCAL lock_timeout = '3s'"))
+                connection.execute(DropSchema(schema, cascade=True))
+        self.addCleanup(cleanup)
+        self.base = base
+        self.engine = base.execution_options(schema_translate_map={None: schema})
+        with self.engine.begin() as connection:
+            db.metadata.create_all(connection)
+            connection.execute(Person.__table__.insert().values(id=1, nombre='Attendee'))
+            connection.execute(RolResponsabilidad.__table__.insert().values(id_rol=1, rol='Calidad'))
+        with Session(self.engine) as session:
+            service().create(session, ADMIN, VALID)
+            session.commit()
+
+    def race(self, holder_write, worker_write):
+        """``holder_write`` runs uncommitted; ``worker_write`` must block on it; then it commits.
+
+        Returns what the worker raised (or ``None``).
+        """
+        backend, outcome = Queue(), Queue()
+        done = threading.Event()
+
+        def worker():
+            try:
+                with Session(self.engine) as session:
+                    remove = audit.install_audit_guard(session)
+                    try:
+                        session.execute(text("SET LOCAL statement_timeout = '10s'"))
+                        session.execute(text("SET LOCAL lock_timeout = '8s'"))
+                        backend.put(session.scalar(text('SELECT pg_backend_pid()')))
+                        worker_write(session)
+                        session.commit()
+                        outcome.put(None)
+                    except (ValidationError, Conflict) as exc:
+                        session.rollback()
+                        outcome.put(exc)
+                    finally:
+                        remove()
+            except BaseException as exc:
+                backend.put(exc)
+                outcome.put(exc)
+            finally:
+                done.set()
+
+        thread = threading.Thread(target=worker, daemon=True)
+        with Session(self.engine) as holder:
+            remove = audit.install_audit_guard(holder)
+            try:
+                holder_write(holder)
+                holder_pid = holder.scalar(text('SELECT pg_backend_pid()'))
+                thread.start()
+                waiting = _worker_backend(backend)
+                blockers, deadline = [], time.monotonic() + 5
+                with self.base.connect() as observer:
+                    while time.monotonic() < deadline:
+                        blockers = observer.scalar(text('SELECT pg_blocking_pids(:pid)'),
+                                                   {'pid': waiting})
+                        if holder_pid in blockers or done.is_set():
+                            break
+                        done.wait(0.02)
+                self.assertIn(holder_pid, blockers)
+                holder.commit()
+            finally:
+                remove()
+                holder.rollback()
+                thread.join(timeout=12)
+        self.assertFalse(thread.is_alive())
+        return outcome.get(timeout=1)
+
+    def stored(self):
+        with Session(self.engine) as session:
+            return tuple(session.scalar(select(func.count()).select_from(table))
+                         for table in (RolResponsabilidad.__table__, awareness_roles))
+
+    def test_a_delete_that_commits_first_leaves_the_citation_refused_clearly(self):
+        failure = self.race(lambda s: rr.delete(s, ADMIN, 1),
+                            lambda s: service().update(s, ADMIN, 1, {'role_ids': [1]}))
+        self.assertIsInstance(failure, ValidationError, failure)
+        self.assertEqual('El campo «role_ids» no corresponde a ningún rol.', failure.message)
+        self.assertEqual((0, 0), self.stored())  # the role is gone, nothing was cited
+
+    def test_a_citation_that_commits_first_leaves_the_delete_refused(self):
+        failure = self.race(lambda s: service().update(s, ADMIN, 1, {'role_ids': [1]}),
+                            lambda s: rr.delete(s, ADMIN, 1))
+        self.assertIsInstance(failure, Conflict, failure)
+        self.assertEqual(rr.CITED_AS_EVIDENCE, failure.message)
+        self.assertEqual((1, 1), self.stored())  # the role stays with its citation

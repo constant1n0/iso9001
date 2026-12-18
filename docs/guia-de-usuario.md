@@ -998,10 +998,16 @@ rol. Para añadir un rol, pulse **+ Nuevo rol** y rellene:
   puede reportar a un rol que ya le reporta, directa o indirectamente: **La
   línea de reporte no puede formar un ciclo: ese rol ya reporta, directa o
   indirectamente, a este.**
-- No se puede eliminar un rol que citan requisitos de competencia, sesiones de
-  sensibilización o cambios en el SGC: **No se puede eliminar un rol que citan
-  requisitos de competencia, sesiones de sensibilización o cambios del SGC;
-  quita antes esas citas.**
+- No se puede eliminar un rol que citan requisitos de competencia: **No se
+  puede eliminar un rol que citan requisitos de competencia; elimínalos o
+  asígnalos a otro rol antes.**
+- No se puede eliminar un rol que citan sesiones de sensibilización o cambios
+  en el SGC: **No se puede eliminar un rol que citan sesiones de sensibilización
+  o cambios del SGC: quita la cita de las sesiones en borrador y de los cambios
+  que aún se pueden editar; las sesiones cerradas y los demás cambios la
+  conservan como evidencia.** Las citas de una sesión cerrada, o de un cambio
+  implantado, con la eficacia revisada o cancelado, ya no se pueden quitar: ese
+  rol se conserva.
 - No se puede eliminar un rol al que reportan otros roles: **No se puede
   eliminar un rol al que reportan otros roles; cambia antes a quién
   reportan.** Las personas que desempeñan un rol eliminado simplemente lo
