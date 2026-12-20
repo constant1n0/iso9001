@@ -1,8 +1,8 @@
 # ISO 9001:2026 alignment
 
 Objective: move the coverage self-assessment from the ISO 9001:2015 structure to ISO 9001:2026, then close the 2026 gaps one slice at a time. Second feature of the full ISO 9001:2026 coverage goal.
-Branch: `feat/iso-2026-alignment`, stacked on `feat/equipment-identification-protection` at `ba47b19` (PR #238, not merged yet; both change `docs/analisis-brechas-iso-9001.md`). Delivery strategy: `ask-on-risk`; open the pull request against `main` after PR #238 merges.
-Test runner: `/tmp/tmp.86dRcOX6ro/venv/bin/python -m unittest discover -s tests -p '<pattern>'` from the repository root (unittest; no pytest, no `.venv`; the worktree venvs are broken since L14, so this scratch Python 3.13 venv replaces them; if it is gone, recreate it with `python3.13 -m venv <dir>/venv && <dir>/venv/bin/pip install -r requirements.txt`). PostgreSQL tests: `TEST_POSTGRES_URI=postgresql://postgres:test@127.0.0.1:55433/iso_test` (container `iso-pg-2026`).
+Branch: `feat/iso-2026-alignment`, stacked on `feat/equipment-identification-protection` at `ba47b19` (PR #238, not merged yet; both change `docs/analisis-brechas-iso-9001.md`). Delivery strategy: `ask-on-risk`, chain strategy `stacked-to-main` (L44): PRs #239–#247, one per task, stacked on PR #238; each merges in order after #238.
+Test runner: `venv/bin/python -m unittest discover -s tests -p '<pattern>'` from the repository root (unittest; no pytest; `venv/` is a git-ignored Python 3.13 venv built in L44 that replaces the scratch `/tmp/tmp.86dRcOX6ro/venv` and the worktree venvs broken since L14; recreate it with `python3.13 -m venv venv && venv/bin/pip install -r requirements.txt`). PostgreSQL tests: `TEST_POSTGRES_URI=postgresql://postgres:test@127.0.0.1:55433/iso_test` (container `iso-pg-2026`).
 
 ## Specs
 
@@ -200,3 +200,19 @@ Applicable checks: S1 is passive documentation: structural readback (every row, 
   - R2-003 and R3-002: the T9 task line carried T8's risk clause, moved there when T9 was inserted after T8's commits (L38); T8 has its clause back and T9 keeps only its own.
   - Checks: `test_scope_catalogue_2026.py` 44 OK, `test_qms_scope.py` 21 OK (skipped=3).
 - **L43** (2026-12-20) Full SQLite suite on `ec72449`: `Ran 2838 tests in 932.097s`, `OK (skipped=172)`. The correction `376487e` (test assertion, docstrings, docs and log) was assessed against `ec72449`: medium, `review_due` false (`under_budget`, 48 changed lines), so it stays pending; it ran `test_scope_catalogue_2026.py` 44 OK and `test_qms_scope.py` 21 OK. Feature outcome: the 2026 gap analysis has 35 covered rows and no partial row, and the eight pending 2026 items are «terminado» (T1–T9 done; every work unit naming a high-risk item was independently verified and natively reviewed). Open: publication is the user's decision; this branch is stacked on PR #238 (not merged) and holds about 7,000 changed lines against `main`, so under `ask-on-risk` the chain strategy (`stacked-to-main` or `feature-branch-chain`) is asked when the user asks to publish. `iso_test` and `iso_verify` are empty.
+
+- **L44** (2026-12-20) User: «lo que tu creas mejor hacer antes, ambas cosas habra que hacerlas» (publish the branch and do the pending housekeeping, in the order I judge best). Publication goes first, because the local PostgreSQL container is useful until the chain's CI is green. Chain strategy question answered «Apiladas a main (Recommended)»: one PR per task, stacked, each merged in order after #238. Slices, every one a contiguous commit range over `ba47b19`, each pushed as its own branch:
+
+  | PR | Task | Branch | Base | Commits | Changed lines |
+  |---|---|---|---|---|---|
+  | #239 | T1 | `docs/iso-2026-gap-baseline` | `feat/equipment-identification-protection` | `33e616f..5a77157` | 151 |
+  | #240 | T2 | `feat/iso-2026-audit-objectives` | #239 | `2a68e3a..e21254d` | 369 |
+  | #241 | T3 | `feat/iso-2026-quality-culture` | #240 | `8ab3985..1775fb0` | 566 |
+  | #242 | T4 | `feat/iso-2026-provider-communications` | #241 | `bc157ba..97513e2` | 267 |
+  | #243 | T5 | `feat/iso-2026-contingency-communication` | #242 | `60467c9..3091593` (includes `30b33e3`, the T4/T5 review fix) | 527 |
+  | #244 | T6 | `feat/iso-2026-stakeholder-requirements` | #243 | `c899182..522819d` | 1,114 |
+  | #245 | T7 | `feat/iso-2026-role-citations` | #244 | `e35cf8b..c53dad7` | 1,468 |
+  | #246 | T8 | `feat/iso-2026-design-stakeholders` | #245 | `7661451..575b5d8` | 1,373 |
+  | #247 | T9 | `feat/iso-2026-scope-catalogue` | #246 | `f4048f8..` this commit | 976 + this entry |
+
+  Each PR body carries a Chain Context section and an `Over budget:` line when it passes 400 lines (#241 and #243–#247: one behavior each, mostly tests). The repository merges with merge commits and does not delete merged branches, so after each merge the next PR is retargeted to `main` by hand (`gh pr edit` fails on the classic Projects deprecation; the REST API `PATCH repos/{owner}/{repo}/pulls/N` with `base` works). Housekeeping: all 20 worktrees under `iso9001-worktrees/` belong to merged PRs and hold only their own broken `venv/`, so they are not rebuilt; a git-ignored `venv/` (Python 3.13) in the main checkout replaces the scratch runner (`test_qms_scope.py` 21 OK with it). Next: the CI of the nine branches, then the user's merge of #238 and the chain; removing the merged worktrees and stopping `iso-pg-2026` are asked separately.
