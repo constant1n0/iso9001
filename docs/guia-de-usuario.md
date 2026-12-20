@@ -1851,8 +1851,9 @@ página y el PDF de una versión muestran exactamente las filas que guardó, con
 propios apartados (6.1, 10.3), y nunca una fila de 2026 que no guardó. Un
 borrador nuevo que parte de una de esas versiones hereda con esta regla: cada
 uno de 6.1.1, 6.1.2 y 6.1.3 toma lo que decía 6.1, y 10.1 aplica cuando
-aplicaban 10.1 y 10.3; si no, no aplica y conserva la justificación de cada uno
-de los que no aplicaban, en el orden de los apartados. Un borrador que aún
+aplicaban 10.1 y 10.3, y conserva la justificación que guardara cualquiera de
+los dos; si no, no aplica y conserva la justificación de cada uno de los que no
+aplicaban. Las justificaciones se unen en el orden de los apartados. Un borrador que aún
 guarda apartados de 2015 los muestra hasta que se escribe su aplicabilidad: su
 formulario ya muestra las filas de 2026 y, al guardarlo, el borrador se
 convierte con la misma regla. Aprobarlo sin guardar aprueba lo que guarda, y el

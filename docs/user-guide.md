@@ -1030,8 +1030,9 @@ Versions approved before the 2026 numbering are never rewritten: the page and
 the PDF of a version show exactly the rows it stored, with its own codes (6.1,
 10.3), and never a 2026 row it did not store. A new draft started from such a
 version inherits by this rule: each of 6.1.1, 6.1.2 and 6.1.3 takes what 6.1
-said, and 10.1 applies when both 10.1 and 10.3 applied; otherwise it does not
-apply and keeps the justification of each one that did not, in code order. A
+said, and 10.1 applies when both 10.1 and 10.3 applied, keeping any
+justification either stored; otherwise it does not apply and keeps the
+justification of each one that did not. Justifications are joined in code order. A
 draft that still stores 2015 codes shows them until its applicability is
 written: its form already shows the 2026 rows, and saving it converts the draft
 by the same rule. Approving it without saving approves what it stores, and the

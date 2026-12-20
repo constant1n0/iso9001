@@ -549,7 +549,9 @@ class McpTestCase(McpDbCase):
         described = {m["slug"]: m for m in modules}["alcances_sgc"]
         note = {f["name"]: f for f in described["fields"]}["aplicabilidad"]["note"]
         self.assertIn("6.1.1, 6.1.2, 6.1.3", note)
-        self.assertNotIn("10.3,", note.split("Requirements:")[1].split(".")[0] + ",")
+        listed = note.split("Requirements: ")[1].split(". A version")[0].split(", ")
+        self.assertEqual(NEW_CODES, listed)  # the writable codes, exactly
+        self.assertNotIn("10.3", listed)
         created = await self.call(who, "qms_create", {"module": "alcances_sgc", "data": SCOPE})
         for code in ("6.1", "10.3"):
             with self.subTest(code=code):

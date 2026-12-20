@@ -1340,8 +1340,9 @@ y actualizan. Ningún token elimina ni aprueba.
     con `aplica` y `justificacion`. Una versión guardada con la numeración de
     2015 (`6.1`, `10.3`) devuelve los apartados que guardó, sin filas de 2026
     que no guardó; `qms_create` desde ella hereda por la regla de la web (cada
-    `6.1.x` toma lo que decía 6.1; `10.1` aplica si aplicaban 10.1 y 10.3, y si
-    no, conserva la justificación de cada uno que no aplicaba). Un borrador que
+    `6.1.x` toma lo que decía 6.1; `10.1` aplica si aplicaban 10.1 y 10.3, con
+    la justificación que guardara cualquiera de los dos, y si no, conserva la
+    justificación de cada uno que no aplicaba). Un borrador que
     aún guarda apartados de 2015 se convierte con su primera escritura de
     `aplicabilidad`.
   - Filtro: `estado`.

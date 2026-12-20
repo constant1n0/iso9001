@@ -39,10 +39,11 @@ not; one that does not says why (``JUSTIFICATION_REQUIRED``).
   against the 2015 catalogue it was written under (``LEGACY_CATALOGUE``), so an
   approved or obsolete version shows and exports exactly its own rows. ``new_draft``
   from such a version inherits by ``_converted`` (each 6.1.x takes 6.1; 10.1 applies
-  when both 10.1 and 10.3 did, and otherwise keeps the justification of each that did
-  not). ``update_draft`` takes catalogue codes only («6.1» and «10.3» are unknown), and
-  the first write of the applicability of a draft that still stores 2015 codes converts
-  it the same way and drops the 2015 rows; a text-only edit leaves them as they are.
+  when both 10.1 and 10.3 did, keeping any justification they stored, and otherwise
+  keeps the justification of each that did not). ``update_draft`` takes catalogue codes
+  only («6.1» and «10.3» are unknown), and the first write of the applicability of a
+  draft that still stores 2015 codes converts it the same way and drops the 2015 rows;
+  a text-only edit leaves them as they are.
 - ``applicability_errors`` tells, row by row, what ``update_draft`` would
   refuse in a given ``aplicabilidad``, so a form can show each on its row.
 - ``approve`` is for administrators outside the ``mcp`` channel. The approving
@@ -494,9 +495,10 @@ def _converted(entries: Entries) -> Entries:
     """The 2026 rows of a version stored with 2015 codes (the mapping of A22).
 
     Each of 6.1.1 to 6.1.3 takes what 6.1 said. 10.1 applies when both 10.1 and
-    10.3 did; otherwise it does not apply and keeps the justification of each of
-    the two that did not, in code order and joined. Every other code is kept, and
-    a code the version does not store reads as applying.
+    10.3 did, keeping any justification either of them stored; otherwise it does
+    not apply and keeps the justification of each of the two that did not. Kept
+    justifications are joined by a newline, in code order. Every other code is
+    kept, and a code the version does not store reads as applying.
     """
     def entry(code: str) -> dict[str, Any]:
         return dict(entries.get(code, _APPLIES))

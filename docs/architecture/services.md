@@ -601,8 +601,8 @@ on `crud`) and the QMS scope (`AlcanceSGC`, `qms_scope`) share the
     no migration. `applicability` and `applicability_of` read them against
     `LEGACY_CATALOGUE` (the 2015 list, with `RETIRED_TITLES`), so they show only
     the rows they stored. `new_draft` from one converts by `_converted` (6.1.x
-    take 6.1; 10.1 applies when 10.1 and 10.3 did, and otherwise joins the
-    justifications of the ones that did not); a draft that still stores 2015 codes
+    take 6.1; 10.1 applies when 10.1 and 10.3 did, keeping any justification they
+    stored, and otherwise joins the justifications of the ones that did not); a draft that still stores 2015 codes
     is converted by the first write of its `aplicabilidad`, and
     `applicability_for_edit` gives the form that conversion's rows.
   - `approve` (ADMIN, never `mcp`) records the acting user's linked person
