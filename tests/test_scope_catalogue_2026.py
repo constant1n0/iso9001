@@ -23,7 +23,7 @@ from test_nonconformity_service import ServiceBase, actor, errors
 from test_qms_scope import CLI, SCOPE, Helpers
 from test_scope_reports import ScopePdfBase
 from test_scope_screens import SCOPE as SCOPE_URL
-from test_scope_screens import SCOPE_FORM, ScopeScreensBase, applicability
+from test_scope_screens import NO_DESIGN, SCOPE_FORM, ScopeScreensBase, applicability
 
 from app.extensions import db
 from app.models import AlcanceSGC, EstadoAlcance, Person, RoleEnum, User, aplicabilidad_alcance
@@ -291,6 +291,85 @@ class LegacyDraftTestCase(Helpers, ServiceBase):
                                                 for row in rows if row.apartado in SPLIT})
         self.assertEqual(LEGACY_CODES, list(self.entries(draft.id)))  # read only
 
+    def test_an_empty_entry_is_a_write_of_the_applicability_and_converts_the_draft(self) -> None:
+        draft = self.legacy_draft({"6.1": RISKS_NOT})
+        self.edit(draft.id, {"aplicabilidad": {"8.3": {}}})
+        entries = self.entries(draft.id)
+        self.assertEqual(NEW_CODES, list(entries))
+        self.assertEqual(39, len(entries))
+        for code in SPLIT:
+            self.assertEqual({"aplica": False, "justificacion": RISKS_NOT}, entries[code])
+        self.assertEqual({"aplica": True, "justificacion": None}, entries["8.3"])
+
+    def test_a_conversion_with_a_text_change_audits_the_2015_and_the_2026_entries(self) -> None:
+        draft = self.legacy_draft()
+        self.edit(draft.id, {"centros": "Planta de Miranda", "notas": "Revisado",
+                             "aplicabilidad": {"8.3": {"aplica": False,
+                                                       "justificacion": "No diseñamos."}}})
+        update = self.rows()[-1]
+        self.assertEqual((38, 39), (len(update.before["aplicabilidad"]),
+                                    len(update.after["aplicabilidad"])))
+        self.assertEqual(LEGACY_CODES, list(update.before["aplicabilidad"]))
+        self.assertEqual(NEW_CODES, list(update.after["aplicabilidad"]))
+        self.assertEqual((SCOPE["centros"], None), (update.before["centros"],
+                                                    update.before["notas"]))
+        self.assertEqual(("Planta de Miranda", "Revisado"),
+                         (update.after["centros"], update.after["notas"]))
+        self.edit(draft.id, {"aplicabilidad": {"8.3": {"aplica": True}}})
+        second = self.rows()[-1]
+        self.assertEqual((39, 39), (len(second.before["aplicabilidad"]),
+                                    len(second.after["aplicabilidad"])))
+
+    def test_a_version_storing_only_10_3_and_an_unknown_code_reads_as_2015(self) -> None:
+        draft = self.draft()
+        table = aplicabilidad_alcance
+        db.session.execute(table.delete().where(table.c.alcance_id == draft.id))
+        db.session.execute(table.insert(), [
+            {"alcance_id": draft.id, "apartado": "10.3", "aplica": False, "justificacion": KAIZEN},
+            {"alcance_id": draft.id, "apartado": "99.9", "aplica": True, "justificacion": None}])
+        db.session.commit()
+        self.assertEqual([*LEGACY_CODES, "99.9"], list(self.entries(draft.id)))
+        self.assertEqual("99.9", [r.apartado for r in qms_scope.applicability(
+            db.session, CLI, draft.id)][-1])
+        self.approve(draft.id, self.admin()[0])
+        created = qms_scope.new_draft(db.session, CLI, {})
+        db.session.commit()
+        entries = self.entries(created.id)
+        self.assertEqual(NEW_CODES, list(entries))
+        self.assertEqual(39, len(entries))
+        self.assertEqual({"aplica": False, "justificacion": KAIZEN}, entries["10.1"])
+
+    def test_a_rejected_update_changes_nothing_in_a_legacy_draft(self) -> None:
+        draft = self.legacy_draft()
+        table = aplicabilidad_alcance
+
+        def state() -> tuple:
+            stored = db.session.execute(table.select().where(
+                table.c.alcance_id == draft.id).order_by(table.c.apartado)).all()
+            scope_rows = db.session.execute(
+                AlcanceSGC.__table__.select().order_by(AlcanceSGC.id)).all()
+            return repr(stored), len(self.rows()), repr(scope_rows)
+
+        refusals = {
+            "6.1": {"aplicabilidad": {"6.1": {"aplica": True}}},
+            "10.3": {"aplicabilidad": {"10.3": {"aplica": True}}},
+            "no justification": {"aplicabilidad": {"8.3": {"aplica": False}}},
+            "blank justification": {"aplicabilidad": {"8.3": {"aplica": False,
+                                                              "justificacion": "   "}}},
+            "text and bad applicability": {"centros": "Otra planta", "aplicabilidad": {
+                "8.3": {"aplica": False}}},
+            "applicability not a mapping": {"aplicabilidad": ["8.3"]},
+            "entry not a mapping": {"aplicabilidad": {"8.3": "no aplica"}},
+            "unknown entry key": {"aplicabilidad": {"8.3": {"motivo": "x"}}},
+        }
+        before = state()
+        for name, data in refusals.items():
+            with self.subTest(name):
+                self.refused(errors().ValidationError, qms_scope.update_draft, CLI,
+                             draft.id, data)
+                self.assertEqual(before, state())
+        self.assertEqual(LEGACY_CODES, list(self.entries(draft.id)))
+
 
 class ScreensTestCase(ScopeScreensBase):
     """The web pages, alike for versions in either numbering."""
@@ -357,6 +436,33 @@ class ScreensTestCase(ScopeScreensBase):
             "aplica-6.1": "y", "justificacion-6.1": ""}, expect=f"{SCOPE_URL}/{draft}")
         self.assertEqual(before, self.entries(draft))
 
+    def test_the_form_of_a_2015_draft_refused_shows_the_2026_rows_and_writes_nothing(
+            self) -> None:
+        draft = self.legacy()
+        self.login(AUDITOR)
+        before = self.entries(draft)
+        response = self.client.post(f"{SCOPE_URL}/{draft}/editar", data=SCOPE_FORM | applicability(
+            blank=("10.1",)))
+        self.assertEqual(200, response.status_code)
+        html = response.get_data(as_text=True)
+        self.assertEqual(NEW_CODES, list(self.requirement_rows(html)))
+        row = self.requirement_row(html, "10.1")
+        self.assertIn(qms_scope.JUSTIFICATION_REQUIRED.format(
+            code="10.1", title="Mejora continua"), row)
+        self.assertEqual(before, self.entries(draft))
+        self.assertEqual(LEGACY_CODES, list(self.entries(draft)))
+
+    def test_the_design_and_production_pages_read_a_2015_version_like_a_2026_one(self) -> None:
+        self.legacy({"8.3": NO_DESIGN, "8.5.1": "No producimos en serie."}, approve=True)
+        self.login(ADMIN)
+        design = self.html("/diseno/")
+        self.assertIn("No aplica", design)
+        self.assertIn(NO_DESIGN, design)
+        production = self.html("/produccion/")
+        self.assertIn("8.5.1: No aplica", production)
+        self.assertIn("No producimos en serie.", production)
+        self.assertIn("8.5.2: Aplica", production)
+
 
 class PdfTestCase(ScopePdfBase):
     def test_an_approved_2015_version_exports_the_rows_it_stored(self) -> None:
@@ -380,6 +486,28 @@ class PdfTestCase(ScopePdfBase):
         _, rows, closing, _ = self.report(f"{SCOPE_URL}/pdf")
         self.assertEqual(NEW_CODES, list(rows))
         self.assertEqual(["6.1.1"], list(closing))
+
+    def test_an_obsolete_2015_version_page_and_pdf_show_only_its_rows(self) -> None:
+        old = self.scope_draft()
+        with self.app.app_context():
+            store_legacy(old, {"6.1": RISKS_NOT})
+        self.login(ADMIN)
+        self.post(f"{SCOPE_URL}/{old}/aprobar", expect=f"{SCOPE_URL}/")
+        self.approved()  # a newer version makes the 2015 one obsolete
+        self.login(OPERATIVO)
+        self.assertEqual(EstadoAlcance.obsoleto, self.load(AlcanceSGC, old).estado)
+        page = self.html(f"{SCOPE_URL}/{old}")
+        _, rows, closing, html = self.report(f"{SCOPE_URL}/{old}/pdf")
+        self.assertEqual(LEGACY_CODES, list(self.requirement_rows(page)))
+        self.assertEqual(LEGACY_CODES, list(rows))
+        self.assertEqual(["6.1"], list(closing))
+        for text in (page, html):
+            self.assertIn("10.3", text)
+            self.assertNotIn("6.1.1", text)
+            self.assertNotIn("Determinación de riesgos y oportunidades", text)
+        self.assertEqual(["10.1", "Mejora: generalidades", "Aplica", "—"],
+                         self.requirement_rows(page)["10.1"])
+        self.assertEqual(["10.1", "Mejora: generalidades", "Aplica", "—"], rows["10.1"])
 
 
 class McpTestCase(McpDbCase):
@@ -430,6 +558,37 @@ class McpTestCase(McpDbCase):
                 self.assertTrue(refused.is_error)
                 self.assertIn(qms_scope.UNKNOWN_REQUIREMENTS.format(codes=code),
                               refused.content[0].text)
+
+
+    async def test_updating_a_2015_draft_through_mcp_converts_it_only_on_a_2026_code(
+            self) -> None:
+        who = mcp_actor(AUDITOR)
+        created = await self.call(who, "qms_create", {"module": "alcances_sgc", "data": SCOPE})
+        scope_id = created.structured_content["id"]
+        store_legacy(scope_id, {"6.1": RISKS_NOT})
+        db.session.expire_all()
+        text = await self.call(who, "qms_update", {
+            "module": "alcances_sgc", "id": scope_id, "data": {"centros": "Miranda"}})
+        self.assertFalse(text.is_error, text.content)
+        self.assertEqual(LEGACY_CODES, list(text.structured_content["aplicabilidad"]))
+        for code in ("6.1", "10.3"):
+            with self.subTest(code=code):
+                refused = await self.call(who, "qms_update", {
+                    "module": "alcances_sgc", "id": scope_id,
+                    "data": {"aplicabilidad": {code: {"aplica": True}}}})
+                self.assertTrue(refused.is_error)
+                self.assertIn(qms_scope.UNKNOWN_REQUIREMENTS.format(codes=code),
+                              refused.content[0].text)
+        db.session.expire_all()
+        self.assertEqual(LEGACY_CODES, list(qms_scope.applicability_of(db.session, scope_id)))
+        converted = await self.call(who, "qms_update", {
+            "module": "alcances_sgc", "id": scope_id,
+            "data": {"aplicabilidad": {"8.3": {"aplica": True}}}})
+        self.assertFalse(converted.is_error, converted.content)
+        entries = converted.structured_content["aplicabilidad"]
+        self.assertEqual(NEW_CODES, list(entries))
+        for code in SPLIT:
+            self.assertEqual({"aplica": False, "justificacion": RISKS_NOT}, entries[code])
 
 
 class LabelsTestCase(OrderCase):
