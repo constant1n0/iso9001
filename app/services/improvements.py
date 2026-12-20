@@ -13,7 +13,7 @@
 # Debería haber recibido una copia de la Licencia Pública General GNU
 # junto con este programa. En caso contrario, consulte <https://www.gnu.org/licenses/>.
 
-"""Improvement register and web-only lifecycle (ISO 9001 clauses 10.1/10.3).
+"""Improvement register and web-only lifecycle (ISO 9001:2026 clause 10.1; 10.1 and 10.3 in 2015).
 
 All roles may create and edit under the existing open-register policy. Only
 transitions write lifecycle columns. Dates come from the adapter; writes lock

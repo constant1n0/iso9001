@@ -19,7 +19,7 @@
 {% block title %}Mejoras{% endblock %}
 {% block crumb %}Calidad · Mejoras{% endblock %}
 {% block content %}
-{% call page_header('Cláusula 10.3 · Mejora continua', 'Mejoras') %}
+{% call page_header('Cláusula 10.1 · Mejora continua', 'Mejoras') %}
     {% if can('create', 'improvements') %}
     <a class="btn btn--primary" href="{{ url_for('mejora.nueva_mejora') }}">+ Nueva mejora</a>
     {% endif %}

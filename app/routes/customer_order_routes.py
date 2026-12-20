@@ -178,7 +178,7 @@ def review_revision(order_id: int, revision_id: int) -> ResponseReturnValue:
             data[key] = data[key] == 'true'
         return service.review(db.session, current_actor(), row.id, data, today=local_today())
     order = service.orders.get(db.session, current_actor(), order_id)
-    return _submit(form, operation, order_id, 'Revisión de requisitos (8.2.3.1)',
+    return _submit(form, operation, order_id, 'Revisión de requisitos (8.2.3)',
         order.cancelled or row.result is not None or service.latest(db.session, order_id).id != row.id)
 
 

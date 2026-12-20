@@ -29,7 +29,8 @@ and OC4). The scope lives under ``/alcance`` (blueprint ``alcance``):
 - The draft form edits the texts and one row per catalogue requirement
   ("aplica" and its justification); a requirement that does not apply without a
   reason is refused on its row (``qms_scope.applicability_errors``) and nothing
-  is written.
+  is written. A version stored with the 2015 codes shows them as it stored them;
+  the form of a draft in that state shows the 2026 rows it will be converted to.
 - Approving is for administrators (``qms_scope.may_approve``); deleting a draft
   is for its writers. Current and obsolete versions never change: their forms
   return to the version's page with the reason.
@@ -199,9 +200,8 @@ def edit_draft(scope_id: int) -> ResponseReturnValue:
         flash(qms_scope.IMMUTABLE, 'danger')
         return _version_page(scope_id)
     form = AlcanceForm(obj=alcance)
-    catalogue = dict(qms_scope.catalogue())
-    stored = [r for r in qms_scope.applicability(db.session, actor, scope_id)
-              if r.apartado in catalogue]  # a code outside the catalogue is left as it is
+    # The catalogue's rows only; a draft stored with 2015 codes shows its 2026 conversion.
+    stored = qms_scope.applicability_for_edit(db.session, actor, scope_id)
     filas = {r.apartado: {'aplica': r.aplica, 'justificacion': r.justificacion or ''}
              for r in stored}
     errores: dict[str, str] = {}

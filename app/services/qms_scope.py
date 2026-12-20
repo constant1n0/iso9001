@@ -33,6 +33,16 @@ not; one that does not says why (``JUSTIFICATION_REQUIRED``).
 - A catalogue requirement a version does not store (a row lost, or a code the
   catalogue gained later) reads as applying, with no justification; an edit
   that writes anything stores every such row (``applicability_of``).
+- The catalogue follows the ISO 9001:2026 numbering: 6.1 is 6.1.1, 6.1.2 and 6.1.3, and
+  10.3 is part of 10.1 «Mejora continua». A version stored with the 2015 codes (6.1 or
+  10.3) is never rewritten, and a version never shows rows it did not store: it reads
+  against the 2015 catalogue it was written under (``LEGACY_CATALOGUE``), so an
+  approved or obsolete version shows and exports exactly its own rows. ``new_draft``
+  from such a version inherits by ``_converted`` (each 6.1.x takes 6.1; 10.1 applies
+  when both 10.1 and 10.3 did, and otherwise keeps the justification of each that did
+  not). ``update_draft`` takes catalogue codes only («6.1» and «10.3» are unknown), and
+  the first write of the applicability of a draft that still stores 2015 codes converts
+  it the same way and drops the 2015 rows; a text-only edit leaves them as they are.
 - ``applicability_errors`` tells, row by row, what ``update_draft`` would
   refuse in a given ``aplicabilidad``, so a form can show each on its row.
 - ``approve`` is for administrators outside the ``mcp`` channel. The approving
@@ -86,7 +96,9 @@ CATALOGUE: tuple[tuple[str, str], ...] = (
     ("5.1", "Liderazgo y compromiso"),
     ("5.2", "Política"),
     ("5.3", "Roles, responsabilidades y autoridades en la organización"),
-    ("6.1", "Acciones para abordar riesgos y oportunidades"),
+    ("6.1.1", "Determinación de riesgos y oportunidades"),
+    ("6.1.2", "Acciones para abordar los riesgos"),
+    ("6.1.3", "Acciones para abordar las oportunidades"),
     ("6.2", "Objetivos de la calidad y planificación para lograrlos"),
     ("6.3", "Planificación de los cambios"),
     ("7.1.1", "Recursos: generalidades"),
@@ -114,10 +126,32 @@ CATALOGUE: tuple[tuple[str, str], ...] = (
     ("9.1", "Seguimiento, medición, análisis y evaluación"),
     ("9.2", "Auditoría interna"),
     ("9.3", "Revisión por la dirección"),
-    ("10.1", "Mejora: generalidades"),
+    ("10.1", "Mejora continua"),
     ("10.2", "No conformidad y acción correctiva"),
-    ("10.3", "Mejora continua"),
 )
+
+# The 2015 codes the 2026 catalogue retired, with the titles versions stored under them
+# still show (6.1 became 6.1.1 to 6.1.3; 10.3 was absorbed by 10.1), and 10.1's 2015 title.
+RETIRED_TITLES = {
+    "6.1": "Acciones para abordar riesgos y oportunidades",
+    "10.3": "Mejora continua",
+}
+_LEGACY_10_1 = "Mejora: generalidades"
+
+
+def _legacy_catalogue() -> tuple[tuple[str, str], ...]:
+    """The catalogue as it was under the 2015 numbering, derived from ``CATALOGUE``."""
+    rows: list[tuple[str, str]] = []
+    for code, title in CATALOGUE:
+        if code == "6.1.1":
+            rows.append(("6.1", RETIRED_TITLES["6.1"]))
+        elif code not in ("6.1.2", "6.1.3"):
+            rows.append((code, _LEGACY_10_1 if code == "10.1" else title))
+    rows.append(("10.3", RETIRED_TITLES["10.3"]))
+    return tuple(rows)
+
+
+LEGACY_CATALOGUE = _legacy_catalogue()
 _TITLES = dict(CATALOGUE)
 
 TEXT_FIELDS = ("declaracion", "productos_servicios", "centros", "notas")
@@ -142,7 +176,7 @@ APPLICABILITY_NOT_A_MAPPING = (
     '{"8.3": {"aplica": false, "justificacion": "…"}}.')
 UNKNOWN_REQUIREMENTS = (
     "Apartados desconocidos en «aplicabilidad»: {codes}. Se admiten los del catálogo, "
-    "de 4.1 a 10.3.")
+    "de 4.1 a 10.2.")
 ENTRY_NOT_A_MAPPING = (
     "El apartado {code} de «aplicabilidad» debe ser un objeto con «aplica» y "
     "«justificacion».")
@@ -220,16 +254,37 @@ def list_page(session: Session, actor: Actor, *, estado: Any = None, page: int =
 def applicability(session: Session, actor: Actor, scope_id: Any) -> list[Requirement]:
     """The catalogue with whether each requirement applies to a version, in catalogue order."""
     found = get(session, actor, scope_id)
-    return [Requirement(code, _TITLES.get(code, code), entry["aplica"], entry["justificacion"])
-            for code, entry in applicability_of(session, found.id).items()]
+    stored = _stored(session, found.id)
+    titles = dict(_layout(stored))
+    return [Requirement(code, titles.get(code) or RETIRED_TITLES.get(code, code),
+                        entry["aplica"], entry["justificacion"])
+            for code, entry in _backfilled(stored).items()]
+
+
+def applicability_for_edit(session: Session, actor: Actor, scope_id: Any) -> list[Requirement]:
+    """The rows a draft's form edits: the current catalogue, in order.
+
+    A draft that still stores 2015 codes shows what ``update_draft`` would convert
+    it to (``_converted``); the draft itself changes only when it is written.
+    """
+    found = get(session, actor, scope_id)
+    stored = _stored(session, found.id)
+    entries = _backfilled(stored)
+    if _is_legacy(stored):
+        entries = _converted(entries)
+    return [Requirement(code, title, entries[code]["aplica"], entries[code]["justificacion"])
+            for code, title in CATALOGUE]
 
 
 def applicability_of(session: Session, scope_id: int) -> Entries:
     """``{apartado: {"aplica", "justificacion"}}`` of a version, in catalogue order.
 
-    Every catalogue requirement is a key: one the version does not store reads
-    as applying, with no justification. A stored code the catalogue lacks comes
-    last. For adapters that already read the version (no policy check of its own).
+    Every requirement of the catalogue the version was written under is a key:
+    one it does not store reads as applying, with no justification. A version
+    stored with 2015 codes (6.1 or 10.3) reads against the 2015 catalogue, so it
+    shows its own codes and no 2026 row it never stored. A stored code outside
+    that catalogue comes last. For adapters that already read the version (no
+    policy check of its own).
     """
     return _backfilled(_stored(session, scope_id))
 
@@ -281,7 +336,10 @@ def new_draft(session: Session, actor: Actor, data: Mapping[str, Any] | None = N
         entries = {code: {"aplica": True, "justificacion": None} for code, _ in CATALOGUE}
     else:
         values = {key: getattr(base, key) for key in TEXT_FIELDS}
-        copied = applicability_of(session, base.id)
+        stored = _stored(session, base.id)
+        copied = _backfilled(stored)
+        if _is_legacy(stored):
+            copied = _converted(copied)
         entries = {code: copied[code] for code, _ in CATALOGUE}
     values |= texts
     entries = _applied(data, entries)
@@ -320,13 +378,18 @@ def update_draft(session: Session, actor: Actor, scope_id: Any,
     texts = _texts(data)
     stored = _stored(session, found.id)
     entries = _backfilled(stored)
-    wanted = _applied(data, entries)
+    # The first write of the applicability of a draft with 2015 codes converts it (A23).
+    converting = _is_legacy(stored) and bool(data.get(APPLICABILITY))
+    wanted = _applied(data, _converted(entries) if converting else entries)
     changes = {key: value for key, value in texts.items() if getattr(found, key) != value}
     changed_entries = {code: entry for code, entry in wanted.items() if entries.get(code) != entry}
-    if not changes and not changed_entries:
+    if not changes and not changed_entries and not converting:
         return found
     before = _snapshot(found, entries)
     table = aplicabilidad_alcance
+    if converting:
+        session.execute(delete(table).where(table.c.alcance_id == found.id))
+        stored = {}
     for code, entry in changed_entries.items():
         if code in stored:
             session.execute(update(table).where(table.c.alcance_id == found.id,
@@ -411,10 +474,44 @@ def _stored(session: Session, scope_id: int) -> Entries:
             for code, aplica, justificacion in rows}
 
 
+def _is_legacy(stored: Entries) -> bool:
+    """Whether a version stores a code the 2026 catalogue retired (6.1 or 10.3)."""
+    return any(code in stored for code in RETIRED_TITLES)
+
+
+def _layout(stored: Entries) -> tuple[tuple[str, str], ...]:
+    """The catalogue a version reads against: the one it was written under."""
+    return LEGACY_CATALOGUE if _is_legacy(stored) else CATALOGUE
+
+
 def _backfilled(stored: Entries) -> Entries:
     """``stored`` in catalogue order with every missing requirement applying; others last."""
-    entries = {code: dict(stored.get(code, _APPLIES)) for code, _ in CATALOGUE}
+    entries = {code: dict(stored.get(code, _APPLIES)) for code, _ in _layout(stored)}
     return entries | {code: stored[code] for code in sorted(stored) if code not in entries}
+
+
+def _converted(entries: Entries) -> Entries:
+    """The 2026 rows of a version stored with 2015 codes (the mapping of A22).
+
+    Each of 6.1.1 to 6.1.3 takes what 6.1 said. 10.1 applies when both 10.1 and
+    10.3 did; otherwise it does not apply and keeps the justification of each of
+    the two that did not, in code order and joined. Every other code is kept, and
+    a code the version does not store reads as applying.
+    """
+    def entry(code: str) -> dict[str, Any]:
+        return dict(entries.get(code, _APPLIES))
+
+    parts = [entry("10.1"), entry("10.3")]
+    applies = all(part["aplica"] for part in parts)
+    reasons = [part["justificacion"] for part in parts
+               if part["justificacion"] and (applies or not part["aplica"])]
+    merged = {"aplica": applies, "justificacion": "\n".join(reasons) or None}
+    def converted(code: str) -> dict[str, Any]:
+        if code == "10.1":
+            return dict(merged)
+        return entry("6.1" if code.startswith("6.1.") else code)
+
+    return {code: converted(code) for code, _ in CATALOGUE}
 
 
 def _mapping(data: Any) -> Mapping[str, Any]:

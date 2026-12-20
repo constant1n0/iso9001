@@ -451,8 +451,10 @@ def _context_modules() -> tuple[Module, ...]:
     ``revision_vencida`` and ``riesgos`` and ``oportunidades``, the ids of the risks
     and opportunities that cite the issue (riesgos and oportunidades, cuestion_id).
     Scope records show ``version``, ``estado`` and the approval columns, which no tool
-    writes, and add ``aplicabilidad``. Creating starts the next draft; approving it and
-    deleting it are web-only, for administrators (OC3).
+    writes, and add ``aplicabilidad``, by requirement of the 2026 numbering (6.1.1 to
+    6.1.3, 10.1 «Mejora continua»); a version stored with 2015 codes (6.1, 10.3) returns
+    the codes it stored, and only 2026 codes are written. Creating starts the next
+    draft; approving it and deleting it are web-only, for administrators (OC3).
     """
     external, internal = (", ".join(member.name for member in CATEGORIAS_POR_TIPO[tipo])
                           for tipo in (TipoContexto.externa, TipoContexto.interna))
@@ -492,7 +494,8 @@ def _context_modules() -> tuple[Module, ...]:
                 'Changes to the applicability, by requirement: {"8.3": {"aplica": false, '
                 '"justificacion": "..."}}; give only the requirements and keys that change. '
                 "A requirement that does not apply needs a justification. Requirements: "
-                f"{codes}.")),
+                f"{codes}. A version approved with the 2015 numbering is read with the "
+                "codes it stored (6.1, 10.3); only the codes above are written.")),
         ), (_f("estado", "enum", members=EstadoAlcance, note=(
             "borrador: being prepared (at most one); vigente: in force (at most one); "
             "obsoleto: replaced.")),),

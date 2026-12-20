@@ -105,7 +105,7 @@ requisitos de entrega y posventa son opcionales. Filtra por estado, tipo o clien
 Todos consultan; administradores y auditores crean y editan borradores.
 
 **Revisar requisitos** corresponde solo a administradores web con persona activa
-vinculada. Revisa las cinco comprobaciones de 8.2.3.1: cliente, entrega y posventa,
+vinculada. Revisa las cinco comprobaciones de 8.2.3: cliente, entrega y posventa,
 no declarados pero necesarios, legales y propios; cada una tiene resultado
 **cumple**, **no cumple** o **no aplica**, y nota opcional. Aceptar requiere que
 ninguna sea «no cumple» y que **Diferencias resueltas** sea **Sí**. Sin declaración
@@ -731,7 +731,7 @@ puede consultar.
 |---|---|
 | (arriba) | **Panel** |
 | **Contexto** | **Contexto** 4.1, **Partes interesadas** 4.2, **Alcance del SGC** 4.3 |
-| **Calidad** | **Procesos** 4.4, **Riesgos** 6.1, **Oportunidades** 6.1, **Objetivos de calidad** 6.2, **Diseño y desarrollo** 8.3, **Indicadores de auditoría** 9.1, **Auditorías** 9.2, **Programas de auditoría** 9.2.2, **Revisión por la dirección** 9.3, **No conformidades** 10.2, **Mejoras** 10.3 |
+| **Calidad** | **Procesos** 4.4, **Riesgos** 6.1, **Oportunidades** 6.1, **Objetivos de calidad** 6.2, **Diseño y desarrollo** 8.3, **Indicadores de auditoría** 9.1, **Auditorías** 9.2, **Programas de auditoría** 9.2.2, **Revisión por la dirección** 9.3, **No conformidades** 10.2, **Mejoras** 10.1 |
 | **Clientes** | **Pedidos y contratos** 8.2, **Cliente** 8.2, **Reclamaciones** 9.1.2, **Satisfacción** 9.1.2, **Metas de satisfacción** 9.1.2, **Análisis de satisfacción** 9.1.2 |
 | **Infraestructura** | **Infraestructura** 7.1.3, **Ambiente de los procesos** 7.1.4 |
 | **Personas y competencia** | **Roles y responsabilidades** 5.3, **Personas** 7.2, **Competencias requeridas** 7.2, **Matriz de competencias** 7.2, **Capacitaciones** 7.2, **Confirmaciones de lectura** 7.3, **Sensibilización** 7.3, **Plan de comunicación** 7.4, **Recursos de capacitación** 7.1 |
@@ -1836,12 +1836,29 @@ preparan los borradores; solo los administradores los aprueban.
 
 ### Aplicabilidad
 
-El formulario del borrador tiene una fila por cada uno de los 38 requisitos
-del catálogo, de 4.1 a 10.3, con la casilla **Aplica** y una justificación.
-Desmarque **Aplica** en los requisitos que no aplican y justifique cada uno;
+El formulario del borrador tiene una fila por cada uno de los 39 requisitos
+del catálogo, de 4.1 a 10.2, con la casilla **Aplica** y una justificación. El
+catálogo sigue la numeración de ISO 9001:2026: 6.1 se divide en 6.1.1
+**Determinación de riesgos y oportunidades**, 6.1.2 **Acciones para abordar los
+riesgos** y 6.1.3 **Acciones para abordar las oportunidades**, y 10.3 forma parte
+de 10.1 **Mejora continua**. Desmarque **Aplica** en los requisitos que no aplican y justifique cada uno;
 sin justificación, el error aparece en su fila y no se guarda nada: por
 ejemplo, **Justifica por qué no aplica el apartado 8.3 (Diseño y desarrollo de
 los productos y servicios).**
+
+Las versiones aprobadas antes de la numeración de 2026 no se reescriben: la
+página y el PDF de una versión muestran exactamente las filas que guardó, con sus
+propios apartados (6.1, 10.3), y nunca una fila de 2026 que no guardó. Un
+borrador nuevo que parte de una de esas versiones hereda con esta regla: cada
+uno de 6.1.1, 6.1.2 y 6.1.3 toma lo que decía 6.1, y 10.1 aplica cuando
+aplicaban 10.1 y 10.3; si no, no aplica y conserva la justificación de cada uno
+de los que no aplicaban, en el orden de los apartados. Un borrador que aún
+guarda apartados de 2015 los muestra hasta que se escribe su aplicabilidad: su
+formulario ya muestra las filas de 2026 y, al guardarlo, el borrador se
+convierte con la misma regla. Aprobarlo sin guardar aprueba lo que guarda, y el
+borrador siguiente lo convierte. Si se envía 6.1 o 10.3, aparece **Apartados
+desconocidos en «aplicabilidad»: 6.1. Se admiten los del catálogo, de 4.1 a
+10.2.**
 
 ### Pantallas del alcance
 
@@ -3058,8 +3075,8 @@ para sus respectivos periodos.
 
 ## Mejoras
 
-**Mejoras**, en el menú **Calidad** (`/mejoras/`), registra las mejoras de los
-apartados 10.1 y 10.3. Todos los roles las consultan, crean y editan; solo los
+**Mejoras**, en el menú **Calidad** (`/mejoras/`), registra las mejoras del
+apartado 10.1 (mejora continua). Todos los roles las consultan, crean y editan; solo los
 administradores las eliminan. La lista conserva el orden de alta, muestra diez
 registros por página y permite filtrar por estado, origen y responsable.
 

@@ -583,7 +583,8 @@ on `crud`) and the QMS scope (`AlcanceSGC`, `qms_scope`) share the
   through versions, acceptance criteria and approval like the others.
 - **QMS scope**: numbered versions with a statement, products and services,
   sites, notes and one applicability entry per requirement of the fixed
-  `CATALOGUE` (38 entries, 4.1 to 10.3), stored in the plain table
+  `CATALOGUE` (39 entries in the ISO 9001:2026 numbering, 4.1 to 10.2: 6.1.1 to 6.1.3 and
+  10.1 «Mejora continua»), stored in the plain table
   `aplicabilidad_alcance`. A requirement that does not apply needs a
   justification (`JUSTIFICATION_REQUIRED`; `applicability_errors` reports it
   row by row for a form).
@@ -595,6 +596,15 @@ on `crud`) and the QMS scope (`AlcanceSGC`, `qms_scope`) share the
     There is at most one draft (`ONE_DRAFT`).
   - `update_draft` changes only a draft (`IMMUTABLE`). A catalogue code a
     version does not store reads as applying, and the next write stores it.
+    It takes catalogue codes only: «6.1» and «10.3» are unknown requirements.
+  - Versions stored with 2015 codes (6.1 or 10.3) are never rewritten and need
+    no migration. `applicability` and `applicability_of` read them against
+    `LEGACY_CATALOGUE` (the 2015 list, with `RETIRED_TITLES`), so they show only
+    the rows they stored. `new_draft` from one converts by `_converted` (6.1.x
+    take 6.1; 10.1 applies when 10.1 and 10.3 did, and otherwise joins the
+    justifications of the ones that did not); a draft that still stores 2015 codes
+    is converted by the first write of its `aplicabilidad`, and
+    `applicability_for_edit` gives the form that conversion's rows.
   - `approve` (ADMIN, never `mcp`) records the acting user's linked person
     (`APPROVER_REQUIRED`) and `today`, and makes the current version
     `obsoleto` from `today`. `delete_draft` deletes a draft only
