@@ -30,7 +30,9 @@ KIND_CHECK = 'ck_design_outputs_kind'
 NEW_KIND = 'intended_use_information'
 OLD_KINDS = ('specification', 'drawing', 'procedure_instruction', 'prototype_sample',
              'software', 'other')
-NEW_KINDS = OLD_KINDS[:5] + (NEW_KIND,) + OLD_KINDS[5:]
+# The new kind goes before 'other', as in the order DesignOutputType declares.
+OTHER = OLD_KINDS.index('other')
+NEW_KINDS = OLD_KINDS[:OTHER] + (NEW_KIND,) + OLD_KINDS[OTHER:]
 LINKS = 'design_stakeholders'
 
 

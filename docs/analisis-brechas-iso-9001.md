@@ -56,7 +56,7 @@ Cada entrada guarda quién la creó y quién la modificó por última vez, y que
 | Estado | Apartados en la reevaluación | En la línea base |
 |---|---|---|
 | Cubierto | 35 (4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 5.3, 6.1.1, 6.1.2, 6.1.3, 6.2, 6.3, 7.1, 7.1.5, 7.1.6, 7.2, 7.3, 7.4, 7.5.1, 7.5.2, 7.5.3, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 9.1.1, 9.1.2, 9.1.3, 9.2, 9.3, 10.1, 10.2) | 0 |
-| Parcial | 0 (ninguna) | 22 |
+| Parcial | 0 (ninguno) | 22 |
 | No cubierto | 0 (ninguno) | 8 |
 | Solo soporte documental | 0 (ninguno) | 4 |
 

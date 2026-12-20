@@ -191,14 +191,10 @@ def lock_existing(session: Session, key: str, rol_id: Any) -> RolResponsabilidad
     Raises ``ValidationError`` with ``UNKNOWN_ROLE``, as ``_role_exists`` does, when
     no such role is stored, also when a concurrent delete has just committed.
     """
-    found = None
-    if people.is_db_id(rol_id):
-        found = session.scalar(select(RolResponsabilidad).where(
-            RolResponsabilidad.id_rol == rol_id).with_for_update(key_share=True)
-            .execution_options(populate_existing=True))
-    if found is None:
-        raise ValidationError(UNKNOWN_ROLE.format(key=key))
-    return found
+    message = UNKNOWN_ROLE.format(key=key)
+    if not people.is_db_id(rol_id):
+        raise ValidationError(message)
+    return crud.lock_cited(session, RolResponsabilidad.id_rol, rol_id, message)
 
 
 def cited_by_records(session: Session, rol_id: int) -> bool:

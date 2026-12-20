@@ -91,7 +91,7 @@ STAGE_SPEC = crud.Spec(
     ), order_by=(DesignStage.project_id, DesignStage.position, DesignStage.id),
 )
 PROJECT_WRITABLE = PROJECT_SPEC.writable | {'process_ids', 'stakeholder_ids'}
-STAKEHOLDER_IDS = 'El campo «stakeholder_ids» debe ser una lista de identificadores.'
+STAKEHOLDER_IDS_NOT_A_LIST = 'El campo «stakeholder_ids» debe ser una lista de identificadores.'
 
 
 def _payload(data: Any, writable: frozenset[str]) -> None:
@@ -145,7 +145,7 @@ def _parties(session: Session, data: Mapping[str, Any],
         return None
     ids = data['stakeholder_ids']
     if not isinstance(ids, (list, tuple)) or any(type(value) is not int for value in ids):
-        raise ValidationError(STAKEHOLDER_IDS)
+        raise ValidationError(STAKEHOLDER_IDS_NOT_A_LIST)
     cited = {party.id_interesado: party for party in found.stakeholders} if found else {}
     return [cited.get(party_id) or stakeholders.lock_existing(session, 'stakeholder_ids', party_id)
             for party_id in sorted(set(ids))]

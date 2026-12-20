@@ -136,16 +136,12 @@ def lock_existing(session: Session, key: str, party_id: Any) -> ParteInteresada:
     """The party ``party_id`` read afresh under a key-share lock, for a new citation of it.
 
     Raises ``ValidationError`` with ``UNKNOWN_PARTY`` when no such party is stored, also
-    when a concurrent delete has just committed.
+    when a concurrent delete has just committed (``crud.lock_cited``).
     """
-    found = None
-    if people.is_db_id(party_id):
-        found = session.scalar(select(ParteInteresada).where(
-            ParteInteresada.id_interesado == party_id).with_for_update(key_share=True)
-            .execution_options(populate_existing=True))
-    if found is None:
-        raise ValidationError(UNKNOWN_PARTY.format(key=key))
-    return found
+    message = UNKNOWN_PARTY.format(key=key)
+    if not people.is_db_id(party_id):
+        raise ValidationError(message)
+    return crud.lock_cited(session, ParteInteresada.id_interesado, party_id, message)
 
 
 def create(session: Session, actor: Actor, data: Mapping[str, Any], *,
@@ -183,8 +179,10 @@ def delete(session: Session, actor: Actor, record_id: int) -> None:
     name, is raised as it came.
     """
     policy.require(actor, Action.DELETE, SPEC.resource)
+    # The register's read: its permission check and ``NotFound`` for an unknown id.
     found = crud.get(SPEC, session, actor, record_id)
-    # Serialize with new citations, which take a key-share lock, and read afresh.
+    # Then the row locked and read afresh, to serialize with new citations, which take
+    # a key-share lock (``lock_existing``); the identity map may hold a stale copy.
     found = session.scalar(select(ParteInteresada).where(
         ParteInteresada.id_interesado == found.id_interesado).with_for_update()
         .execution_options(populate_existing=True))

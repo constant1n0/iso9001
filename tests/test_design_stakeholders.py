@@ -179,6 +179,27 @@ class ServiceTests(Parties, DesignCase):
         stored = db.session.get(DesignProject, row.id)
         self.assertEqual(([party], "A"), (stored.stakeholder_ids, stored.stakeholder_participation))
 
+    def test_a_cancelled_project_judges_the_party_ids_first_like_its_processes(self) -> None:
+        """A cancelled project, unlike a completed one, judges the ids before its state.
+
+        Only a completed project refuses an unchanged edit, so only it checks first;
+        process ids follow the same order. Either way nothing is stored.
+        """
+        party = self.party()
+        row = self.create(stakeholder_ids=[party], stakeholder_participation="A")
+        db.session.execute(text("UPDATE design_projects SET state = 'cancelado', "
+                                "cancellation_reason = 'x' WHERE id = :i"), {"i": row.id})
+        db.session.commit()
+        self.reject(lambda: self.design.projects.update(
+            db.session, self.who, row.id, {"stakeholder_ids": [999]}),
+            "El campo «stakeholder_ids» no corresponde a ninguna parte interesada.")
+        self.reject(lambda: self.design.projects.update(
+            db.session, self.who, row.id, {"stakeholder_ids": []}),
+            "Un proyecto cancelado es de solo lectura.")
+        db.session.expire_all()
+        stored = db.session.get(DesignProject, row.id)
+        self.assertEqual(([party], "A"), (stored.stakeholder_ids, stored.stakeholder_participation))
+
     def test_the_participation_text_is_normalised(self) -> None:
         """Regression probe: blank text is stored as NULL and CRLF as LF."""
         row = self.create(stakeholder_participation="antes")
@@ -393,6 +414,10 @@ class WebTests(RegisterRoutesBase):
         response = self.client.post("/diseno/nuevo", data=FORM | {
             "stakeholder_ids": ["999"], "stakeholder_participation": PARTICIPATION})
         self.assertEqual(200, response.status_code)
+        page = response.get_data(as_text=True)
+        self.assertIn(PARTICIPATION, page)  # the typed text is shown again
+        # The form refuses the unknown id on its field, before the service is called.
+        self.assertIn("no es una opción válida para este campo.", page)
         self.assertEqual(0, self.count(DesignProject))
 
     def test_an_open_project_edits_and_a_closed_one_keeps_its_parties(self) -> None:
