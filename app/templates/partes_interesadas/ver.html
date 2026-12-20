@@ -99,6 +99,20 @@
         {{ empty_state('Sin requisitos registrados.') }}
     {% endif %}
 </section>
+{% if proyectos is not none %}
+<section aria-labelledby="proyectos-diseno">
+    <h2 id="proyectos-diseno">Proyectos de diseño que la citan</h2>
+    {% if proyectos %}
+    <ul class="list">
+        {% for proyecto in proyectos %}
+        <li class="list__item"><a class="list__primary" href="{{ url_for('design.show_project', project_id=proyecto.id) }}">{{ proyecto.title }}</a><span class="list__secondary">{{ proyecto.state.value }}</span></li>
+        {% endfor %}
+    </ul>
+    {% else %}
+        {{ empty_state('Ningún proyecto de diseño cita esta parte.') }}
+    {% endif %}
+</section>
+{% endif %}
 <section aria-labelledby="policy-disseminations">
     <h2 id="policy-disseminations">Difusiones de la política recibidas</h2>
     {% include 'communication/disseminations.html' %}

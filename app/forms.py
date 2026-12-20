@@ -271,6 +271,10 @@ class DesignProjectForm(BaseForm):
                            choices=[CHOOSE_PERSON], validators=[DataRequired()])
     customer_id = SelectField('Cliente', coerce=optional_id, choices=[])
     process_ids = SelectMultipleField('Procesos vinculados', coerce=int, choices=[])
+    stakeholder_ids = SelectMultipleField('Partes interesadas que participan', coerce=int,
+                                          choices=[])
+    stakeholder_participation = TextAreaField('Participación de las partes interesadas',
+                                              validators=[Optional()])
     planned_start = DateField('Inicio previsto', validators=[Optional()])
     planned_end = DateField('Fin previsto', validators=[Optional()])
     starter_stages = BooleanField('Crear etapas iniciales')

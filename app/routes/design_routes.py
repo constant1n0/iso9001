@@ -15,7 +15,7 @@ from ..forms import (BaseForm, CHOOSE_PERSON, DesignChangeForm,
 from ..models import (DesignInputType, DesignOutputType, DesignProject,
                       DesignStage, DesignState, Document)
 from ..services import (clientes, design, design_changes, design_controls, design_io, document_revisions,
-                        people, process_operations, qms_scope)
+                        people, process_operations, qms_scope, stakeholders)
 from ..services.actor import Actor
 from ..services.errors import NotFound
 from ..utils.permissions import require_permission
@@ -25,7 +25,8 @@ from .people_routes import form_data, saved
 
 bp = Blueprint('design', __name__, url_prefix='/diseno')
 RESOURCE = 'design'
-PROJECT_FIELDS = tuple(field.name for field in design.PROJECT_SPEC.fields) + ('process_ids',)
+PROJECT_FIELDS = (tuple(field.name for field in design.PROJECT_SPEC.fields)
+                  + ('process_ids', 'stakeholder_ids'))
 STAGE_FIELDS = tuple(field.name for field in design.STAGE_SPEC.fields if field.name != 'project_id')
 
 
@@ -114,10 +115,13 @@ def _project_form(actor: Actor, project: DesignProject | None = None) -> DesignP
                                 *((c.id, c.nombre) for c in clientes.list_(db.session, actor))]
     form.process_ids.choices = [(p.id_proceso, p.proceso)
                                 for p in process_operations.list_(db.session, actor)]
+    form.stakeholder_ids.choices = [(p.id_interesado, p.nombre)
+                                    for p in stakeholders.list_(db.session, actor)]
     if project is not None:
         del form['starter_stages']
         if request.method == 'GET':
             form.process_ids.data = project.process_ids
+            form.stakeholder_ids.data = project.stakeholder_ids
     return form
 
 

@@ -6,6 +6,13 @@ may delete drafts without stages, inputs or outputs only. Done stages and
 cancelled projects are retained.
 Writes flush/audit but never commit; no-ops and validation refusals write nothing.
 Every child write and transition locks the parent FOR UPDATE before judging it.
+
+A project may cite the interested parties (4.2) that take part in it
+(``stakeholder_ids``) and carries one text on how they take part
+(``stakeholder_participation``, 8.3.2). Both change in the states in which the other
+fields do. A party newly cited is read under a key-share lock
+(``stakeholders.lock_existing``), so a concurrent delete of it either waits or has
+committed first, and the citation is refused with a clear message.
 """
 from collections.abc import Mapping
 from datetime import date, datetime
@@ -18,8 +25,8 @@ from sqlalchemy.orm import Session
 
 from ..models import (DesignControlRecord, DesignPlannedControl,
                       DesignInput, DesignOutput, DesignProject, DesignStage,
-                      DesignState, ProcesoOperacion)
-from . import audit, clientes, crud, fields, people, policy
+                      DesignState, ParteInteresada, ProcesoOperacion)
+from . import audit, clientes, crud, fields, people, policy, stakeholders
 from .actor import Actor
 from .attribution import stamp_created, stamp_updated
 from .errors import Conflict, NotFound, PermissionDenied, ValidationError
@@ -67,6 +74,7 @@ PROJECT_SPEC = crud.Spec(
         crud.Field('customer_id', fields.integer, check=_customer),
         crud.Field('planned_start', _optional_date),
         crud.Field('planned_end', _optional_date),
+        crud.Field('stakeholder_participation', partial(fields.text, strip=False)),
     ), order_by=(DesignProject.id,),
 )
 STAGE_SPEC = crud.Spec(
@@ -82,7 +90,8 @@ STAGE_SPEC = crud.Spec(
         crud.Field('position', partial(fields.integer, required=True)),
     ), order_by=(DesignStage.project_id, DesignStage.position, DesignStage.id),
 )
-PROJECT_WRITABLE = PROJECT_SPEC.writable | {'process_ids'}
+PROJECT_WRITABLE = PROJECT_SPEC.writable | {'process_ids', 'stakeholder_ids'}
+STAKEHOLDER_IDS = 'El campo «stakeholder_ids» debe ser una lista de identificadores.'
 
 
 def _payload(data: Any, writable: frozenset[str]) -> None:
@@ -107,7 +116,8 @@ def _editable(project: DesignProject) -> None:
 
 
 def _snapshot(project: DesignProject) -> dict[str, Any]:
-    return audit.snapshot(project) | {'process_ids': project.process_ids}
+    return audit.snapshot(project) | {'process_ids': project.process_ids,
+                                      'stakeholder_ids': project.stakeholder_ids}
 
 
 def _flush(session: Session) -> None:
@@ -124,11 +134,30 @@ def _record_update(session: Session, who: Actor, row: Any,
     audit.record(session, who, 'update', row, before=before, after=after)
 
 
+def _parties(session: Session, data: Mapping[str, Any],
+             found: DesignProject | None) -> list[ParteInteresada] | None:
+    """The cited parties named by ``stakeholder_ids`` (``None`` when absent), by id.
+
+    A party newly cited is locked (key-share) and read afresh; one already cited is
+    taken from the project and needs no lock.
+    """
+    if 'stakeholder_ids' not in data:
+        return None
+    ids = data['stakeholder_ids']
+    if not isinstance(ids, (list, tuple)) or any(type(value) is not int for value in ids):
+        raise ValidationError(STAKEHOLDER_IDS)
+    cited = {party.id_interesado: party for party in found.stakeholders} if found else {}
+    return [cited.get(party_id) or stakeholders.lock_existing(session, 'stakeholder_ids', party_id)
+            for party_id in sorted(set(ids))]
+
+
 def _project_values(session: Session, data: Mapping[str, Any],
                     found: DesignProject | None = None
-                    ) -> tuple[dict[str, Any], list[ProcesoOperacion] | None]:
-    values = crud._clean(PROJECT_SPEC, session,
-                         {key: value for key, value in data.items() if key != 'process_ids'}, found)
+                    ) -> tuple[dict[str, Any], list[ProcesoOperacion] | None,
+                               list[ParteInteresada] | None]:
+    values = crud._clean(PROJECT_SPEC, session, {
+        key: value for key, value in data.items()
+        if key not in ('process_ids', 'stakeholder_ids')}, found)
     start = values.get('planned_start', getattr(found, 'planned_start', None))
     end = values.get('planned_end', getattr(found, 'planned_end', None))
     if start is not None and end is not None and end < start:
@@ -146,7 +175,7 @@ def _project_values(session: Session, data: Mapping[str, Any],
         if missing:
             raise ValidationError('El campo «process_ids» contiene identificadores desconocidos: '
                                   f'{", ".join(map(str, sorted(missing)))}.')
-    return values, linked
+    return values, linked, _parties(session, data, found)
 
 
 def _create_project(session: Session, who: Actor, data: Mapping[str, Any]) -> DesignProject:
@@ -156,8 +185,9 @@ def _create_project(session: Session, who: Actor, data: Mapping[str, Any]) -> De
     starter = _boolean(data, 'starter_stages') if 'starter_stages' in data else False
     columns = {key: value for key, value in data.items() if key != 'starter_stages'}
     fields.require_keys(columns, frozenset(f.name for f in PROJECT_SPEC.fields if f.required))
-    values, linked = _project_values(session, columns)
-    created = DesignProject(**values, state=DesignState.borrador, processes=linked or [])
+    values, linked, parties = _project_values(session, columns)
+    created = DesignProject(**values, state=DesignState.borrador, processes=linked or [],
+                            stakeholders=parties or [])
     stamp_created(created, who)
     session.add(created)
     try:
@@ -175,16 +205,18 @@ def _create_project(session: Session, who: Actor, data: Mapping[str, Any]) -> De
 
 def _update_project(session: Session, who: Actor, record_id: int,
                     data: Mapping[str, Any]) -> DesignProject:
-    """Replace supplied columns and process links, auditing the parent's snapshot."""
+    """Replace supplied columns, process and party links, auditing the parent's snapshot."""
     policy.require(who, Action.UPDATE, RESOURCE)
     _payload(data, PROJECT_WRITABLE)
     found = _lock_project(session, record_id)
     if found.state is DesignState.completado:
         _editable(found)
-    values, linked = _project_values(session, data, found)
+    values, linked, parties = _project_values(session, data, found)
     changes = {key: value for key, value in values.items() if getattr(found, key) != value}
     if linked is not None and {p.id_proceso for p in linked} != set(found.process_ids):
         changes['processes'] = linked
+    if parties is not None and {p.id_interesado for p in parties} != set(found.stakeholder_ids):
+        changes['stakeholders'] = parties
     if not changes:
         return found
     _editable(found)
@@ -211,6 +243,18 @@ def _delete_project(session: Session, who: Actor, record_id: int) -> None:
     audit.record(session, who, 'delete', found, before=_snapshot(found))
     session.delete(found)
     _flush(session)
+
+
+def citing_party(session: Session, who: Actor, party_id: Any) -> list[DesignProject]:
+    """The projects that cite the interested party, in the register's order, any state.
+
+    Read grant of design; an id nothing stores has none.
+    """
+    policy.require(who, Action.READ, RESOURCE)
+    if not people.is_db_id(party_id):
+        return []
+    return list(session.scalars(select(DesignProject).where(DesignProject.stakeholders.any(
+        ParteInteresada.id_interesado == party_id)).order_by(*PROJECT_SPEC.order_by)))
 
 
 def may_transition(who: Actor, project: DesignProject | None = None) -> bool:

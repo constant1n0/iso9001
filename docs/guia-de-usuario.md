@@ -1759,8 +1759,14 @@ evaluar** y sin tipo hasta que se editan.
   expectativas. El panel de control enlaza la lista filtrada por las que
   tienen la revisión vencida.
 - **La página de una parte interesada** muestra su identificación y sus
-  textos.
-- Un riesgo o una oportunidad puede citar su **Parte interesada**.
+  textos. Si puede consultar el diseño y desarrollo, también muestra la
+  sección **Proyectos de diseño que la citan** (8.3.2), con un enlace y el
+  estado de cada proyecto, o **Ningún proyecto de diseño cita esta parte.**
+  Los demás usuarios no ven esa sección.
+- Un riesgo o una oportunidad puede citar su **Parte interesada**, y un
+  proyecto de diseño puede citar las partes interesadas que participan en él
+  (véase [Diseño y desarrollo](#diseño-y-desarrollo)); una parte citada por un
+  proyecto de diseño no se puede eliminar.
 
 ### Requisitos de la parte interesada (4.2 c)
 
@@ -2332,6 +2338,13 @@ el cierre. Estas decisiones no están disponibles por MCP.
    **Cliente**, varios **Procesos vinculados**, **Inicio previsto** y **Fin
    previsto**. Si indicas ambas fechas, el fin no puede ser anterior al inicio.
    Un responsable ya guardado se conserva aunque después se desactive.
+   Elige también, si procede, varias **Partes interesadas que participan** (las
+   del registro 4.2) y escribe **Participación de las partes interesadas**: un
+   único texto, para todo el proyecto, sobre cómo participan (8.3.2). Ambos
+   campos son opcionales y se pueden cambiar o vaciar mientras el proyecto está
+   en **borrador**, **planificado** o **en curso**; en un proyecto completado o
+   cancelado son de solo lectura, como los demás campos. La ficha del proyecto
+   enlaza cada parte citada.
 3. Marca **Crear etapas iniciales** solo si quieres la secuencia editable
    Planificación, Entradas, Diseño, Revisión, Verificación, Validación y Cierre.
    Todas empiezan pendientes y con el responsable del proyecto. Sin marcarla,
@@ -2357,7 +2370,8 @@ Administrador y Auditor ejecutan estas acciones exclusivamente desde la web.
 El estado no se elige en el formulario. El cierre **en curso → completado** exige
 la aprobación independiente descrita más abajo. Un proyecto cancelado o completado
 y sus etapas, entradas, salidas, controles y cambios son de solo lectura, sin reapertura. Solo
-Administrador elimina un proyecto **borrador sin etapas, entradas, salidas ni controles**;
+Administrador elimina un proyecto **borrador sin etapas, entradas, salidas ni controles**
+(sus citas de partes interesadas se eliminan con él);
 Administrador y Auditor pueden eliminar etapas
 pendientes cuando no estén citadas por controles y no se desplace una etapa finalizada.
 
@@ -2376,7 +2390,11 @@ de aceptación** no vacíos. Cada sección permite filtrar por tipo.
 - Tipos de entrada: **funcional o de desempeño**, **legal o reglamentario**,
   **conocimiento previo**, **consecuencias de fallo**, **otro**.
 - Tipos de salida: **especificación**, **plano o dibujo**, **procedimiento o
-  instrucción**, **prototipo o muestra**, **software**, **otro**.
+  instrucción**, **prototipo o muestra**, **software**, **información para el
+  uso previsto** (la que el producto o servicio necesita para usarse como se
+  pretende, 8.3.5), **otro**. La **información para el uso previsto** pasa por
+  las versiones, los criterios de aceptación y la aprobación independiente
+  igual que los demás tipos.
 - Puedes elegir una **Revisión de documento controlado** opcional: debe estar
   aprobada o vigente y debes poder consultarla. No se admiten borradores,
   revisiones en revisión, desconocidas o que no puedas leer.
@@ -2397,9 +2415,14 @@ de aceptación** no vacíos. Cada sección permite filtrar por tipo.
   borrador. MCP permite crear y editar borradores, nunca eliminar ni aprobar.
   Las entradas no tienen versiones.
 
-Los responsables, clientes y procesos citados quedan protegidos contra el
-borrado por claves foráneas RESTRICT; para quitar un vínculo opcional, edita
-antes el proyecto. Los cambios de procesos se auditan con el proyecto. Cada
+Los responsables, clientes, procesos y partes interesadas citados quedan
+protegidos contra el borrado por claves foráneas RESTRICT; para quitar un
+vínculo opcional, edita antes el proyecto. Una parte interesada citada por un
+proyecto de diseño no se puede eliminar: **No se puede eliminar una parte
+interesada que citan proyectos de diseño: quita la cita de los proyectos que
+aún se pueden editar; los proyectos completados o cancelados la conservan como
+evidencia.** Los cambios de procesos y de partes interesadas se auditan con el
+proyecto. Cada
 escritura conserva atribución y auditoría; guardar sin cambios no escribe nada
 y un rechazo no cambia datos ni auditoría. MCP permite leer, crear y editar los
 campos ordinarios, nunca transiciones ni eliminaciones.

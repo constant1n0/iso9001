@@ -253,10 +253,17 @@ Diseño y desarrollo (8.3.1–8.3.6):
   `personas`, activa al elegirla o cambiarla). Opcionales: `customer_id`
   (`clientes`, `null` quita el vínculo), `process_ids` (lista de enteros de
   `procesos`; sustituye el conjunto, `[]` lo vacía, omitirlo lo conserva),
-  `planned_start` y `planned_end` (YYYY-MM-DD; fin no anterior al inicio).
-  `starter_stages` es booleano, solo de creación: si es `true`, crea siete
+  `planned_start` y `planned_end` (YYYY-MM-DD; fin no anterior al inicio),
+  `stakeholder_ids` (lista de enteros de `partes_interesadas` que participan en
+  el proyecto, 8.3.2; sustituye el conjunto, `[]` lo vacía, omitirlo lo conserva;
+  un id desconocido se rechaza con `El campo «stakeholder_ids» no corresponde a
+  ninguna parte interesada.` y no se guarda nada) y `stakeholder_participation`
+  (texto único sobre cómo participan, `null` lo quita). Ambos cambian mientras
+  el proyecto está en `borrador`, `planificado` o `en_curso`; un proyecto
+  completado o cancelado los conserva de solo lectura. `starter_stages` es booleano, solo de creación: si es `true`, crea siete
   etapas editables con el responsable del proyecto; si se omite, no crea ninguna.
-- Lecturas devuelven `process_ids`, `state` y `cancellation_reason`. `state`
+- Lecturas devuelven `process_ids`, `stakeholder_ids`, `stakeholder_participation`,
+  `state` y `cancellation_reason`. `state`
   es de solo lectura y empieza en `borrador`. Filtros: `state` (`borrador`,
   `planificado`, `en_curso`, `completado`, `cancelado`), `owner_id`, `customer_id`.
   La etiqueta devuelta para `en_curso` es `en curso`. Planificar, iniciar y
@@ -289,7 +296,10 @@ Diseño y desarrollo (8.3.1–8.3.6):
 - `design_outputs` (8.3.5): obligatorios `project_id`, `kind`, `text` y
   `acceptance_criteria` no vacíos. `kind`: `specification` (especificación),
   `drawing` (plano o dibujo), `procedure_instruction` (procedimiento o instrucción),
-  `prototype_sample` (prototipo o muestra), `software`, `other` (otro).
+  `prototype_sample` (prototipo o muestra), `software`,
+  `intended_use_information` (información para el uso previsto, que pasa por
+  versiones, criterios de aceptación y aprobación como los demás tipos), `other`
+  (otro). Las lecturas devuelven la etiqueta en español.
 - Ambos módulos admiten `revision_id` opcional: identificador de una revisión
   exacta de documento controlado, no del documento. Una nueva cita exige una
   revisión legible por el actor y en estado `aprobado` o `vigente`; se rechazan

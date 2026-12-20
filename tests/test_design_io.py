@@ -27,7 +27,8 @@ INPUT_TYPES = {
 OUTPUT_TYPES = {
     'specification': 'especificación', 'drawing': 'plano o dibujo',
     'procedure_instruction': 'procedimiento o instrucción',
-    'prototype_sample': 'prototipo o muestra', 'software': 'software', 'other': 'otro',
+    'prototype_sample': 'prototipo o muestra', 'software': 'software',
+    'intended_use_information': 'información para el uso previsto', 'other': 'otro',
 }
 INPUT = dict(kind='functional_performance', text='Needs <A> & B')
 OUTPUT = dict(kind='specification', text='Drawing <A> & B',

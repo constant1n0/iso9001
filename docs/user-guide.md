@@ -41,6 +41,7 @@ Installation and server administration are in the
 - [Management review](#management-review)
 - [Measuring equipment and calibrations](#measuring-equipment-and-calibrations)
 - [Leadership evidence and awareness sessions](#leadership-evidence-and-awareness-sessions)
+- [Design and development](#design-and-development)
 - [Other registers](#other-registers)
 - [Reports and e-mail notifications](#reports-and-e-mail-notifications)
 - [Glossary](#glossary)
@@ -931,8 +932,17 @@ they are edited.
   it has passed, whether the party is relevant or not) and the needs and
   expectations. The dashboard links the list filtered to the parties overdue
   for review.
-- **A party's page** shows its identification and its texts.
-- A risk or an opportunity can cite its **Parte interesada**.
+- **A party's page** shows its identification and its texts. Users who may
+  read design and development also see the section **Proyectos de diseño que
+  la citan** (design projects citing it, 8.3.2), with a link and the state of
+  each project, or **Ningún proyecto de diseño cita esta parte.**; other users
+  do not see it.
+- A risk or an opportunity can cite its **Parte interesada**, and so can a
+  design project (see [Design and development](#design-and-development)). A
+  party that a design project cites cannot be deleted: **No se puede eliminar
+  una parte interesada que citan proyectos de diseño: quita la cita de los
+  proyectos que aún se pueden editar; los proyectos completados o cancelados la
+  conservan como evidencia.**
 
 ### Requirements of the interested party (4.2 c)
 
@@ -1876,6 +1886,47 @@ is closed; earlier sessions cite none. An unknown role is refused (**El campo
 shows **Sin roles citados.**; the role's page shows, for each person who holds
 it, the latest closed session citing it that they attended (see [Roles and
 responsibilities](#roles-and-responsibilities)).
+
+## Design and development
+
+**Diseño y desarrollo** (design and development, `/diseno/`, clause 8.3) records
+design projects. Every role reads; administrators and auditors maintain
+projects, stages, inputs, outputs and planned controls. Approving outputs,
+authorizing changes and closing a project are decisions of an administrator
+other than the project owner, on the web only.
+
+Press **Nuevo proyecto** and fill in **Título** and **Producto o servicio que
+se diseña** (both required), **Responsable** (an active person, required) and,
+optionally, **Cliente**, **Procesos vinculados**, **Inicio previsto** and
+**Fin previsto**. Two optional fields record who takes part in the design
+(clause 8.3.2):
+
+- **Partes interesadas que participan**: the interested parties of the
+  register of clause 4.2 (see [Interested parties](#interested-parties)) that
+  take part in the project. Several can be chosen.
+- **Participación de las partes interesadas**: one free text for the whole
+  project on how they take part, not one text per party.
+
+Both can be changed or cleared while the project is in **borrador**,
+**planificado** or **en curso**, like its other fields; a completed or
+cancelled project keeps them as read-only evidence. The project's page links
+every cited party, and each party's page lists the projects citing it. A draft
+project that is deleted takes its citations with it. A party that a project
+cites cannot be deleted: **No se puede eliminar una parte interesada que citan
+proyectos de diseño: quita la cita de los proyectos que aún se pueden editar;
+los proyectos completados o cancelados la conservan como evidencia.**
+
+The outputs of a project (clause 8.3.5) have a type: **especificación**,
+**plano o dibujo**, **procedimiento o instrucción**, **prototipo o muestra**,
+**software**, **información para el uso previsto** (the information that the
+product or service needs to be used as intended), or **otro**. They all need
+acceptance criteria and go through versions and independent approval in the
+same way; **información para el uso previsto** is not treated differently.
+
+MCP agents can read, create and update projects with the `design_projects`
+module, including `stakeholder_ids` and `stakeholder_participation`, and
+outputs with `design_outputs` (see [`mcp.md`](mcp.md)); MCP never deletes,
+approves, authorizes or completes.
 
 ## Other registers
 
