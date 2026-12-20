@@ -146,6 +146,69 @@ class ServiceTests(Parties, DesignCase):
             "El campo «stakeholder_participation» debe ser texto.")
         self.assertEqual([party], db.session.get(DesignProject, row.id).stakeholder_ids)
 
+    def test_a_rejected_mixed_update_changes_nothing(self) -> None:
+        """Regression probe: valid fields beside a bad party list are not half-applied."""
+        party = self.party()
+        row = self.create(stakeholder_ids=[party], stakeholder_participation="A")
+        for value, message in (([party, 999], UNKNOWN), ([party, True], LIST_MESSAGE),
+                               ([party, 2 ** 31], UNKNOWN), ([party, 2 ** 70], UNKNOWN)):
+            with self.subTest(value=value):
+                self.reject(lambda: self.design.projects.update(db.session, self.who, row.id, {
+                    "title": "Nuevo", "stakeholder_participation": "B",
+                    "stakeholder_ids": value}), message)
+        db.session.expire_all()
+        stored = db.session.get(DesignProject, row.id)
+        self.assertEqual((PROJECT["title"], "A", [party], 1), (
+            stored.title, stored.stakeholder_participation, stored.stakeholder_ids, links()))
+        self.assertEqual(["create"], [r.action for r in self.audit_rows()])
+
+    def test_a_completed_project_refuses_before_judging_the_party_ids(self) -> None:
+        """Regression probe: the read-only check runs before the unknown-id check."""
+        party = self.party()
+        row = self.create(stakeholder_ids=[party], stakeholder_participation="A")
+        db.session.execute(text("UPDATE design_projects SET state = 'completado' WHERE id = :i"),
+                           {"i": row.id})
+        db.session.commit()
+        for data in ({"stakeholder_participation": None}, {"stakeholder_ids": []},
+                     {"stakeholder_ids": [999]}):
+            with self.subTest(data=data):
+                self.reject(lambda: self.design.projects.update(
+                    db.session, self.who, row.id, data),
+                    "Un proyecto completado es de solo lectura.")
+        db.session.expire_all()
+        stored = db.session.get(DesignProject, row.id)
+        self.assertEqual(([party], "A"), (stored.stakeholder_ids, stored.stakeholder_participation))
+
+    def test_the_participation_text_is_normalised(self) -> None:
+        """Regression probe: blank text is stored as NULL and CRLF as LF."""
+        row = self.create(stakeholder_participation="antes")
+        for value in ("   ", "", None):
+            with self.subTest(value=value):
+                self.design.projects.update(db.session, self.who, row.id, {
+                    "stakeholder_participation": "antes"})
+                updated = self.design.projects.update(db.session, self.who, row.id, {
+                    "stakeholder_participation": value})
+                db.session.commit()
+                self.assertIsNone(updated.stakeholder_participation)
+        updated = self.design.projects.update(db.session, self.who, row.id, {
+            "stakeholder_participation": "a\r\nb"})
+        db.session.commit()
+        self.assertEqual("a\nb", updated.stakeholder_participation)
+
+    def test_a_party_with_a_requirement_and_a_citation_reports_the_requirement_first(
+            self) -> None:
+        """Regression probe: the requirement check comes before the design check."""
+        party = self.party()
+        self.create(stakeholder_ids=[party])
+        db.session.execute(text(
+            "INSERT INTO stakeholder_requirements (stakeholder_id, requirement, addressed, "
+            "how_addressed) VALUES (:p, 'r', 1, 'h')"), {"p": party})
+        db.session.commit()
+        self.reject(lambda: stakeholders.delete(db.session, self.who, party),
+                    stakeholders.HAS_REQUIREMENTS, Conflict)
+        self.assertIsNotNone(db.session.get(ParteInteresada, party))
+        self.assertEqual(1, links())
+
     def test_lock_existing_refuses_an_id_no_party_has(self) -> None:
         party = self.party()
         self.assertEqual(party, stakeholders.lock_existing(
