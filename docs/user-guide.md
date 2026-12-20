@@ -1787,7 +1787,7 @@ registers change later.
 
 ### Actions (9.3.3)
 
-Under **Salidas: acciones** (outputs: actions), **+ Nueva acción** records a
+Under **Resultados: acciones** (results: actions), **+ Nueva acción** records a
 decision:
 
 - **Tipo**: **Oportunidad de mejora** (improvement opportunity), **Cambio en

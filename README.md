@@ -80,7 +80,7 @@ No enlazar imágenes hasta que existan en el repositorio. -->
 | Proveedores externos | 8.4, 9.1.3 | Criterios de selección, procesos afectados, aprobación por un administrador, evaluaciones puntuadas con la próxima evaluación, no conformidades vinculadas y PDF de proveedores aprobados |
 | Clientes, reclamaciones y satisfacción | 8.2, 9.1.2 | Registro de clientes con NIF y contacto; reclamaciones con respuesta, cierre, cancelación y reapertura, vínculo opcional a una no conformidad; encuestas vinculadas al cliente, con tipo y canal |
 | Revisión por la dirección | 9.3 | Entradas tomadas de los registros, conclusiones, acciones y acta en PDF |
-| Mejoras | 10.1, 10.3 | Origen y registro vinculado, responsable, beneficio esperado, aprobación, fecha real de implantación y revisión independiente de la eficacia; transiciones solo desde la web |
+| Mejoras | 10.1 (10.1 y 10.3 en 2015) | Origen y registro vinculado, responsable, beneficio esperado, aprobación, fecha real de implantación y revisión independiente de la eficacia; transiciones solo desde la web |
 | Informes y notificaciones | 9.1 | PDF de los registros, informe mensual de calidad y avisos programados por correo electrónico |
 
 **Otros registros**, anteriores a los módulos de la tabla: recursos de

@@ -81,7 +81,7 @@ an agent can never delete anything.
   transitions are web-only; MCP creates and updates ordinary fields.
 - **Management review** (9.3): inputs drawn from the registers, conclusions,
   actions and the minutes PDF.
-- **Improvements** (10.1, 10.3): origin links, owner, expected benefit,
+- **Improvements** (10.1; 10.1 and 10.3 in 2015): origin links, owner, expected benefit,
   approval, actual implementation date and independent effectiveness review.
   Every role can record and edit; lifecycle transitions are web-only.
 - **Earlier registers**: training resources (7.1), training (7.2) and audit

@@ -17,6 +17,7 @@ from datetime import date
 from mcp_support import ADMIN, AUDITOR, OPERATIVO, McpDbCase, mcp_actor
 from sqlalchemy import func, select
 from test_management_review_screens import BASE as REVIEW_BASE
+from test_management_review_screens import ROUTES as REVIEW_ROUTES
 from test_management_review_screens import ReviewScreensBase
 from test_customer_orders import OrderCase
 from test_nonconformity_service import ServiceBase, actor, errors
@@ -634,6 +635,14 @@ class ReviewActionsLabelTestCase(ReviewScreensBase):
         page = self.html(f"{REVIEW_BASE}/acciones")
         self.assertIn("Cláusula 9.3.3 · Resultados de la revisión", page)
         self.assertNotIn("Salidas de la revisión", page)
+
+    def test_a_review_page_and_its_pdf_call_the_actions_results(self) -> None:
+        self.login(ADMIN)
+        rid = self.review()
+        for html in (self.html(f"{REVIEW_BASE}/{rid}"),
+                     self.pdf_html(f"{REVIEW_BASE}/{rid}/pdf", REVIEW_ROUTES)):
+            self.assertIn("Resultados: acciones (9.3.3)", html)
+            self.assertNotIn("Salidas:", html)
 
 
 if __name__ == "__main__":

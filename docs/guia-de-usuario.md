@@ -2888,7 +2888,7 @@ mensual no incluye este resumen.
 
 ### Acciones (9.3.3)
 
-En **Salidas: acciones**, **+ Nueva acción** registra una decisión:
+En **Resultados: acciones**, **+ Nueva acción** registra una decisión:
 
 - **Tipo**: **Oportunidad de mejora**, **Cambio en el SGC** o **Necesidad de
   recursos**;
