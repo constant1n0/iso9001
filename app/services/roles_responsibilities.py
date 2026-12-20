@@ -71,6 +71,7 @@ HAS_SUBORDINATES = (
     "cambia antes a quién reportan."
 )
 REPORTS_TO_ITSELF = "Un rol no puede reportar a sí mismo."
+UNKNOWN_ROLE = "El campo «{key}» no corresponde a ningún rol."  # the id names no stored role
 REPORTING_CYCLE = (
     "La línea de reporte no puede formar un ciclo: ese rol ya reporta, "
     "directa o indirectamente, a este."
@@ -82,7 +83,7 @@ def _role_exists(session: Session, key: str, value: int | None, current: int | N
     if value is None or value == current:
         return
     if not people.is_db_id(value) or session.get(RolResponsabilidad, value) is None:
-        raise ValidationError(f"El campo «{key}» no corresponde a ningún rol.")
+        raise ValidationError(UNKNOWN_ROLE.format(key=key))
 
 
 def _top_management(data, key):
@@ -187,8 +188,8 @@ def _in_use(session: Session, rol_id: int) -> bool:
 def lock_existing(session: Session, key: str, rol_id: Any) -> RolResponsabilidad:
     """The role ``rol_id`` read afresh under a key-share lock, for a new citation of it.
 
-    Raises ``ValidationError`` (the message of ``_role_exists``) when no such
-    role is stored, also when a concurrent delete has just committed.
+    Raises ``ValidationError`` with ``UNKNOWN_ROLE``, as ``_role_exists`` does, when
+    no such role is stored, also when a concurrent delete has just committed.
     """
     found = None
     if people.is_db_id(rol_id):
@@ -196,7 +197,7 @@ def lock_existing(session: Session, key: str, rol_id: Any) -> RolResponsabilidad
             RolResponsabilidad.id_rol == rol_id).with_for_update(key_share=True)
             .execution_options(populate_existing=True))
     if found is None:
-        raise ValidationError(f"El campo «{key}» no corresponde a ningún rol.")
+        raise ValidationError(UNKNOWN_ROLE.format(key=key))
     return found
 
 

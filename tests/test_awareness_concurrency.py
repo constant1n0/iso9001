@@ -12,12 +12,13 @@ from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app.extensions import db
-from app.models import AuditLog, Person, RolResponsabilidad, awareness_roles
-from app.services import audit
+from app.models import AuditLog, Person, RolResponsabilidad, awareness_roles, cambio_roles
+from app.services import audit, qms_changes
 from app.services import roles_responsibilities as rr
 from app.services.errors import Conflict, ValidationError
 from test_awareness import ADMIN, RESULT, VALID, service
 from test_equipment_concurrency import _worker_backend
+from test_qms_changes import CHANGE, TODAY as CHANGE_DAY
 
 URI = os.environ.get('TEST_POSTGRES_URI')
 
@@ -104,7 +105,8 @@ class AwarenessConcurrency(unittest.TestCase):
 
 @unittest.skipUnless(URI or os.environ.get('CI'), 'TEST_POSTGRES_URI is not set')
 class RoleCitationConcurrency(unittest.TestCase):
-    """A role delete and a new citation of that role never end in a raw foreign-key error."""
+    """A role delete and a new citation of that role, by an awareness session or a QMS
+    change, never end in a raw foreign-key error."""
 
     def setUp(self):
         self.assertTrue(URI, 'CI must provide TEST_POSTGRES_URI')
@@ -127,6 +129,8 @@ class RoleCitationConcurrency(unittest.TestCase):
             connection.execute(RolResponsabilidad.__table__.insert().values(id_rol=1, rol='Calidad'))
         with Session(self.engine) as session:
             service().create(session, ADMIN, VALID)
+            qms_changes.changes.create(session, ADMIN, CHANGE | {'responsable_id': 1},
+                                       today=CHANGE_DAY)
             session.commit()
 
     def race(self, holder_write, worker_write):
@@ -184,10 +188,14 @@ class RoleCitationConcurrency(unittest.TestCase):
         self.assertFalse(thread.is_alive())
         return outcome.get(timeout=1)
 
-    def stored(self):
+    def stored(self, links=awareness_roles):
         with Session(self.engine) as session:
             return tuple(session.scalar(select(func.count()).select_from(table))
-                         for table in (RolResponsabilidad.__table__, awareness_roles))
+                         for table in (RolResponsabilidad.__table__, links))
+
+    @staticmethod
+    def cite_in_change(session):
+        qms_changes.changes.update(session, ADMIN, 1, {'roles': [1]}, today=CHANGE_DAY)
 
     def test_a_delete_that_commits_first_leaves_the_citation_refused_clearly(self):
         failure = self.race(lambda s: rr.delete(s, ADMIN, 1),
@@ -202,3 +210,15 @@ class RoleCitationConcurrency(unittest.TestCase):
         self.assertIsInstance(failure, Conflict, failure)
         self.assertEqual(rr.CITED_AS_EVIDENCE, failure.message)
         self.assertEqual((1, 1), self.stored())  # the role stays with its citation
+
+    def test_a_delete_that_commits_first_leaves_a_change_citation_refused_clearly(self):
+        failure = self.race(lambda s: rr.delete(s, ADMIN, 1), self.cite_in_change)
+        self.assertIsInstance(failure, Conflict, failure)
+        self.assertEqual(qms_changes.WRITE_CONFLICT, failure.message)
+        self.assertEqual((0, 0), self.stored(cambio_roles))  # the role is gone, nothing cited
+
+    def test_a_change_citation_that_commits_first_leaves_the_delete_refused(self):
+        failure = self.race(self.cite_in_change, lambda s: rr.delete(s, ADMIN, 1))
+        self.assertIsInstance(failure, Conflict, failure)
+        self.assertEqual(rr.CITED_AS_EVIDENCE, failure.message)
+        self.assertEqual((1, 1), self.stored(cambio_roles))  # the role stays with its citation
