@@ -34,7 +34,9 @@ al control de versiones.
 ## Requisitos
 
 - **Python 3.11**, la versión con la que se prueba en la integración continua
-  (`requirements.txt` fija la versión exacta de cada paquete).
+  (`requirements.txt` fija la versión exacta de cada paquete). El servidor de
+  producción, con Ubuntu 26.04, usa Python 3.14, el Python del sistema; cada
+  versión fijada tiene paquetes binarios (*wheels*) para Python 3.11 y 3.14.
 - **PostgreSQL**. La integración continua y producción usan PostgreSQL 17. Las
   migraciones usan DDL exclusivo de PostgreSQL, por lo que no se admite ninguna
   otra base de datos.
@@ -507,6 +509,18 @@ ejecutando y `<new>`, el commit que se despliega.
 4. **Dependencias**, cuando `requirements.txt` ha cambiado:
 
    ```bash
+   venv/bin/pip install -r requirements.txt
+   venv/bin/pip check
+   ```
+
+   El entorno virtual depende del intérprete con el que se creó. Si una
+   actualización del sistema operativo retira esa versión de Python, los
+   servicios no arrancan (`status=203/EXEC` en el journal, porque falta
+   `venv/bin/gunicorn`). En ese caso, vuelva a crear el entorno con el Python
+   del sistema antes de instalar las dependencias:
+
+   ```bash
+   python3 -m venv --clear venv
    venv/bin/pip install -r requirements.txt
    venv/bin/pip check
    ```
