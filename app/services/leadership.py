@@ -14,7 +14,7 @@ from sqlalchemy import false, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from ..models import (
-    LEADERSHIP_SUBCLAUSES, CommunicationLog, LeadershipAnnulment, LeadershipEvidence,
+    LEADERSHIP_LABELS, LEADERSHIP_SUBCLAUSES, CommunicationLog, LeadershipAnnulment, LeadershipEvidence,
     ObjetivoCalidad, Person, RevisionDireccion, RoleEnum, RolResponsabilidad, persona_roles,
 )
 from . import audit, communication, crud, fields, people, policy
@@ -33,10 +33,15 @@ LINKS = {
 }
 
 
+def clause_label(code):
+    """Display text of a stored item code: the item's wording, or the code itself."""
+    return LEADERSHIP_LABELS.get(code, code)
+
+
 def _subclause(data, key):
     value = fields.text(data, key, required=True)
     if value not in LEADERSHIP_SUBCLAUSES:
-        raise ValidationError('El apartado debe ser 5.1.1 a–j o 5.1.2 a–c.')
+        raise ValidationError('El apartado debe ser 5.1.1 a–j, 5.1.1 cultura o 5.1.2 a–c.')
     return value
 
 
@@ -178,7 +183,7 @@ def annul(session, actor, record_id, reason):
 
 
 def coverage(session, actor):
-    """All thirteen subclauses; latest by evidence date, then insertion id."""
+    """Every code in LEADERSHIP_SUBCLAUSES; latest by evidence date, then insertion id."""
     by_clause = {code: [] for code in LEADERSHIP_SUBCLAUSES}
     for row in list_(session, actor):
         if row.annulment is None:

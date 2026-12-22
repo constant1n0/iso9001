@@ -6,7 +6,7 @@
 {% if not row.annulment and can('delete', 'leadership') %}<a class="btn" href="{{ url_for('leadership.annul_evidence', evidence_id=row.id) }}">Anular evidencia</a>{% endif %}
 {% endcall %}
 <article class="card"><div class="card__body">
-<p>{{ row.date.strftime('%d/%m/%Y') }} · {{ row.subclause }} · <a href="{{ url_for('people.show_person', person_id=row.person_id) }}">{{ row.person.nombre }}</a></p>
+<p>{{ row.date.strftime('%d/%m/%Y') }} · {{ label(row.subclause) }} · <a href="{{ url_for('people.show_person', person_id=row.person_id) }}">{{ row.person.nombre }}</a></p>
 <p class="card__text">{{ row.description }}</p>
 {% if row.reference %}<h2>Documento o referencia</h2><p class="card__text">{{ row.reference }}</p>{% endif %}
 {% if row.annulment %}<h2>Anulada</h2><p class="card__text">{{ row.annulment.reason }}</p><p>{{ row.annulment.created_at }} · Usuario #{{ row.annulment.created_by_id or '—' }}</p>{% endif %}

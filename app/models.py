@@ -2342,9 +2342,15 @@ class CommunicationLog(RecordMetadataMixin, db.Model):
         return sorted(row.id_interesado for row in self.stakeholders)
 
 
+# The 2026 text adds an item on quality culture and ethical behaviour whose
+# final lettering is not known yet, so it is stored under a descriptive code.
+LEADERSHIP_CULTURE = '5.1.1 cultura'
 LEADERSHIP_SUBCLAUSES = tuple(
-    [f'5.1.1 {letter}' for letter in 'abcdefghij'] +
+    [f'5.1.1 {letter}' for letter in 'abcdefghij'] + [LEADERSHIP_CULTURE] +
     [f'5.1.2 {letter}' for letter in 'abc'])
+LEADERSHIP_LABELS = {
+    LEADERSHIP_CULTURE: 'Promover la cultura de la calidad y el comportamiento ético',
+}
 
 # Reuse the communication citation schema, including its legacy source-column
 # name (communication_id); here that source points to leadership evidence.
@@ -2373,7 +2379,7 @@ class LeadershipEvidence(RecordMetadataMixin, db.Model):
     person_id = db.Column(db.Integer, db.ForeignKey('personas.id',
         name='fk_leadership_evidence_person', ondelete='RESTRICT', onupdate='RESTRICT'),
         nullable=False, index=True)
-    subclause = db.Column(db.String(10), nullable=False)
+    subclause = db.Column(db.String(20), nullable=False)
     description = db.Column(db.Text, nullable=False)
     reference = db.Column(db.Text)
     person = db.relationship('Person')
@@ -2856,7 +2862,7 @@ class AwarenessSession(RecordMetadataMixin, db.Model):
 
     __tablename__ = 'awareness_sessions'
     __table_args__ = (
-        db.CheckConstraint('topic_a OR topic_b OR topic_c OR topic_d',
+        db.CheckConstraint('topic_a OR topic_b OR topic_c OR topic_d OR topic_culture',
                            name='ck_awareness_sessions_topics'),
         db.CheckConstraint("state = 'borrador' OR (evidence IS NOT NULL AND trim(evidence) <> '')",
                            name='ck_awareness_sessions_evidence'),
@@ -2873,6 +2879,8 @@ class AwarenessSession(RecordMetadataMixin, db.Model):
     topic_b = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     topic_c = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     topic_d = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Added by the 2026 text, whose lettering is unknown, so the name has no letter.
+    topic_culture = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     evidence = db.Column(db.Text)
     state = db.Column(text_enum(AwarenessState, 'ck_awareness_sessions_state'),
                       nullable=False, default=AwarenessState.borrador, server_default='borrador')

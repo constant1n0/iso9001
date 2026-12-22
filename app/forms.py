@@ -19,7 +19,7 @@ from decimal import Decimal
 from markupsafe import Markup
 
 from .models import (
-    AwarenessMethod, AwarenessResult, LEADERSHIP_SUBCLAUSES,
+    AwarenessMethod, AwarenessResult, LEADERSHIP_LABELS, LEADERSHIP_SUBCLAUSES,
     IndicadorSatisfaccion, SentidoMetaSatisfaccion,
     CATEGORIAS_POR_TIPO, CHANGE_LINKS, ESCALA_MAX, ESCALA_MIN, CanalContacto, CompetenceEvaluation,
     CompetenceType, DecisionOportunidad, DocumentCategory, EfectoCuestion, EficaciaAccion,
@@ -679,6 +679,7 @@ class AwarenessForm(BaseForm):
     topic_b = BooleanField('b) Los objetivos de la calidad pertinentes')
     topic_c = BooleanField('c) Su contribución a la eficacia del SGC, incluidos los beneficios de una mejora del desempeño')
     topic_d = BooleanField('d) Las implicaciones de no cumplir los requisitos del SGC')
+    topic_culture = BooleanField('Cultura de la calidad y comportamiento ético')
     attendee_ids = SelectMultipleField('Asistentes', coerce=int, choices=[], validators=[DataRequired()])
     revision_ids = SelectMultipleField('Revisiones documentales tratadas (opcional)', coerce=int, choices=[])
     evidence = TextAreaField('Evidencia o referencia (obligatoria para cerrar)')
@@ -1191,7 +1192,8 @@ class LeadershipForm(BaseForm):
     date = DateField('Fecha de evidencia', validators=[DataRequired()])
     person_id = SelectField('Persona de alta dirección', coerce=optional_id,
                             choices=[], validators=[DataRequired()])
-    subclause = SelectField('Apartado', choices=[(code, code) for code in LEADERSHIP_SUBCLAUSES])
+    subclause = SelectField('Apartado', choices=[(code, LEADERSHIP_LABELS.get(code, code))
+                                                 for code in LEADERSHIP_SUBCLAUSES])
     description = TextAreaField('Descripción', validators=[DataRequired()])
     reference = TextAreaField('Documento o referencia (opcional)')
     review_ids = SelectMultipleField('Revisiones por la dirección citadas', coerce=int, choices=[])

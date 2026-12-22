@@ -222,8 +222,8 @@ class IndependentMcp(McpDbCase):
         self.prepare_leadership()
         for change, message in (({'date': (local_today() + timedelta(days=1)).isoformat()},
                                  'La fecha de evidencia no puede ser futura.'),
-                                ({'subclause': '5.1.1 k'}, 'El apartado debe ser 5.1.1 a–j o 5.1.2 a–c.'),
-                                ({'subclause': '5.1.2 d'}, 'El apartado debe ser 5.1.1 a–j o 5.1.2 a–c.'),
+                                ({'subclause': '5.1.1 k'}, 'El apartado debe ser 5.1.1 a–j, 5.1.1 cultura o 5.1.2 a–c.'),
+                                ({'subclause': '5.1.2 d'}, 'El apartado debe ser 5.1.1 a–j, 5.1.1 cultura o 5.1.2 a–c.'),
                                 ({'person_id': 0}, 'El campo «person_id» no corresponde a ninguna persona.'),
                                 ({'description': ''}, 'El campo «description» es obligatorio.'),
                                 ({'annulled': True}, 'Campos no permitidos: annulled.')):
@@ -256,6 +256,6 @@ class IndependentMcp(McpDbCase):
             self.assertTrue(result.structured_content['annulled'])
             self.assertEqual('Duplicate', result.structured_content['annulment']['reason'])
         rows = leadership.coverage(db.session, self.cli())
-        self.assertEqual(13, len(rows))
+        self.assertEqual(14, len(rows))
         self.assertTrue(all(count == 0 and latest is None for code, count, latest in rows))
         self.assertEqual(before, hashes())

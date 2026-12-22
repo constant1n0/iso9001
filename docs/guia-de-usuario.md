@@ -70,7 +70,8 @@ administradores y auditores registran evidencias, también mediante MCP.
 2. En **Liderazgo → Alta dirección**, comprueba las personas activas que desempeñan
    al menos uno de esos roles. Las personas desactivadas no aparecen.
 3. Pulsa **Registrar evidencia** e indica fecha no futura, persona de alta dirección,
-   apartado **5.1.1 a–j** o **5.1.2 a–c** y descripción. Puedes añadir **Documento o
+   apartado **5.1.1 a–j**, **Promover la cultura de la calidad y el comportamiento
+   ético** (5.1.1, sin letra) o **5.1.2 a–c** y descripción. Puedes añadir **Documento o
    referencia (opcional)** y cualquier número de citas a revisiones por la dirección,
    comunicaciones realizadas y objetivos de calidad existentes. La referencia es
    texto, como en los registros de ejecución: no sube ni sustituye un archivo.
@@ -89,7 +90,7 @@ puede **Anular evidencia**, con motivo obligatorio. La anulación tampoco se mod
 el original y el motivo permanecen visibles. Cada alta y anulación deja auditoría
 con el usuario y el canal de registro.
 
-**Cobertura por apartado** muestra los trece apartados, su número de evidencias
+**Cobertura por apartado** muestra los catorce apartados (el de cultura de la calidad y comportamiento ético, entre 5.1.1 j y 5.1.2 a), su número de evidencias
 no anuladas y la última por fecha (en empate, la última registrada). No es una
 declaración automática de cumplimiento. La lista filtra por apartado y persona;
 los valores desconocidos no filtran. Las revisiones citadas conservan sus propios
@@ -1274,7 +1275,9 @@ conserva autoría y auditoría, también los resultados de los asistentes.
 1. Pulse **+ Nueva sesión**, indique fecha y **Impartida por** (persona activa).
 2. Marque al menos un tema de la lista fija: a) política de la calidad;
    b) objetivos pertinentes; c) contribución a la eficacia del SGC y beneficios
-   de mejorar el desempeño; d) implicaciones de incumplir sus requisitos.
+   de mejorar el desempeño; d) implicaciones de incumplir sus requisitos; y
+   cultura de la calidad y comportamiento ético (sin letra). Las sesiones
+   anteriores no tienen marcado este último tema.
 3. Seleccione al menos un asistente activo y, opcionalmente, revisiones
    documentales exactas. Se admite cualquier revisión existente; a diferencia de
    las nuevas confirmaciones de lectura documental, no exige vigencia. Sus

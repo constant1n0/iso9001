@@ -7,6 +7,8 @@ are skipped when the variable is absent. The database is wiped.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import unittest
 from datetime import date
@@ -18,7 +20,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from flask_migrate import downgrade, upgrade
 from sqlalchemy import create_engine, inspect, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError
 
 from app.extensions import db
 
@@ -162,6 +164,76 @@ class MigrationsTestCase(unittest.TestCase):
                 connection.execute(text("UPDATE auditorias SET objetivos = 'Verificar compras'"))
             downgrade(directory=MIGRATIONS_DIR, revision='b7d9f1a3c5e8')
             self.assertEqual(before, self._rows('SELECT * FROM auditorias'))
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
+    def test_quality_culture_upgrade_keeps_records_accepts_the_new_values_and_refuses_lossy_downgrade(self):
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='c8e0a2b4d6f1')
+            with db.engine.begin() as connection:
+                connection.execute(text("INSERT INTO personas (nombre) VALUES ('Leader')"))
+                connection.execute(text("INSERT INTO leadership_evidence (date, person_id, subclause, description) "
+                                        "VALUES ('2020-01-02', 1, '5.1.1 a', 'Minutes')"))
+                connection.execute(text("INSERT INTO awareness_sessions (fecha, presenter_id, topic_a, topic_d) "
+                                        "VALUES ('2020-01-02', 1, true, true)"))
+            sessions = self._rows('SELECT * FROM awareness_sessions')
+            evidence = self._rows('SELECT * FROM leadership_evidence')
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+            columns = {c['name']: c for c in inspect(db.engine).get_columns('awareness_sessions')}
+            self.assertFalse(columns['topic_culture']['nullable'])
+            self.assertEqual(20, {c['name']: c for c in inspect(db.engine).get_columns(
+                'leadership_evidence')}['subclause']['type'].length)
+            # Existing records are untouched: the new topic is false and nothing is backfilled.
+            self.assertEqual([row + (False,) for row in sessions],
+                             self._rows('SELECT * FROM awareness_sessions'))
+            self.assertEqual([(False,)], self._rows('SELECT topic_culture FROM awareness_sessions'))
+            self.assertEqual(evidence, self._rows('SELECT * FROM leadership_evidence'))
+            insert_session = "INSERT INTO awareness_sessions (fecha, presenter_id, {}) VALUES ('2020-02-01', 1, {})"
+            with db.engine.begin() as connection:
+                connection.execute(text(insert_session.format('topic_culture', 'true')))
+                connection.execute(text("INSERT INTO leadership_evidence (date, person_id, subclause, description) "
+                                        "VALUES ('2020-02-01', 1, '5.1.1 cultura', 'Ethics')"))
+            for sql in (insert_session.format('topic_a', 'false'),
+                        "INSERT INTO leadership_evidence (date, person_id, subclause, description) "
+                        "VALUES ('2020-02-01', 1, '5.1.1 k', 'x')",
+                        "INSERT INTO leadership_evidence (date, person_id, subclause, description) "
+                        "VALUES ('2020-02-01', 1, '5.1.1 Cultura', 'x')"):
+                with self.subTest(sql=sql), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(sql))
+            # The downgrade refuses while any row uses a new value, and then changes nothing.
+            # Flask-Migrate logs the migration's RuntimeError to stderr and exits with 1.
+            with contextlib.redirect_stderr(io.StringIO()) as stderr, \
+                    self.assertRaises(SystemExit) as exited:
+                downgrade(directory=MIGRATIONS_DIR, revision='c8e0a2b4d6f1')
+            self.assertEqual(1, exited.exception.code)
+            self.assertIn('Cannot downgrade', stderr.getvalue())
+            self.assertEqual([(False,), (True,)], self._rows('SELECT topic_culture FROM awareness_sessions ORDER BY id'))
+            self.assertEqual([], self._schema_differences())
+            with db.engine.begin() as connection:
+                connection.execute(text("DELETE FROM awareness_sessions WHERE id = 2"))
+            # Flask-Migrate logs the migration's RuntimeError to stderr and exits with 1.
+            with contextlib.redirect_stderr(io.StringIO()) as stderr, \
+                    self.assertRaises(SystemExit) as exited:
+                downgrade(directory=MIGRATIONS_DIR, revision='c8e0a2b4d6f1')
+            self.assertEqual(1, exited.exception.code)
+            self.assertIn('Cannot downgrade', stderr.getvalue())
+            with db.engine.begin() as connection:
+                connection.execute(text("DELETE FROM leadership_evidence WHERE id = 2"))
+            downgrade(directory=MIGRATIONS_DIR, revision='c8e0a2b4d6f1')
+            self.assertNotIn('topic_culture', {c['name'] for c in inspect(db.engine).get_columns('awareness_sessions')})
+            columns = {c['name']: c['type'] for c in inspect(db.engine).get_columns('leadership_evidence')}
+            self.assertEqual(10, columns['subclause'].length)
+            self.assertEqual(sessions, self._rows('SELECT * FROM awareness_sessions'))
+            self.assertEqual(evidence, self._rows('SELECT * FROM leadership_evidence'))
+            for sql in ("INSERT INTO leadership_evidence (date, person_id, subclause, description) "
+                        "VALUES ('2020-02-01', 1, '5.1.1 cultura', 'x')",
+                        "INSERT INTO awareness_sessions (fecha, presenter_id) VALUES ('2020-02-01', 1)"):
+                # The restored 10-character column refuses the new code before its CHECK does.
+                with self.subTest(sql=sql), self.assertRaises((IntegrityError, DataError)):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(sql))
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 

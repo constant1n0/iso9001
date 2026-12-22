@@ -87,7 +87,7 @@ con `write`. La anulación motivada es exclusiva del Administrador web.
 |---|---|
 | `date` | Obligatorio, YYYY-MM-DD no futura; fechas anteriores y repetidas permitidas |
 | `person_id` | Obligatorio; persona activa con un rol de alta dirección al registrar, comprobado bajo bloqueo |
-| `subclause` | Obligatorio; uno de `5.1.1 a`…`5.1.1 j`, `5.1.2 a`…`5.1.2 c` |
+| `subclause` | Obligatorio; uno de `5.1.1 a`…`5.1.1 j`, `5.1.1 cultura` («Promover la cultura de la calidad y el comportamiento ético», sin letra), `5.1.2 a`…`5.1.2 c` |
 | `description` | Texto no vacío obligatorio |
 | `reference` | Documento/adjunto como referencia textual opcional; no carga archivos |
 | `review_ids` | Lista opcional de ids existentes de `revisiones_direccion` |
@@ -772,9 +772,10 @@ Sesiones de sensibilización (cláusula 7.3):
 
 - `sensibilizacion`: obligatorios `fecha` (YYYY-MM-DD), `presenter_id` (persona
   activa al elegirla) y `attendee_ids` (lista no vacía de personas activas).
-  `topic_a`, `topic_b`, `topic_c`, `topic_d` son booleanos, falsos por defecto;
-  al menos uno debe ser verdadero. Representan política, objetivos, contribución
-  al SGC y consecuencias del incumplimiento, respectivamente.
+  `topic_a`, `topic_b`, `topic_c`, `topic_d`, `topic_culture` son booleanos, falsos por
+  defecto; al menos uno debe ser verdadero. Representan política, objetivos,
+  contribución al SGC, consecuencias del incumplimiento y cultura de la calidad
+  y comportamiento ético (sin letra), respectivamente.
 - `revision_ids` reemplaza las revisiones documentales exactas tratadas;
   admite cualquier revisión existente (a diferencia de las nuevas confirmaciones
   documentales, que exigen la vigente). `[]` las
