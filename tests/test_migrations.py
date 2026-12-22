@@ -2076,6 +2076,73 @@ class MigrationsTestCase(unittest.TestCase):
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 
+    def test_role_citations_upgrade_keeps_sessions_and_changes_and_downgrade_drops_the_tables(self):
+        from alembic.script import ScriptDirectory
+        scripts = ScriptDirectory(MIGRATIONS_DIR)
+        self.assertEqual(['b8d0f2a4c6e1'], scripts.get_heads())
+        self.assertEqual('a6c8e0b2d4f5', scripts.get_revision('b8d0f2a4c6e1').down_revision)
+        tables = {'awareness_roles': ('session_id', 'awareness_sessions'),
+                  'cambio_roles': ('cambio_id', 'cambios_sgc')}
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='a6c8e0b2d4f5')
+            self.assertFalse(set(tables) & set(inspect(db.engine).get_table_names()))
+            with db.engine.begin() as connection:
+                for statement in (
+                    "INSERT INTO personas (nombre) VALUES ('Ana')",
+                    "INSERT INTO roles_responsabilidades (rol) VALUES ('Calidad')",
+                    "INSERT INTO awareness_sessions (fecha, presenter_id, state, topic_a) "
+                    "VALUES ('2026-10-01', 1, 'borrador', true)",
+                    "INSERT INTO cambios_sgc (titulo, descripcion, origen, proposito, "
+                    "responsable_id, fecha_propuesta, estado) VALUES ('ERP', 'd', 'otro', 'p', "
+                    "1, '2026-10-01', 'propuesto')",
+                ):
+                    connection.execute(text(statement))
+            before = {name: self._rows(f'SELECT * FROM {name}') for name in (
+                'awareness_sessions', 'cambios_sgc', 'roles_responsabilidades')}
+            upgrade(directory=MIGRATIONS_DIR)
+            for name, rows in before.items():
+                self.assertEqual(rows, self._rows(f'SELECT * FROM {name}'), name)
+            inspector = inspect(db.engine)
+            for table, (parent_column, parent) in tables.items():
+                with self.subTest(table=table):
+                    self.assertEqual({parent_column, 'rol_id'},
+                                     {c['name'] for c in inspector.get_columns(table)})
+                    self.assertEqual(
+                        {parent_column, 'rol_id'},
+                        set(inspector.get_pk_constraint(table)['constrained_columns']))
+                    foreign_keys = {f['constrained_columns'][0]: (f['referred_table'],
+                                                                  f['options'].get('ondelete'))
+                                    for f in inspector.get_foreign_keys(table)}
+                    self.assertEqual({parent_column: (parent, 'RESTRICT'),
+                                      'rol_id': ('roles_responsabilidades', 'RESTRICT')},
+                                     foreign_keys)
+                    self.assertIn(f'ix_{table}_rol_id',
+                                  {i['name'] for i in inspector.get_indexes(table)})
+            self.assertEqual([], self._schema_differences())
+            with db.engine.begin() as connection:
+                connection.execute(text(
+                    "INSERT INTO awareness_roles (session_id, rol_id) VALUES (1, 1)"))
+                connection.execute(text(
+                    "INSERT INTO cambio_roles (cambio_id, rol_id) VALUES (1, 1)"))
+            for refused in (
+                "INSERT INTO awareness_roles (session_id, rol_id) VALUES (1, 1)",  # once
+                "INSERT INTO cambio_roles (cambio_id, rol_id) VALUES (1, 1)",
+                "INSERT INTO awareness_roles (session_id, rol_id) VALUES (1, 99)",  # unknown role
+                "INSERT INTO cambio_roles (cambio_id, rol_id) VALUES (99, 1)",  # unknown change
+                "DELETE FROM roles_responsabilidades",  # cited by both
+                "DELETE FROM awareness_sessions",
+                "DELETE FROM cambios_sgc",
+            ):
+                with self.subTest(refused=refused), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(refused))
+            downgrade(directory=MIGRATIONS_DIR, revision='a6c8e0b2d4f5')
+            self.assertFalse(set(tables) & set(inspect(db.engine).get_table_names()))
+            for name, rows in before.items():
+                self.assertEqual(rows, self._rows(f'SELECT * FROM {name}'), name)
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
     def test_organization_context_guards_its_links_and_downgrade(self) -> None:
         """OC-1 (c8f2a4e6b0d3): context issues, the parties' context fields, the risk link."""
         issues, parties, risks, opportunities = ("cuestiones_contexto", "partes_interesadas",

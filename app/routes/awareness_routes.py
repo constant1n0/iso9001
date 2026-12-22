@@ -12,10 +12,10 @@ from ..services.errors import ValidationError
 from ..utils.permissions import require_permission
 from ..utils.web_actor import current_actor
 from .auditoria_routes import committed
-from .people_routes import form_data, saved
+from .people_routes import all_roles, form_data, saved
 
 bp = Blueprint('awareness', __name__, url_prefix='/sensibilizacion')
-FORM_FIELDS = tuple(f.name for f in awareness.SPEC.fields) + ('attendee_ids', 'revision_ids')
+FORM_FIELDS = tuple(f.name for f in awareness.SPEC.fields) + ('attendee_ids', 'revision_ids', 'role_ids')
 RESULT_FIELDS = ('result', 'method', 'reinforcement_action')
 
 
@@ -55,6 +55,7 @@ def _form(row=None):
         DocumentRevision.numero).order_by(DocumentRevision.document_id, DocumentRevision.numero))
     form.revision_ids.choices = [(r.id, f'Documento n.º {r.document_id} · Revisión {r.numero} (id {r.id})')
                                  for r in revisions]
+    form.role_ids.choices = [(role.id_rol, role.rol) for role in all_roles(actor)]
     if request.method == 'GET' and row is None:
         form.fecha.data = local_today()
     return form

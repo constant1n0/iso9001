@@ -1001,6 +1001,13 @@ rol. Para añadir un rol, pulse **+ Nuevo rol** y rellene:
 - No se puede eliminar un rol que citan requisitos de competencia: **No se
   puede eliminar un rol que citan requisitos de competencia; elimínalos o
   asígnalos a otro rol antes.**
+- No se puede eliminar un rol que citan sesiones de sensibilización o cambios
+  en el SGC: **No se puede eliminar un rol que citan sesiones de sensibilización
+  o cambios del SGC: quita la cita de las sesiones en borrador y de los cambios
+  que aún se pueden editar; las sesiones cerradas y los demás cambios la
+  conservan como evidencia.** Las citas de una sesión cerrada, o de un cambio
+  implantado, con la eficacia revisada o cancelado, ya no se pueden quitar: ese
+  rol se conserva.
 - No se puede eliminar un rol al que reportan otros roles: **No se puede
   eliminar un rol al que reportan otros roles; cambia antes a quién
   reportan.** Las personas que desempeñan un rol eliminado simplemente lo
@@ -1014,8 +1021,21 @@ rol. Para añadir un rol, pulse **+ Nuevo rol** y rellene:
   el rol del que depende directamente hasta la cúspide; los **Roles que le
   reportan** directamente; las **Personas que lo desempeñan**, y su
   **Competencia requerida**, con el enlace **Ver en competencias**.
-- Cuando un rol tiene requisitos de competencia o roles que le reportan, su
-  página no muestra **Eliminar**.
+- Junto a cada persona que lo desempeña, quien puede consultar las sesiones de
+  sensibilización ve su **última sesión cerrada** que cita el rol y a la que
+  asistió (fecha con enlace y resultado, **Comprende** o **Requiere
+  refuerzo**), o **Pendiente** si no hay ninguna. La última es la de fecha más
+  reciente; en empates, la de mayor identificador. Los borradores, las
+  sesiones que citan otros roles y las sesiones que se impartieron sin asistir
+  no cuentan. El resultado de cada asistente es lo que acredita que entendió
+  las responsabilidades y las autoridades comunicadas.
+- Quien puede consultar los cambios en el SGC ve además la tarjeta **Cambios
+  del SGC que lo citan**, con el estado de cada cambio que lo incluye entre
+  sus **Roles afectados**; sin ninguno, **Ningún cambio del SGC cita este
+  rol.**
+- Cuando un rol tiene requisitos de competencia, roles que le reportan, o lo
+  citan sesiones de sensibilización o cambios en el SGC, su página no muestra
+  **Eliminar**.
 
 ### Personas
 
@@ -1287,6 +1307,13 @@ conserva autoría y auditoría, también los resultados de los asistentes.
    documentales exactas. Se admite cualquier revisión existente; a diferencia de
    las nuevas confirmaciones de lectura documental, no exige vigencia. Sus
    identificadores no dan acceso al texto.
+   Si la sesión comunicó las responsabilidades y las autoridades de uno o
+   varios roles (apartado 5.3), elíjalos en **Roles cuyas responsabilidades y
+   autoridades se comunicaron (opcional)**. Como las revisiones documentales,
+   los roles se pueden cambiar y quitar solo mientras la sesión es un
+   borrador, y quedan fijados al cerrarla; las sesiones anteriores no citan
+   ninguno. Un rol desconocido se rechaza (**El campo «role_ids» no
+   corresponde a ningún rol.**).
    Añada la evidencia o referencia, como un acta o una lista de asistencia.
 4. En la ficha, pulse **Registrar resultado** para cada asistente: **Comprende**
    o **Requiere refuerzo**, comprobado mediante **Pregunta**, **Cuestionario** u
@@ -1306,9 +1333,10 @@ Las confirmaciones de lectura existentes no se modifican ni obtienen esta foto.
 
 La lista permite filtrar por estado y persona que impartió la sesión; los
 valores desconocidos se ignoran. Las personas y revisiones citadas no se pueden
-eliminar; las personas desactivadas posteriormente conservan sus citas históricas.
-El registro no evalúa automáticamente la comprensión ni custodia los archivos
-referenciados.
+eliminar, ni los roles citados (véase [Roles y responsabilidades](#roles-y-responsabilidades));
+las personas desactivadas posteriormente conservan sus citas históricas.
+La ficha de la sesión muestra sus roles, o **Sin roles citados.** El registro
+no evalúa automáticamente la comprensión ni custodia los archivos referenciados.
 
 ### Estado por persona
 
@@ -2172,7 +2200,12 @@ Pulse **+ Nuevo cambio** y rellene:
 - **Fecha prevista de implantación** (opcional al proponerlo; aprobarlo la
   exige): nunca anterior a la fecha de propuesta;
 - **Procesos afectados** y **Documentos afectados** (solo los documentos que
-  el rol puede consultar).
+  el rol puede consultar);
+- **Roles afectados** (opcional): los roles del SGC a los que alcanza el
+  cambio (apartado 5.3). Siguen las mismas reglas que los procesos y los
+  documentos: se pueden cambiar mientras el cambio está propuesto o aprobado,
+  y un rol desconocido se rechaza (**Roles desconocidos en «roles»: …**). La
+  ficha del rol lista los cambios que lo citan.
 
 Un registro que da origen a un cambio no se puede eliminar; por ejemplo:
 **No se puede eliminar un riesgo al que se refieren cambios en el SGC.**
@@ -2200,7 +2233,7 @@ en un cambio propuesto o aprobado, muestra **Vencida**.
 | Estado | Qué se puede cambiar | Siguiente paso |
 |---|---|---|
 | **Propuesto** | Todo, con **Editar**, y sus tareas | Un administrador lo aprueba (**Aprobar**) o lo cancela |
-| **Aprobado** | El responsable, la fecha prevista, la comunicación, los procesos, los documentos y las tareas | Un administrador o un auditor registra la implantación (**Registrar la implantación**); un administrador puede cancelarlo |
+| **Aprobado** | El responsable, la fecha prevista, la comunicación, los procesos, los documentos, los roles y las tareas | Un administrador o un auditor registra la implantación (**Registrar la implantación**); un administrador puede cancelarlo |
 | **Implantado** | Nada | Un administrador o un auditor revisa la eficacia (**Revisar la eficacia**) |
 | **Eficacia revisada** | Nada | Estado final |
 | **Cancelado** | Nada | Estado final |
@@ -2243,7 +2276,7 @@ servidor MCP (véase [Agentes y tokens de API](#agentes-y-tokens-de-api)).
 - **La página del cambio** muestra el **Plan del cambio**, las
   **Consideraciones** de a) a d), los **Procesos afectados**, los
   **Documentos afectados** que el rol puede consultar (un usuario con rol
-  Operativo solo ve los vigentes), las **Tareas** y **Aprobación,
+  Operativo solo ve los vigentes), los **Roles afectados**, las **Tareas** y **Aprobación,
   implantación y eficacia**. El registro que origina el cambio se enlaza
   para los roles que pueden consultarlo; los demás ven **Registro
   vinculado**.
@@ -2272,7 +2305,7 @@ servidor MCP (véase [Agentes y tokens de API](#agentes-y-tokens-de-api)).
   - el título, el estado, el origen con su registro, el responsable y las
     fechas de propuesta y prevista;
   - la descripción, las consideraciones de a) a d) y la comunicación;
-  - los procesos y los documentos afectados, con la misma regla de
+  - los procesos, los documentos y los roles afectados, con la misma regla de
     visibilidad que la página;
   - las tareas: descripción, responsable, fecha límite (y si está vencida),
     estado, fecha de finalización y resultado;

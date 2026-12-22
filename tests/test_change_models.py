@@ -28,7 +28,7 @@ from test_nonconformity_service import ServiceBase
 from app.extensions import db
 from app.models import (
     Auditoria, CuestionContexto, Document, DocumentCategory, NoConformidad, Oportunidad,
-    Person, ProcesoOperacion, RevisionDireccion, Riesgo,
+    Person, ProcesoOperacion, RevisionDireccion, Riesgo, RolResponsabilidad,
 )
 
 POSTGRES_URI = os.environ.get("TEST_POSTGRES_URI")
@@ -243,7 +243,7 @@ class SchemaTestCase(unittest.TestCase):
         relationships = {rel.key: rel for rel in db.inspect(m.CambioSGC).relationships}
         self.assertEqual({"accion_revision", "no_conformidad", "auditoria", "riesgo",
                           "oportunidad", "cuestion", "responsable", "aprobado_por",
-                          "revisor_eficacia", "procesos", "documentos", "tareas"},
+                          "revisor_eficacia", "procesos", "documentos", "roles", "tareas"},
                          set(relationships))
         for name, rel in relationships.items():
             with self.subTest(relationship=name):
@@ -253,8 +253,10 @@ class SchemaTestCase(unittest.TestCase):
         self.assertEqual("all", relationships["tareas"].passive_deletes)
         change = m.CambioSGC(procesos=[ProcesoOperacion(id_proceso=3),
                                        ProcesoOperacion(id_proceso=1)],
-                             documentos=[Document(id=5)])
-        self.assertEqual(([1, 3], [5]), (change.proceso_ids, change.documento_ids))
+                             documentos=[Document(id=5)],
+                             roles=[RolResponsabilidad(id_rol=4), RolResponsabilidad(id_rol=2)])
+        self.assertEqual(([1, 3], [5], [2, 4]),
+                         (change.proceso_ids, change.documento_ids, change.rol_ids))
 
 
 class ConstraintCases:

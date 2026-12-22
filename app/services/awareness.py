@@ -5,6 +5,11 @@ Closing is web-only for every writer. Objectives in force means exactly estado
 activo (not deadline-based): copy id/title, target, unit and direction at close,
 only for topic b). There is no objective code in the existing model.
 
+Roles whose responsibilities and authorities the session communicated (5.3,
+``role_ids``) are optional and, like its document revisions, change only while
+it is a draft. ``role_communication`` gives each holder of a role the latest
+closed session citing it that they attended.
+
 The parent row serializes every write, including attendee/result changes, with
 fresh relationship reads after locking. Validation finishes before any mutation.
 Services flush and audit but never commit; adapters own the transaction.
@@ -19,9 +24,9 @@ from sqlalchemy import select
 
 from ..models import (
     AwarenessAttendee, AwarenessMethod, AwarenessResult, AwarenessSession, AwarenessState,
-    DocumentRevision, EstadoObjetivo, ObjetivoCalidad, Person,
+    DocumentRevision, EstadoObjetivo, ObjetivoCalidad, Person, RolResponsabilidad,
 )
-from . import audit, crud, fields, people, policy, read_confirmations
+from . import audit, crud, fields, people, policy, read_confirmations, roles_responsibilities
 from .attribution import stamp_created, stamp_updated
 from .errors import NotFound, PermissionDenied, ValidationError
 from .policy import Action, Resource
@@ -63,7 +68,7 @@ SPEC = crud.Spec(
     ),
     order_by=(AwarenessSession.fecha.desc(), AwarenessSession.id.desc()),
 )
-WRITABLE = SPEC.writable | {'attendee_ids', 'revision_ids', 'results'}
+WRITABLE = SPEC.writable | {'attendee_ids', 'revision_ids', 'role_ids', 'results'}
 REQUIRED = frozenset(f.name for f in SPEC.fields if f.required) | {'attendee_ids'}
 _ATTENDEE_SPEC = crud.Spec(
     model=AwarenessAttendee, resource=Resource.AWARENESS,
@@ -139,12 +144,14 @@ def _person_status(person, latest, cutoff):
     return PersonStatus(person, row, result, 'pendiente' if reason else 'al_dia', reason)
 
 
-def _attendance_history(session, person_ids, *, closed_only=False):
+def _attendance_history(session, person_ids, *, closed_only=False, rol_id=None):
     query = select(AwarenessSession, AwarenessAttendee.persona_id, AwarenessAttendee.result).join(
         AwarenessAttendee, AwarenessAttendee.session_id == AwarenessSession.id
     ).where(AwarenessAttendee.persona_id.in_(person_ids))
     if closed_only:
         query = query.where(AwarenessSession.state == AwarenessState.cerrada)
+    if rol_id is not None:
+        query = query.where(AwarenessSession.roles.any(RolResponsabilidad.id_rol == rol_id))
     return session.execute(query.order_by(*SPEC.order_by))
 
 
@@ -184,9 +191,38 @@ def person_status(session, actor, person_id, *, today, period_months=12):
     return _person_status(person, latest, cutoff), history
 
 
+@dataclass(frozen=True)
+class RoleCommunication:
+    """What a person holding a role has been told about it (5.3), by closed session."""
+
+    person: Person
+    latest_session: AwarenessSession | None
+    result: AwarenessResult | None
+
+
+def role_communication(session, actor, rol_id, persons):
+    """For each of ``persons``, the latest closed session citing the role that they attended.
+
+    The newest session date then the highest id wins, as in the 7.3 coverage;
+    drafts and sessions citing other roles never count, and a person with none
+    has no session and no result. Rows follow the order of ``persons``. Needs the
+    read grant of awareness.
+    """
+    policy.require(actor, Action.READ, Resource.AWARENESS)
+    persons = list(persons)
+    latest = {}
+    if persons and people.is_db_id(rol_id):
+        for row, pid, result in _attendance_history(session, [p.id for p in persons],
+                                                    closed_only=True, rol_id=rol_id):
+            latest.setdefault(pid, (row, result))
+    return [RoleCommunication(person, *latest.get(person.id, (None, None)))
+            for person in persons]
+
+
 def details(row):
     """Stable ordered link ids and result member names for MCP and audit snapshots."""
     return {'attendee_ids': row.attendee_ids, 'revision_ids': row.revision_ids,
+            'role_ids': row.role_ids,
             'results': {str(a.persona_id): {
                 'result': a.result.name if a.result else None,
                 'method': a.method.name if a.method else None,
@@ -211,7 +247,7 @@ def _lock(session, record_id):
     if row is None:
         raise NotFound(SPEC.not_found)
     # A waiting writer may already have cached these collections before the lock.
-    session.expire(row, ['attendees', 'revisions'])
+    session.expire(row, ['attendees', 'revisions', 'roles'])
     # Refresh child identities too: callers may retain an attendee object even
     # after its parent's collection is expired while another writer commits.
     list(session.scalars(select(AwarenessAttendee).where(AwarenessAttendee.session_id == row.id)
@@ -253,6 +289,15 @@ def _clean(session, data, found=None):
             # not its document and not necessarily its current effective revision.
             read_confirmations._check_revision(session, 'document_revision_id', rid)
             revisions.append(session.get(DocumentRevision, rid))
+    roles = None
+    if 'role_ids' in data:
+        roles = []
+        current = set(found.role_ids) if found else set()
+        for rid in _ids(data, 'role_ids'):
+            # A newly cited role is read under a key-share lock, so a concurrent delete
+            # either waits for this write or has already removed it (refused here).
+            roles.append(session.get(RolResponsabilidad, rid) if rid in current
+                         else roles_responsibilities.lock_existing(session, 'role_ids', rid))
     results = {}
     if 'results' in data:
         if not isinstance(data['results'], Mapping):
@@ -274,7 +319,7 @@ def _clean(session, data, found=None):
             if outcome is AwarenessResult.requiere_refuerzo and not action:
                 raise ValidationError(REINFORCEMENT_REQUIRED)
             results[int(key)] = dict(result=outcome, method=method, reinforcement_action=action)
-    return values, ids, revisions, results
+    return values, ids, revisions, roles, results
 
 
 def _attendance(session, actor, row, ids, results):
@@ -297,15 +342,16 @@ def _attendance(session, actor, row, ids, results):
 
 def create(session, actor, data):
     policy.require(actor, Action.CREATE, Resource.AWARENESS)
-    values, ids, revisions, results = _clean(session, data)
-    row = AwarenessSession(**values, attendees=[], revisions=revisions or [])
+    values, ids, revisions, roles, results = _clean(session, data)
+    row = AwarenessSession(**values, attendees=[], revisions=revisions or [],
+                           roles=roles or [])
     stamp_created(row, actor)
     session.add(row)
     created = audit.record(session, actor, 'create', row)
     # Complete the pending parent audit before child CRUD can flush it. Links
     # have one canonical write path below; the audit records their intended set.
     created.after = audit.snapshot(row) | {
-        'attendee_ids': ids, 'revision_ids': row.revision_ids,
+        'attendee_ids': ids, 'revision_ids': row.revision_ids, 'role_ids': row.role_ids,
         'results': {str(pid): {key: value.name if hasattr(value, 'name') else value
                     for key, value in results.get(pid, dict(result=None, method=None,
                         reinforcement_action=None)).items()} for pid in ids},
@@ -318,12 +364,13 @@ def create(session, actor, data):
 def update(session, actor, record_id, data):
     policy.require(actor, Action.UPDATE, Resource.AWARENESS)
     row = _lock(session, record_id)
-    values, ids, revisions, results = _clean(session, data, row)
+    values, ids, revisions, roles, results = _clean(session, data, row)
     before = _snapshot(row)
     # Capture the intended aggregate before any writes, including child audit rows.
     intended = details(row)
     intended['attendee_ids'] = ids
     intended['revision_ids'] = row.revision_ids if revisions is None else [r.id for r in revisions]
+    intended['role_ids'] = row.role_ids if roles is None else sorted(r.id_rol for r in roles)
     intended['results'] = {str(pid): intended['results'].get(str(pid), {
         'result': None, 'method': None, 'reinforcement_action': None}) for pid in ids}
     for pid, result in results.items():
@@ -335,6 +382,8 @@ def update(session, actor, record_id, data):
         setattr(row, key, value)
     if revisions is not None:
         row.revisions = revisions
+    if roles is not None:
+        row.roles = roles
     stamp_updated(row, actor)
     audit.record(session, actor, 'update', row, before=before,
                  after=audit.snapshot(row) | intended)
@@ -380,6 +429,7 @@ def delete(session, actor, record_id):
     before = _snapshot(row)
     _attendance(session, actor, row, [], {})
     row.revisions = []
+    row.roles = []
     audit.record(session, actor, 'delete', row, before=before)
     session.delete(row)
     session.flush()

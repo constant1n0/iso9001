@@ -372,6 +372,13 @@ role. To add a role, click **+ Nuevo rol** and fill in:
 - A role cited by competence requirements cannot be deleted: **No se puede
   eliminar un rol que citan requisitos de competencia; elimínalos o asígnalos
   a otro rol antes.**
+- A role cited by awareness sessions or QMS changes cannot be deleted: **No se
+  puede eliminar un rol que citan sesiones de sensibilización o cambios del
+  SGC: quita la cita de las sesiones en borrador y de los cambios que aún se
+  pueden editar; las sesiones cerradas y los demás cambios la conservan como
+  evidencia.** The citations of a closed session, or of an implemented,
+  effectiveness-reviewed or cancelled change, can no longer be removed: that
+  role is kept.
 - A role that other roles report to cannot be deleted: **No se puede eliminar
   un rol al que reportan otros roles; cambia antes a quién reportan.** The
   people holding a deleted role simply lose it.
@@ -385,8 +392,20 @@ role. To add a role, click **+ Nuevo rol** and fill in:
   le reportan** (roles reporting to it) directly; the **Personas que lo
   desempeñan** (people holding it); and its **Competencia requerida**
   (required competence), with the **Ver en competencias** link.
-- When a role has competence requirements or roles reporting to it, its page
-  shows no **Eliminar** button.
+- Next to each person holding the role, whoever may read awareness sessions
+  sees their **latest closed session** that cites the role and that they
+  attended (date with a link, and the result: **Comprende** or **Requiere
+  refuerzo**), or **Pendiente** (pending) when there is none. The latest is
+  the one with the most recent date; on a tie, the highest identifier. Drafts,
+  sessions citing other roles and sessions given without attending do not
+  count. Each attendee's result is what shows that they understood the
+  responsibilities and authorities that were communicated.
+- Whoever may read QMS changes also sees the card **Cambios del SGC que lo
+  citan** (QMS changes citing it), with the state of each change that lists
+  the role among its **Roles afectados**; with none, **Ningún cambio del SGC
+  cita este rol.**
+- When competence requirements, roles reporting to it, awareness sessions or
+  QMS changes cite a role, its page shows no **Eliminar** button.
 
 ### People
 
@@ -1354,7 +1373,12 @@ Press **+ Nuevo cambio** and fill in:
 - **Fecha prevista de implantación** (planned implementation date; optional
   when proposing, needed to approve): never before the proposal date;
 - **Procesos afectados** and **Documentos afectados** (processes and
-  documents affected; only the documents the role may read).
+  documents affected; only the documents the role may read);
+- **Roles afectados** (roles affected, optional): the QMS roles the change
+  reaches (clause 5.3). The same rules as the processes and documents apply:
+  they can change while the change is proposed or approved, and an unknown
+  role is refused (**Roles desconocidos en «roles»: …**). The role's page
+  lists the changes that cite it.
 
 A record a change comes from cannot be deleted; for example: **No se puede
 eliminar un riesgo al que se refieren cambios en el SGC.**
@@ -1382,7 +1406,7 @@ approved change, shows **Vencida** (overdue).
 | State | What can change | Next step |
 |---|---|---|
 | **Propuesto** (proposed) | Everything, with **Editar**, and its tasks | An administrator approves it (**Aprobar**) or cancels it |
-| **Aprobado** (approved) | The owner, the planned date, the communication, the processes, the documents and the tasks | An administrator or an auditor records the implementation (**Registrar la implantación**); an administrator may cancel it |
+| **Aprobado** (approved) | The owner, the planned date, the communication, the processes, the documents, the roles and the tasks | An administrator or an auditor records the implementation (**Registrar la implantación**); an administrator may cancel it |
 | **Implantado** (implemented) | Nothing | An administrator or an auditor reviews the effectiveness (**Revisar la eficacia**) |
 | **Eficacia revisada** (effectiveness reviewed) | Nothing | Final state |
 | **Cancelado** (cancelled) | Nothing | Final state |
@@ -1428,7 +1452,7 @@ MCP server (see [Agents and API tokens](#agents-and-api-tokens)).
 - **The change's page** shows the **Plan del cambio**, the
   **Consideraciones** a) to d), the **Procesos afectados**, the **Documentos
   afectados** the role may read (an Operativo user sees only those in force),
-  the **Tareas** and **Aprobación, implantación y eficacia**. The record the
+  the **Roles afectados**, the **Tareas** and **Aprobación, implantación y eficacia**. The record the
   change comes from is linked for the roles that may read it; the others see
   **Registro vinculado** (linked record).
 - **The pages of the origin records.** The page of a nonconformity, an audit,
@@ -1456,8 +1480,8 @@ MCP server (see [Agents and API tokens](#agents-and-api-tokens)).
   - the title, the state, the origin with its record, the owner and the
     proposal and planned dates;
   - the description, the considerations a) to d) and the communication;
-  - the processes and documents affected, with the same visibility rule as
-    the page;
+  - the processes, documents and roles affected, with the same visibility
+    rule as the page;
   - the tasks: description, owner, deadline (and whether overdue), state,
     completion date and result;
   - the approval, the implementation, the effectiveness review and, when it
@@ -1842,6 +1866,16 @@ conforming, and **Cultura de la calidad y comportamiento ético** (quality
 culture and ethical behaviour), which has no letter for the same reason. It can
 be the only topic of a session. Sessions recorded before this topic existed do
 not have it marked.
+
+A session may also cite the roles whose responsibilities and authorities it
+communicated (clause 5.3), in **Roles cuyas responsabilidades y autoridades se
+comunicaron (opcional)**. Like its document revisions, the roles can be
+changed and removed only while the session is a draft, and are fixed when it
+is closed; earlier sessions cite none. An unknown role is refused (**El campo
+«role_ids» no corresponde a ningún rol.**). The session's page lists them, or
+shows **Sin roles citados.**; the role's page shows, for each person who holds
+it, the latest closed session citing it that they attended (see [Roles and
+responsibilities](#roles-and-responsibilities)).
 
 ## Other registers
 

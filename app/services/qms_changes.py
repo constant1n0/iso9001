@@ -37,10 +37,11 @@ Changes:
   is checked when newly set; one made earlier stays even if its record changed
   since. A link with another origin is refused (``LINK_NEEDS_ORIGIN``), and so is
   changing the origin while the old link stays (``CLEAR_LINK_FIRST``).
-- ``procesos`` and ``documentos`` are lists of process and document ids
-  (withdrawn documents too) that replace the links (``cambio_procesos``,
-  ``cambio_documentos``). Those tables have no audit rows of their own, so every
-  audit row of a change carries both lists next to the columns.
+- ``procesos``, ``documentos`` and ``roles`` are lists of process, document
+  (withdrawn ones too) and role ids that replace the links (``cambio_procesos``,
+  ``cambio_documentos``, ``cambio_roles``). Those tables have no audit rows of
+  their own, so every audit row of a change carries the three lists next to the
+  columns; the roles follow the rules of the processes and documents.
 - The state and the columns of each stage (approval, implementation,
   effectiveness review, cancellation) are never part of a write. ``approve``
   (administrators), ``implement`` and ``review_effectiveness`` (administrators
@@ -99,8 +100,8 @@ from sqlalchemy.orm import Session
 from ..models import (
     CHANGE_LINKS, AccionRevision, Auditoria, CambioSGC, CuestionContexto, Document,
     EficaciaCambio, EstadoCambio, EstadoCuestion, EstadoTareaCambio, NoConformidad,
-    Oportunidad, OrigenCambio, ProcesoOperacion, Riesgo, RoleEnum, TareaCambio,
-    TipoAccionRevision,
+    Oportunidad, OrigenCambio, ProcesoOperacion, Riesgo, RolResponsabilidad, RoleEnum,
+    TareaCambio, TipoAccionRevision,
 )
 from . import audit, crud, fields, people, policy
 from .actor import Actor
@@ -111,14 +112,14 @@ from .quality_objectives import Register
 
 RESOURCE = Resource.QMS_CHANGES
 TITLE_MAX = 200  # mirrors ``titulo``
-PROCESSES, DOCUMENTS = "procesos", "documentos"
+PROCESSES, DOCUMENTS, ROLES = "procesos", "documentos", "roles"
 OPEN_STATES = (EstadoCambio.propuesto, EstadoCambio.aprobado)  # tasks are written, cancellable
 OPEN_TASK_STATES = (EstadoTareaCambio.pendiente, EstadoTareaCambio.en_curso)
 APPROVE_ROLES = CANCEL_ROLES = frozenset({RoleEnum.ADMINISTRADOR})
 IMPLEMENT_ROLES = REVIEW_ROLES = frozenset({RoleEnum.ADMINISTRADOR, RoleEnum.AUDITOR})
 # CP3: what an approved change still takes; the rest, its plan, is fixed.
 APPROVED_WRITABLE = frozenset({"responsable_id", "fecha_prevista", "comunicacion",
-                               PROCESSES, DOCUMENTS})
+                               PROCESSES, DOCUMENTS, ROLES})
 
 CHANGE_NOT_FOUND = "Cambio en el SGC no encontrado."
 TASK_NOT_FOUND = "Tarea del cambio no encontrada."
@@ -142,9 +143,11 @@ PROCESS_IDS = "El campo «procesos» debe ser una lista de identificadores de pr
 DOCUMENT_IDS = "El campo «documentos» debe ser una lista de identificadores de documento."
 UNKNOWN_PROCESSES = "Procesos desconocidos en «procesos»: {ids}."
 UNKNOWN_DOCUMENTS = "Documentos desconocidos en «documentos»: {ids}."
+ROLE_IDS = "El campo «roles» debe ser una lista de identificadores de rol."
+UNKNOWN_ROLES = "Roles desconocidos en «roles»: {ids}."
 PLAN_FIXED = (
     "El cambio está aprobado y su plan ya no cambia ({campos}); solo cambian el responsable, "
-    "la fecha prevista, la comunicación, los procesos y los documentos.")
+    "la fecha prevista, la comunicación, los procesos, los documentos y los roles.")
 READ_ONLY = {
     EstadoCambio.implantado: (
         "Un cambio implantado ya no se modifica; solo queda revisar su eficacia."),
@@ -252,8 +255,8 @@ SPEC = crud.Spec(
     # The latest proposed first.
     order_by=(CambioSGC.fecha_propuesta.desc(), CambioSGC.id.desc()),
 )
-# The columns plus ``procesos`` and ``documentos``; the MCP registry mirrors both.
-CHANGE_WRITABLE = SPEC.writable | {PROCESSES, DOCUMENTS}
+# The columns plus ``procesos``, ``documentos`` and ``roles``; the MCP registry mirrors them.
+CHANGE_WRITABLE = SPEC.writable | {PROCESSES, DOCUMENTS, ROLES}
 CHANGE_REQUIRED = frozenset(f.name for f in SPEC.fields if f.required)
 
 TASK_SPEC = crud.Spec(
@@ -281,6 +284,8 @@ _LISTS = {
     PROCESSES: (ProcesoOperacion, ProcesoOperacion.id_proceso, ProcesoOperacion.proceso,
                 PROCESS_IDS, UNKNOWN_PROCESSES),
     DOCUMENTS: (Document, Document.id, Document.code, DOCUMENT_IDS, UNKNOWN_DOCUMENTS),
+    ROLES: (RolResponsabilidad, RolResponsabilidad.id_rol, RolResponsabilidad.rol, ROLE_IDS,
+            UNKNOWN_ROLES),
 }
 
 
@@ -354,7 +359,7 @@ def _delete(session: Session, actor: Actor, change_id: int) -> None:
         session.delete(task)
     _flush(session, DELETE_CONFLICT)  # first: the tasks' foreign key refuses the change
     audit.record(session, actor, "delete", found, before=_snapshot(found))
-    session.delete(found)  # its ``cambio_procesos`` and ``cambio_documentos`` rows go with it
+    session.delete(found)  # its ``cambio_procesos``, ``cambio_documentos`` and ``cambio_roles`` go with it
     _flush(session, DELETE_CONFLICT)
 
 
@@ -877,6 +882,18 @@ def in_period(session: Session, desde: date, hasta: date, *,
     )
 
 
+def citing_role(session: Session, actor: Actor, rol_id: Any) -> list[CambioSGC]:
+    """The changes that name the role among the roles they affect, in the register's order.
+
+    Any state counts. Read grant of the changes; an id nothing stores has none.
+    """
+    policy.require(actor, Action.READ, RESOURCE)
+    if not people.is_db_id(rol_id):
+        return []
+    return list(session.scalars(select(CambioSGC).where(CambioSGC.roles.any(
+        RolResponsabilidad.id_rol == rol_id)).order_by(*SPEC.order_by)))
+
+
 def for_origin(session: Session, actor: Actor, origen: OrigenCambio | str,
                record_id: Any) -> list[CambioSGC]:
     """The changes that name ``record_id`` as the record behind them, in the register's order.
@@ -926,7 +943,7 @@ def _wanted(data: Mapping[str, Any]) -> dict[str, set[int]]:
 
 
 def _records(session: Session, key: str, ids: set[int]) -> list[Any]:
-    """The processes or documents named by ``ids``, by name or code; each must exist."""
+    """The processes, documents or roles named by ``ids``, by name or code; each must exist."""
     model, column, order, _malformed, unknown = _LISTS[key]
     searchable = [item for item in ids if people.is_db_id(item)]
     found = list(session.scalars(
@@ -939,13 +956,15 @@ def _records(session: Session, key: str, ids: set[int]) -> list[Any]:
 
 
 def _ids(found: CambioSGC, key: str) -> list[int]:
-    return found.proceso_ids if key == PROCESSES else found.documento_ids
+    return {PROCESSES: found.proceso_ids, DOCUMENTS: found.documento_ids,
+            ROLES: found.rol_ids}[key]
 
 
 def _snapshot(found: CambioSGC) -> dict[str, Any]:
-    """Column values plus ``procesos`` and ``documentos``, as stored on the audit rows."""
+    """Column values plus ``procesos``, ``documentos`` and ``roles``, as stored on the audit rows."""
     return audit.snapshot(found) | {PROCESSES: found.proceso_ids,
-                                    DOCUMENTS: found.documento_ids}
+                                    DOCUMENTS: found.documento_ids,
+                                    ROLES: found.rol_ids}
 
 
 def _final(data: Mapping[str, Any], found: Any, key: str) -> Any:

@@ -184,8 +184,9 @@ def _scope_extras(scope: Any) -> dict[str, Any]:
 
 
 def _change_extras(change: Any) -> dict[str, Any]:
-    """The processes and documents the change affects and whether it is past its plan."""
+    """The processes, documents and roles the change affects and whether it is past its plan."""
     return {"procesos": change.proceso_ids, "documentos": change.documento_ids,
+            "roles": change.rol_ids,
             "fuera_de_plazo": qms_changes.fuera_de_plazo(change, today=local_today())}
 
 
@@ -550,6 +551,9 @@ def _change_modules() -> tuple[Module, ...]:
             _f("procesos", "integer_list", note="Processes (procesos) it affects; replaces them."),
             _f("documentos", "integer_list", note=(
                 "Documents (documentos) it affects, withdrawn ones too; replaces them.")),
+            _f("roles", "integer_list", note=(
+                "Roles (roles_responsabilidades) it affects; replaces them. Editable in the "
+                "same states as procesos and documentos.")),
         ), (_f("estado", "enum", members=EstadoCambio, note=(
                 "Starts propuesto. Approving (aprobado) and cancelling (cancelado) are done on "
                 "the web by administrators; recording the implementation (implantado) and the "
@@ -1335,6 +1339,7 @@ _MODULES = (
         *(_f(key, 'boolean', note=label) for key, label in awareness.TOPICS.items()),
         _f('attendee_ids', 'integer_list', True, note='Nonempty replacement set of active people; retained inactive citations allowed.'),
         _f('revision_ids', 'integer_list', note='Exact existing document revisions; replaces the set. Reads expose ids only.'),
+        _f('role_ids', 'integer_list', note='Roles (roles_responsabilidades) whose responsibilities and authorities were communicated; optional, replaces the set, [] clears it. Drafts only: a closed session keeps its roles.'),
         _f('evidence', note='Text/reference, required to close on the web. No closing or deletion through MCP. Closed sessions are immutable.'),
         _f('results', 'object', note='Partial map by attendee id: {"1": {"result": "comprende", "method": "pregunta", "reinforcement_action": null}}. Result: comprende/requiere_refuerzo; method: pregunta/cuestionario/observacion. Reinforcement text required for requiere_refuerzo. Each supplied result replaces its three fields; null result/method clears it in drafts.'),
     ), (_f('state', note='borrador/cerrada; unknown values ignored.'),

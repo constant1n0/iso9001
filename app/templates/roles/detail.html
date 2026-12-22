@@ -72,7 +72,8 @@
         {% if personas %}
         <ul class="list">
             {% for persona in personas %}
-            <li class="list__item"><a class="list__primary" href="{{ url_for('people.show_person', person_id=persona.id) }}">{{ persona.nombre }}</a>{% if not persona.activo %}{{ state_badge(persona) }}{% endif %}</li>
+            <li class="list__item"><a class="list__primary" href="{{ url_for('people.show_person', person_id=persona.id) }}">{{ persona.nombre }}</a>{% if not persona.activo %}{{ state_badge(persona) }}{% endif %}
+            {% if comunicacion is not none %}{% set estado = comunicacion[persona.id] %}<span class="list__secondary">{% if estado.latest_session %}<a href="{{ url_for('awareness.show_session', session_id=estado.latest_session.id) }}">{{ estado.latest_session.fecha.strftime('%d/%m/%Y') }}</a> · {{ estado.result.value if estado.result else '—' }}{% else %}Pendiente{% endif %}</span>{% endif %}</li>
             {% endfor %}
         </ul>
         {% else %}<p class="empty">Nadie desempeña este rol.</p>{% endif %}
@@ -88,4 +89,19 @@
         {% else %}<p class="empty">Este rol no tiene requisitos de competencia.</p>{% endif %}
     </article>
 </section>
+
+{% if cambios is not none %}
+<section class="grid grid--2" aria-label="Cambios del SGC que citan el rol">
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="cambios">Cambios del SGC que lo citan</h2><span class="badge">{{ cambios | length }}</span></header>
+        {% if cambios %}
+        <ul class="list">
+            {% for cambio in cambios %}
+            <li class="list__item"><a class="list__primary" href="{{ url_for('changes.show_change', change_id=cambio.id) }}">{{ cambio.titulo }}</a><span class="list__secondary">{{ cambio.estado.value }}</span></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="empty">Ningún cambio del SGC cita este rol.</p>{% endif %}
+    </article>
+</section>
+{% endif %}
 {% endblock %}

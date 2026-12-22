@@ -683,6 +683,8 @@ class AwarenessForm(BaseForm):
     topic_culture = BooleanField('Cultura de la calidad y comportamiento ético')
     attendee_ids = SelectMultipleField('Asistentes', coerce=int, choices=[], validators=[DataRequired()])
     revision_ids = SelectMultipleField('Revisiones documentales tratadas (opcional)', coerce=int, choices=[])
+    role_ids = SelectMultipleField('Roles cuyas responsabilidades y autoridades se comunicaron (opcional)',
+                                   coerce=int, choices=[])
     evidence = TextAreaField('Evidencia o referencia (obligatoria para cerrar)')
 
 
@@ -1491,6 +1493,7 @@ class CambioSGCForm(BaseForm):
     fecha_prevista = DateField('Fecha prevista de implantación', validators=[Optional()])
     procesos = SelectMultipleField('Procesos afectados', coerce=int, choices=[])
     documentos = SelectMultipleField('Documentos afectados', coerce=int, choices=[])
+    roles = SelectMultipleField('Roles afectados', coerce=int, choices=[])
 
     def validate_registro_origen(self, field):
         """The record behind the change is of the chosen origin (CP1)."""
