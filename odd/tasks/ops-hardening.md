@@ -17,8 +17,8 @@ The user accepted the four proposals with «adelante con las mejoras» (L1); S1-
 
 | ID | Specs | Route | Status | Evidence |
 |---|---|---|---|---|
-| T1 | S3 | inline | in progress | |
-| T2 | S2 | inline | pending | |
+| T1 | S3 | inline | done | `515d73a`; RED: the CI-only check listed the ten unpinned packages; GREEN on clean Python 3.14 and 3.11 installs, `pip check` clean |
+| T2 | S2 | inline | done locally; CI run pending push | workflow YAML parsed; matrix 3.11/3.14, job names `Python <v> tests`, `pip check` after install |
 | T3 | S4 | inline | pending | |
 | T4 | S1 | inline | blocked: user decision | |
 | T5 | S5 | inline | blocked: authorization | |

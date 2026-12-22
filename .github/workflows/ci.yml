@@ -16,9 +16,15 @@ concurrency:
 
 jobs:
   tests:
-    name: Python 3.11 tests
+    # Branch protection requires "Python 3.11 tests": keep the job names stable.
+    name: Python ${{ matrix.python-version }} tests
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.11 is the oldest supported version; 3.14 is what production runs.
+        python-version: ["3.11", "3.14"]
 
     services:
       postgres:
@@ -44,7 +50,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: requirements.txt
 
@@ -58,7 +64,9 @@ jobs:
             libharfbuzz-subset0
 
       - name: Install Python dependencies
-        run: python -m pip install --disable-pip-version-check --requirement requirements.txt
+        run: |
+          python -m pip install --disable-pip-version-check --requirement requirements.txt
+          python -m pip check
 
       - name: Run tests
         env:

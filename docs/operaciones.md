@@ -33,8 +33,11 @@ al control de versiones.
 
 ## Requisitos
 
-- **Python 3.11**, la versión con la que se prueba en la integración continua
-  (`requirements.txt` fija la versión exacta de cada paquete). El servidor de
+- **Python 3.11 o 3.14**, las dos versiones con las que se prueba en la
+  integración continua. `requirements.txt` fija la versión exacta de cada
+  paquete que se instala, también la de las dependencias indirectas; dos de
+  ellas dependen de la versión de Python (greenlet solo se instala por debajo
+  de 3.13 y Deprecated cambia de versión a partir de 3.12). El servidor de
   producción, con Ubuntu 26.04, usa Python 3.14, el Python del sistema; cada
   versión fijada tiene paquetes binarios (*wheels*) para Python 3.11 y 3.14.
 - **PostgreSQL**. La integración continua y producción usan PostgreSQL 17. Las
@@ -715,15 +718,23 @@ integración continua ejecute las pruebas con ella, y después desplegarla con
 ## Integración continua
 
 GitHub Actions (`.github/workflows/ci.yml`) se ejecuta en cada *push*, en las
-*pull requests* dirigidas a `main` y cuando se lanza manualmente. Su único
-trabajo, `Python 3.11 tests`, en Ubuntu 24.04 y con un tiempo límite de 15
-minutos:
+*pull requests* dirigidas a `main` y cuando se lanza manualmente. Tiene dos
+trabajos iguales, `Python 3.11 tests` y `Python 3.14 tests` (la versión de
+producción), en Ubuntu 24.04 y con un tiempo límite de 45 minutos cada uno. Si
+uno falla, el otro sigue hasta el final. Cada trabajo:
 
 1. arranca un servicio PostgreSQL 17;
 2. instala las bibliotecas del sistema de WeasyPrint y `requirements.txt` con
-   Python 3.11;
+   su versión de Python, y comprueba con `pip check` que las dependencias
+   instaladas son compatibles entre sí;
 3. ejecuta `python -m unittest discover -s tests -p 'test_*.py' -v` con
    `TEST_POSTGRES_URI` apuntando a ese servicio.
+
+En la integración continua, `tests/test_requirements_pins.py` comprueba además
+que cada paquete instalado tiene su versión fijada en `requirements.txt` y que
+coincide con la instalada. Si una dependencia nueva trae paquetes indirectos,
+fíjelos también; en local, esta comprobación se omite, porque el entorno
+virtual puede tener paquetes de más.
 
 Las pruebas de PostgreSQL (`tests/test_migrations.py` y otras) ejecutan las
 migraciones reales y fallan si el esquema migrado difiere de los modelos. La
@@ -738,6 +749,7 @@ TEST_POSTGRES_URI=postgresql://postgres:<password>@127.0.0.1:55432/postgres \
   venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-El nombre de la comprobación, `Python 3.11 tests`, es estable. Solo bloquea
-las fusiones si un responsable del mantenimiento la configura como obligatoria
-en las reglas del repositorio o en la protección de ramas.
+Los nombres de las comprobaciones, `Python 3.11 tests` y `Python 3.14 tests`,
+son estables. Solo bloquean las fusiones si un responsable del mantenimiento
+las configura como obligatorias en las reglas del repositorio o en la
+protección de ramas.
