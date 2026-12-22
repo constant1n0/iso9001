@@ -20,8 +20,8 @@ The user accepted the four proposals with «adelante con las mejoras» (L1); S1-
 | T1 | S3 | inline | done | `515d73a`; RED: the CI-only check listed the ten unpinned packages; GREEN on clean Python 3.14 and 3.11 installs, `pip check` clean |
 | T2 | S2 | inline | done locally; CI run pending push | workflow YAML parsed; matrix 3.11/3.14, job names `Python <v> tests`, `pip check` after install |
 | T3 | S4 | inline | done | RED: with an open stream the server still waited at the 30 s `TimeoutStopSec` deadline, and `main` passed no grace option; GREEN: exits after the 5 s grace (2 tests, 5.2 s), also on Python 3.14 |
-| T4 | S1 | inline | in progress | |
-| T5 | S5 | inline | in progress (T1-T3) | |
+| T4 | S1 | inline | done locally (branch `feat/uptime-monitor`) | 27 tests OK on 3.13 and 3.14; script runs on system Python 3.11/3.14. No RED: the module was written before its tests, so five mutations were checked instead (alert after 1 failure, no recovery mail, alert marked sent when unsent, Bearer ignored, venv Python in the unit): each fails the suite |
+| T5 | S5 | inline | in progress: PR #249 (T1-T3) waiting for CI | independent verifier on T1-T3: PASS S2, S3, S4, no blockers |
 
 ## Log
 
@@ -30,3 +30,4 @@ The user accepted the four proposals with «adelante con las mejoras» (L1); S1-
 - **L3** Evidence for S3: a dry-run resolution of `requirements.txt` installs ten unpinned packages. Python 3.11: Deprecated 1.3.1, dnspython 2.9.2, greenlet 3.5.6, limits 5.8.0, markdown-it-py 4.4.0, mdurl 0.1.2, ordered-set 4.1.0, Pygments 2.21.1, rich 13.9.4, wrapt 2.5.2. Python 3.14: the same without greenlet (SQLAlchemy requires it only below 3.13) and with Deprecated 3.0.1 (it requires Python 3.12 or later). Every resolved package is a wheel.
 - **L4** (2026-12-23, user, monitoring) «Temporizador en vulcano (Recommended)»: the option read «Un script que usa solo el Python del sistema (no depende del venv, que fue lo que se rompió) comprueba cada 5 minutos los 4 servicios, /login y /mcp, y envía un correo por SMTP cuando algo falla y cuando se recupera. Sin servicios externos. No detecta que el servidor entero se caiga. Instalar el temporizador requiere un paso con sudo tuyo.»
 - **L5** (2026-12-23, user, delivery) «PR, fusión y despliegue (Recommended)»: the option read «Subo la rama, abro la PR, la fusiono cuando la integración continua esté en verde (3.11 y 3.14) y la despliego en vulcano por SSH como dcm con tu clave, siguiendo docs/operaciones.md. Tú haces el reinicio con sudo.»
+- **L6** `.env.example` is outside the agent's permitted paths, so the three `UPTIME_*` variables are documented only in the `docs/operaciones.md` table (which that file already defers to).

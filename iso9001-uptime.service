@@ -1,0 +1,40 @@
+# Este archivo es parte de "ISO9001 QMS".
+#
+# Archivo de servicio systemd para el aviso de disponibilidad de ISO9001 QMS.
+# Lo ejecuta iso9001-uptime.timer cada 5 minutos: comprueba las cuatro
+# unidades, /login y /mcp, y envía un correo cuando algo falla dos veces
+# seguidas y otro cuando se recupera (ver docs/operaciones.md).
+#
+# Usa el Python del sistema, no el entorno virtual de la aplicación, para
+# seguir avisando aunque ese entorno se rompa.
+#
+# Instalación (junto con iso9001-uptime.timer):
+#   sudo cp iso9001-uptime.service iso9001-uptime.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now iso9001-uptime.timer
+#
+# Comandos útiles:
+#   systemctl list-timers iso9001-uptime.timer
+#   journalctl -u iso9001-uptime
+
+[Unit]
+Description=ISO9001 QMS - Aviso de disponibilidad
+Documentation=https://github.com/constant1n0/iso9001/blob/main/docs/operaciones.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=dcm
+Group=dcm
+WorkingDirectory=/home/dcm/work/iso9001
+EnvironmentFile=/home/dcm/work/iso9001/.env
+ExecStart=/usr/bin/python3 /home/dcm/work/iso9001/ops/uptime_check.py
+StateDirectory=iso9001-uptime
+TimeoutStartSec=120
+PrivateTmp=true
+
+# Seguridad
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
