@@ -40,6 +40,13 @@ A party that still has requirements (4.2 c, ``stakeholder_requirements``) cannot
 be deleted either (``Conflict`` with ``HAS_REQUIREMENTS``); its requirements are
 deleted first. The foreign key, ``ON DELETE RESTRICT``, covers a requirement
 added after the check.
+
+A party that a design project cites (8.3.2, ``design_stakeholders``) cannot be
+deleted either (``Conflict`` with ``CITED_BY_DESIGN``), whatever the project's state.
+``delete`` locks the party row ``FOR UPDATE`` before its checks, and ``lock_existing``
+is how a new citation checks that the party exists: it takes a key-share lock, so a
+concurrent delete either waits for the citation (and then refuses) or has committed
+first (and the citation is refused).
 """
 
 from __future__ import annotations
@@ -54,10 +61,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import (Oportunidad, ParteInteresada, Riesgo, StakeholderRequirement,
-                      TipoContexto, communication_log_stakeholders)
+                      TipoContexto, communication_log_stakeholders, design_stakeholders)
 from . import crud, fields, people, policy
 from .actor import Actor
-from .errors import Conflict, ValidationError
+from .errors import Conflict, NotFound, ValidationError
 from .policy import Action, Resource
 
 NOMBRE_MAX = 50  # mirrors ParteInteresada.nombre and the web form
@@ -115,7 +122,26 @@ HAS_REQUIREMENTS = (
     "sus requisitos."
 )
 
+CITED_BY_DESIGN = (
+    "No se puede eliminar una parte interesada que citan proyectos de diseño: quita la "
+    "cita de los proyectos que aún se pueden editar; los proyectos completados o "
+    "cancelados la conservan como evidencia."
+)
+UNKNOWN_PARTY = "El campo «{key}» no corresponde a ninguna parte interesada."
+
 get = partial(crud.get, SPEC)
+
+
+def lock_existing(session: Session, key: str, party_id: Any) -> ParteInteresada:
+    """The party ``party_id`` read afresh under a key-share lock, for a new citation of it.
+
+    Raises ``ValidationError`` with ``UNKNOWN_PARTY`` when no such party is stored, also
+    when a concurrent delete has just committed (``crud.lock_cited``).
+    """
+    message = UNKNOWN_PARTY.format(key=key)
+    if not people.is_db_id(party_id):
+        raise ValidationError(message)
+    return crud.lock_cited(session, ParteInteresada.id_interesado, party_id, message)
 
 
 def create(session: Session, actor: Actor, data: Mapping[str, Any], *,
@@ -146,13 +172,22 @@ def delete(session: Session, actor: Actor, record_id: int) -> None:
     """Hard-delete an interested party that nothing cites, keeping an audit snapshot.
 
     A cited party raises ``Conflict`` (``CITED_BY_RISKS``), and one that has
-    requirements raises ``Conflict`` (``HAS_REQUIREMENTS``); so does one cited or
-    given a requirement after the check, when the flush breaks one of those
-    foreign keys and the database names it (PostgreSQL). Any other ``Conflict``,
-    or one SQLite does not name, is raised as it came.
+    requirements raises ``Conflict`` (``HAS_REQUIREMENTS``), and one a design project
+    cites raises ``Conflict`` (``CITED_BY_DESIGN``); so does one cited or given a
+    requirement after the check, when the flush breaks one of those foreign keys and
+    the database names it (PostgreSQL). Any other ``Conflict``, or one SQLite does not
+    name, is raised as it came.
     """
     policy.require(actor, Action.DELETE, SPEC.resource)
+    # The register's read: its permission check and ``NotFound`` for an unknown id.
     found = crud.get(SPEC, session, actor, record_id)
+    # Then the row locked and read afresh, to serialize with new citations, which take
+    # a key-share lock (``lock_existing``); the identity map may hold a stale copy.
+    found = session.scalar(select(ParteInteresada).where(
+        ParteInteresada.id_interesado == found.id_interesado).with_for_update()
+        .execution_options(populate_existing=True))
+    if found is None:  # a concurrent delete has just committed
+        raise NotFound(SPEC.not_found)
     if session.scalar(select(exists().where(
             communication_log_stakeholders.c.target_id == found.id_interesado))):
         raise Conflict('No se puede eliminar una parte interesada citada en una comunicación registrada.')
@@ -161,6 +196,9 @@ def delete(session: Session, actor: Actor, record_id: int) -> None:
     if session.scalar(select(exists().where(
             StakeholderRequirement.stakeholder_id == found.id_interesado))):
         raise Conflict(HAS_REQUIREMENTS)
+    if session.scalar(select(exists().where(
+            design_stakeholders.c.stakeholder_id == found.id_interesado))):
+        raise Conflict(CITED_BY_DESIGN)
     try:
         crud.delete(SPEC, session, actor, found.id_interesado)
     except Conflict as exc:
@@ -169,6 +207,8 @@ def delete(session: Session, actor: Actor, record_id: int) -> None:
             raise Conflict(CITED_BY_RISKS) from exc.__cause__
         if constraint == REQUIREMENTS_FK:
             raise Conflict(HAS_REQUIREMENTS) from exc.__cause__
+        if constraint == DESIGN_FK:
+            raise Conflict(CITED_BY_DESIGN) from exc.__cause__
         raise
 
 
@@ -223,6 +263,8 @@ def _foreign_key(model: type) -> str:
 
 RISKS_FKS = frozenset({_foreign_key(Riesgo), _foreign_key(Oportunidad)})
 REQUIREMENTS_FK = _foreign_key(StakeholderRequirement)
+(DESIGN_FK,) = {fk.constraint.name for fk in design_stakeholders.foreign_keys
+                if fk.column.table is ParteInteresada.__table__}
 
 
 def _violated_constraint(exc: BaseException | None) -> str | None:

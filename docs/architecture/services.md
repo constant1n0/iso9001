@@ -560,6 +560,27 @@ on `crud`) and the QMS scope (`AlcanceSGC`, `qms_scope`) share the
   A new or changed `fecha_revision` is never before `today`
   (`REVIEW_IN_PAST`). A party is overdue for review when its next review is
   before `today`, whatever its relevance.
+  - Delete locks the party row (`FOR UPDATE`) before its checks and is refused
+    while a risk or an opportunity cites it (`CITED_BY_RISKS`), a logged
+    communication cites it, it has requirements (`HAS_REQUIREMENTS`) or a design
+    project cites it (`CITED_BY_DESIGN`, any project state: completed and
+    cancelled projects keep their citations as evidence). A foreign key that
+    fires late maps to the same message when the database names it
+    (`REQUIREMENTS_FK`, `DESIGN_FK`).
+  - A new citation of a party reads it through `lock_existing`
+    (`FOR KEY SHARE`, `UNKNOWN_PARTY` when it is gone), so it never races a
+    delete into a raw foreign-key error.
+- **Design projects and parties** (8.3.2): `DesignProject` cites the parties
+  taking part in it (`stakeholder_ids`, the link table `design_stakeholders`,
+  `ON DELETE RESTRICT` on the party) and carries one optional text,
+  `stakeholder_participation`. Both change in the states in which the project's
+  other fields do (`borrador`, `planificado`, `en_curso`) and are audited in the
+  project's snapshot. A party already cited needs no lock; one newly cited goes
+  through `stakeholders.lock_existing` in id order. Deleting a draft project
+  removes its citations. `design.citing_party` lists the projects citing a
+  party (read grant of design) for the party page. The output type
+  `intended_use_information` (8.3.5) is one more `DesignOutputType` and goes
+  through versions, acceptance criteria and approval like the others.
 - **QMS scope**: numbered versions with a statement, products and services,
   sites, notes and one applicability entry per requirement of the fixed
   `CATALOGUE` (38 entries, 4.1 to 10.3), stored in the plain table

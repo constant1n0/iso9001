@@ -34,10 +34,11 @@ from ..audit_notifications import local_today
 from ..extensions import db
 from ..forms import ParteInteresadaForm, StakeholderRequirementForm, person_choices
 from ..models import ParteInteresada, StakeholderRequirement
-from ..services import communication_log, people, stakeholder_requirements, stakeholders
+from ..services import (communication_log, design, people, stakeholder_requirements,
+                        stakeholders)
 from ..services.actor import Actor
 from ..services.errors import NotFound
-from ..utils.permissions import require_permission
+from ..utils.permissions import can, require_permission
 from ..utils.web_actor import current_actor
 from .auditoria_routes import committed
 from .people_routes import form_data, saved
@@ -78,13 +79,17 @@ def listar_partes_interesadas() -> ResponseReturnValue:
 @login_required
 @require_permission('read', RESOURCE)
 def ver_parte_interesada(id: int) -> ResponseReturnValue:
-    """A party's page: its context fields and texts."""
+    """A party's page: its context fields and texts.
+
+    The design projects citing the party show only to users who may read design.
+    """
     actor = current_actor()
     parte = stakeholders.get(db.session, actor, id)
     return render_template(
         'partes_interesadas/ver.html', parte=parte,
         disseminations=communication_log.disseminations(db.session, actor, stakeholder_id=id),
         requisitos=stakeholder_requirements.by_party(db.session, actor, id),
+        proyectos=design.citing_party(db.session, actor, id) if can('read', 'design') else None,
         vencida=stakeholders.revision_vencida(parte, today=local_today()),
         personas=people.names(db.session, actor, (parte.responsable_id,)))
 

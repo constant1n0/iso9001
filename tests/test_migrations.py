@@ -2079,7 +2079,7 @@ class MigrationsTestCase(unittest.TestCase):
     def test_role_citations_upgrade_keeps_sessions_and_changes_and_downgrade_drops_the_tables(self):
         from alembic.script import ScriptDirectory
         scripts = ScriptDirectory(MIGRATIONS_DIR)
-        self.assertEqual(['b8d0f2a4c6e1'], scripts.get_heads())
+        self.assertEqual(1, len(scripts.get_heads()))
         self.assertEqual('a6c8e0b2d4f5', scripts.get_revision('b8d0f2a4c6e1').down_revision)
         tables = {'awareness_roles': ('session_id', 'awareness_sessions'),
                   'cambio_roles': ('cambio_id', 'cambios_sgc')}
@@ -2140,6 +2140,90 @@ class MigrationsTestCase(unittest.TestCase):
             self.assertFalse(set(tables) & set(inspect(db.engine).get_table_names()))
             for name, rows in before.items():
                 self.assertEqual(rows, self._rows(f'SELECT * FROM {name}'), name)
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
+    def test_design_stakeholders_upgrade_keeps_data_and_downgrade_refuses_new_outputs(self):
+        from alembic.script import ScriptDirectory
+        scripts = ScriptDirectory(MIGRATIONS_DIR)
+        self.assertEqual(['f4b6d8a0c2e3'], scripts.get_heads())
+        self.assertEqual('b8d0f2a4c6e1', scripts.get_revision('f4b6d8a0c2e3').down_revision)
+        new_output = ("INSERT INTO design_outputs (project_id, kind, text, acceptance_criteria) "
+                      "VALUES (1, 'intended_use_information', 'Instructions', 'Legible')")
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='b8d0f2a4c6e1')
+            self.assertNotIn('design_stakeholders', inspect(db.engine).get_table_names())
+            self.assertNotIn('stakeholder_participation', {
+                c['name'] for c in inspect(db.engine).get_columns('design_projects')})
+            with db.engine.begin() as connection:
+                for statement in (
+                    "INSERT INTO personas (nombre) VALUES ('Ana')",
+                    "INSERT INTO partes_interesadas (nombre) VALUES ('Clientes')",
+                    "INSERT INTO design_projects (title, description, owner_id) "
+                    "VALUES ('Envase', 'Contenedor', 1)",
+                    "INSERT INTO design_outputs (project_id, kind, text, acceptance_criteria) "
+                    "VALUES (1, 'specification', 'Drawing', 'Tolerance')",
+                ):
+                    connection.execute(text(statement))
+            with self.assertRaises(IntegrityError), db.engine.begin() as connection:
+                connection.execute(text(new_output))  # the old CHECK refuses the new type
+            projects = self._rows('SELECT * FROM design_projects')
+            outputs = self._rows('SELECT * FROM design_outputs')
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([row + (None,) for row in projects],
+                             self._rows('SELECT * FROM design_projects'))  # nothing backfilled
+            self.assertEqual(outputs, self._rows('SELECT * FROM design_outputs'))
+            inspector = inspect(db.engine)
+            self.assertEqual({'project_id', 'stakeholder_id'},
+                             {c['name'] for c in inspector.get_columns('design_stakeholders')})
+            pk = inspector.get_pk_constraint('design_stakeholders')
+            self.assertEqual(('pk_design_stakeholders', {'project_id', 'stakeholder_id'}),
+                             (pk['name'], set(pk['constrained_columns'])))
+            self.assertEqual(
+                {'fk_design_stakeholders_project_id': ('design_projects', 'RESTRICT'),
+                 'fk_design_stakeholders_stakeholder_id': ('partes_interesadas', 'RESTRICT')},
+                {f['name']: (f['referred_table'], f['options'].get('ondelete'))
+                 for f in inspector.get_foreign_keys('design_stakeholders')})
+            self.assertIn('ix_design_stakeholders_stakeholder_id',
+                          {i['name'] for i in inspector.get_indexes('design_stakeholders')})
+            self.assertEqual([], self._schema_differences())
+            with db.engine.begin() as connection:
+                connection.execute(text(new_output))
+                connection.execute(text(
+                    "INSERT INTO design_stakeholders (project_id, stakeholder_id) VALUES (1, 1)"))
+            for refused in (
+                "INSERT INTO design_stakeholders (project_id, stakeholder_id) VALUES (1, 1)",
+                "INSERT INTO design_stakeholders (project_id, stakeholder_id) VALUES (1, 99)",
+                "INSERT INTO design_stakeholders (project_id, stakeholder_id) VALUES (99, 1)",
+                "DELETE FROM partes_interesadas",  # cited by a project
+                "DELETE FROM design_projects",
+                "INSERT INTO design_outputs (project_id, kind, text, acceptance_criteria) "
+                "VALUES (1, 'Información', 'x', 'y')",
+            ):
+                with self.subTest(refused=refused), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(refused))
+            # The downgrade refuses while an output uses the new type, and changes nothing.
+            # Flask-Migrate logs the migration's RuntimeError to stderr and exits with 1.
+            with contextlib.redirect_stderr(io.StringIO()) as stderr, \
+                    self.assertRaises(SystemExit) as exited:
+                downgrade(directory=MIGRATIONS_DIR, revision='b8d0f2a4c6e1')
+            self.assertEqual(1, exited.exception.code)
+            self.assertIn('Cannot downgrade', stderr.getvalue())
+            self.assertIn('intended_use_information', stderr.getvalue())
+            self.assertEqual([], self._schema_differences())
+            self.assertEqual([(1, 1)], self._rows('SELECT * FROM design_stakeholders'))
+            with db.engine.begin() as connection:
+                connection.execute(text(
+                    "DELETE FROM design_outputs WHERE kind = 'intended_use_information'"))
+            downgrade(directory=MIGRATIONS_DIR, revision='b8d0f2a4c6e1')
+            self.assertNotIn('design_stakeholders', inspect(db.engine).get_table_names())
+            self.assertNotIn('stakeholder_participation', {
+                c['name'] for c in inspect(db.engine).get_columns('design_projects')})
+            self.assertEqual(projects, self._rows('SELECT * FROM design_projects'))
+            self.assertEqual(outputs, self._rows('SELECT * FROM design_outputs'))
+            with self.assertRaises(IntegrityError), db.engine.begin() as connection:
+                connection.execute(text(new_output))  # the previous CHECK is back
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 

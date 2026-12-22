@@ -21,6 +21,8 @@
     <p><strong>Cliente:</strong> {{ project.customer.nombre if project.customer else '—' }}</p>
     <p><strong>Inicio previsto:</strong> {{ project.planned_start or '—' }} · <strong>Fin previsto:</strong> {{ project.planned_end or '—' }}</p>
     <p><strong>Procesos:</strong> {% for process in project.processes %}{{ process.proceso }}{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</p>
+    <p><strong>Partes interesadas que participan:</strong> {% for party in project.stakeholders %}<a href="{{ url_for('parte_interesada.ver_parte_interesada', id=party.id_interesado) }}">{{ party.nombre }}</a>{% if not loop.last %}, {% endif %}{% else %}Sin partes interesadas citadas.{% endfor %}</p>
+    <p><strong>Participación de las partes interesadas:</strong> {{ project.stakeholder_participation or '—' }}</p>
     {% if project.completed_at %}<p><strong>Aprobación final:</strong> {{ project.completed_by.nombre }} · {{ project.completed_at }}</p>{% endif %}
     {% if project.cancellation_reason %}<p><strong>Motivo de cancelación:</strong> {{ project.cancellation_reason }}</p>{% endif %}
 </section>

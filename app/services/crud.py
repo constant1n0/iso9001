@@ -96,6 +96,22 @@ def get(spec: Spec, session: Session, actor: Actor, record_id: int) -> Any:
     return _load(spec, session, record_id)
 
 
+def lock_cited(session: Session, column: Any, record_id: Any, message: str) -> Any:
+    """The record whose ``column`` is ``record_id``, read afresh under a key-share lock.
+
+    How a new citation checks that the record it names exists. A delete that locks
+    the row ``FOR UPDATE`` either waits for the citing transaction (and then sees the
+    citation) or has committed first, and then this raises ``ValidationError(message)``,
+    never a raw foreign-key error at the flush. ``record_id`` must be a valid id.
+    """
+    found = session.scalar(select(column.class_).where(column == record_id)
+                           .with_for_update(key_share=True)
+                           .execution_options(populate_existing=True))
+    if found is None:
+        raise ValidationError(message)
+    return found
+
+
 def _load(spec: Spec, session: Session, record_id: int) -> Any:
     found = session.get(spec.model, record_id)
     if found is None:

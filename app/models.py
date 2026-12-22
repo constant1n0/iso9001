@@ -3513,6 +3513,22 @@ design_processes = db.Table(
     db.Index('ix_design_processes_process_id', 'process_id'),
 )
 
+# The interested parties (4.2) that take part in a design project (8.3.2). ``ON DELETE
+# RESTRICT`` on the party key: a party that a project cites cannot be deleted.
+design_stakeholders = db.Table(
+    'design_stakeholders',
+    db.Column('project_id', db.Integer, nullable=False),
+    db.Column('stakeholder_id', db.Integer, nullable=False),
+    db.PrimaryKeyConstraint('project_id', 'stakeholder_id', name='pk_design_stakeholders'),
+    db.ForeignKeyConstraint(
+        ['project_id'], ['design_projects.id'], name='fk_design_stakeholders_project_id',
+        ondelete='RESTRICT', onupdate='RESTRICT'),
+    db.ForeignKeyConstraint(
+        ['stakeholder_id'], ['partes_interesadas.id_interesado'],
+        name='fk_design_stakeholders_stakeholder_id', ondelete='RESTRICT', onupdate='RESTRICT'),
+    db.Index('ix_design_stakeholders_stakeholder_id', 'stakeholder_id'),
+)
+
 
 class DesignProject(RecordMetadataMixin, db.Model):
     """A product/service design project (8.3), separate from QMS changes."""
@@ -3547,6 +3563,7 @@ class DesignProject(RecordMetadataMixin, db.Model):
     state = db.Column(text_enum(DesignState, 'ck_design_projects_state'), nullable=False,
                       default=DesignState.borrador, server_default='borrador')
     cancellation_reason = db.Column(db.Text)
+    stakeholder_participation = db.Column(db.Text)  # how the cited parties take part (8.3.2)
     completed_at = db.Column(db.Date)
     completed_by_id = db.Column(db.Integer, db.ForeignKey(
         'personas.id', name='fk_design_projects_completed_by_id',
@@ -3556,6 +3573,8 @@ class DesignProject(RecordMetadataMixin, db.Model):
     customer = db.relationship('Cliente')
     processes = db.relationship('ProcesoOperacion', secondary=design_processes,
                                 order_by='ProcesoOperacion.id_proceso', lazy='selectin')
+    stakeholders = db.relationship('ParteInteresada', secondary=design_stakeholders,
+                                   order_by='ParteInteresada.id_interesado', lazy='selectin')
     stages = db.relationship('DesignStage', order_by='DesignStage.position',
                              passive_deletes='all')
 
@@ -3563,6 +3582,11 @@ class DesignProject(RecordMetadataMixin, db.Model):
     def process_ids(self) -> list[int]:
         """Stable, ascending process ids for forms, MCP and audit snapshots."""
         return sorted(process.id_proceso for process in self.processes)
+
+    @property
+    def stakeholder_ids(self) -> list[int]:
+        """Stable, ascending ids of the cited interested parties."""
+        return sorted(party.id_interesado for party in self.stakeholders)
 
 
 class DesignStage(RecordMetadataMixin, db.Model):
@@ -3616,6 +3640,7 @@ class DesignOutputType(enum.Enum):
     procedure_instruction = 'procedimiento o instrucción'
     prototype_sample = 'prototipo o muestra'
     software = 'software'
+    intended_use_information = 'información para el uso previsto'
     other = 'otro'
 
 

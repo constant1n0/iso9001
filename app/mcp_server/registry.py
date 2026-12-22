@@ -631,12 +631,20 @@ _DESIGN_MODULES = (
         _f('owner_id', 'integer', True, note='Person (personas), active when newly chosen.'),
         _f('customer_id', 'integer', note='Optional customer (clientes); null clears it.'),
         _f('process_ids', 'integer_list', note='Processes (procesos); replaces the set.'),
+        _f('stakeholder_ids', 'integer_list', note=(
+            'Interested parties (partes_interesadas) that take part in the project (8.3.2); '
+            'optional, replaces the set, [] clears it. Editable while the project is open '
+            '(borrador, planificado, en_curso); a completed or cancelled project keeps them.')),
+        _f('stakeholder_participation', note=(
+            'Optional text on how the cited parties take part; one text per project; '
+            'null clears it.')),
         _f('planned_start', 'date'), _f('planned_end', 'date', note='Not before planned_start.'),
         _f('starter_stages', 'boolean', note='Create only: offer seven editable initial stages.'),
     ), (_f('state', 'enum', members=DesignState, note=(
             'Starts borrador. Transitions and independent approval/completion web-only.')),
         _f('owner_id', 'integer'), _f('customer_id', 'integer')),
-        extras=lambda row: {'process_ids': row.process_ids}),
+        extras=lambda row: {'process_ids': row.process_ids,
+                            'stakeholder_ids': row.stakeholder_ids}),
     Module('design_stages', 'Design project stages (8.3.2)', Resource.DESIGN,
            _DatedWrites(design.stages), (
         _f('project_id', 'integer', True, note='Design project; cannot change later.'),
