@@ -104,7 +104,7 @@
 
 <section aria-labelledby="acciones">
     <div class="section-header">
-        <h2 id="acciones">Salidas: acciones (9.3.3)</h2>
+        <h2 id="acciones">Resultados: acciones (9.3.3)</h2>
         {% if estado != 'cerrada' and can('create', 'management_review') %}
         <a class="btn btn--primary btn--sm" href="{{ url_for('revision_direccion.new_action', review_id=revision.id) }}">+ Nueva acción</a>
         {% endif %}

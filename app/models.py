@@ -3140,7 +3140,7 @@ def _change_links() -> tuple:
 
 
 class OrigenMejora(enum.Enum):
-    """Origin of an improvement (ISO 9001 clauses 10.1 and 10.3)."""
+    """Origin of an improvement (ISO 9001:2026 clause 10.1)."""
 
     no_conformidad = 'No conformidad'
     auditoria = 'Auditoría'
@@ -3219,7 +3219,7 @@ def _mejora_links() -> tuple:
 
 
 class Mejora(RecordMetadataMixin, db.Model):
-    """An improvement, its origin and evidence of treatment (ISO 9001 10.1/10.3)."""
+    """An improvement, its origin and evidence of treatment (ISO 9001:2026 10.1)."""
 
     __tablename__ = 'mejoras'
     __table_args__ = (
@@ -4468,7 +4468,7 @@ class CustomerOrderStatus(enum.Enum):
 
 
 class RequirementCheck(enum.Enum):
-    """Fixed checklist outcomes for ISO 9001 8.2.3.1."""
+    """Fixed checklist outcomes for ISO 9001 8.2.3."""
 
     conforming = 'cumple'
     nonconforming = 'no cumple'

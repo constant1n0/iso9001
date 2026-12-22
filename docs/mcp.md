@@ -721,7 +721,7 @@ Equipos y comprobaciones (7.1.5):
   a una ya registrada, se rechaza y el equipo sigue no apto; para recuperarlo,
   registra una nueva con otra referencia o certificado. No hay herramienta MCP de borrado.
 
-Mejoras (cláusulas 10.1 y 10.3):
+Mejoras (cláusula 10.1):
 
 - `mejoras`: `descripcion` y `fecha_identificacion` (YYYY-MM-DD, no futura)
   son obligatorias. `beneficio` es texto opcional y `responsable_id` cita a una
@@ -1330,12 +1330,21 @@ y actualizan. Ningún token elimina ni aprueba.
     `aplicabilidad`, los cambios por requisito, como
     `{"8.3": {"aplica": false, "justificacion": "…"}}`, solo con los
     requisitos y las claves que cambian. Un requisito que no aplica necesita
-    una justificación. Los requisitos son los 38 del catálogo, de `4.1` a
-    `10.3`.
+    una justificación. Los requisitos son los 39 del catálogo, de `4.1` a
+    `10.2`, con la numeración de 2026: `6.1.1`, `6.1.2` y `6.1.3` (antes 6.1) y
+    `10.1` «Mejora continua» (que absorbe 10.3). Solo se escriben esos códigos:
+    `6.1` y `10.3` se rechazan como apartados desconocidos.
   - `version`, `estado` (`borrador`, `vigente`, `obsoleto`),
     `aprobado_por_id`, `fecha_aprobacion` y `fecha_obsolescencia` nunca se
     escriben. Los registros añaden la `aplicabilidad` completa: cada requisito
-    con `aplica` y `justificacion`.
+    con `aplica` y `justificacion`. Una versión guardada con la numeración de
+    2015 (`6.1`, `10.3`) devuelve los apartados que guardó, sin filas de 2026
+    que no guardó; `qms_create` desde ella hereda por la regla de la web (cada
+    `6.1.x` toma lo que decía 6.1; `10.1` aplica si aplicaban 10.1 y 10.3, con
+    la justificación que guardara cualquiera de los dos, y si no, conserva la
+    justificación de cada uno que no aplicaba). Un borrador que
+    aún guarda apartados de 2015 se convierte con su primera escritura de
+    `aplicabilidad`.
   - Filtro: `estado`.
 - `partes_interesadas` (4.2): todos los roles leen, crean y actualizan.
   `nombre` (único) es obligatorio; `necesidades_expectativas`,

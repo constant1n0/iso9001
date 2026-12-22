@@ -119,7 +119,7 @@ clause it supports. You only see the entries your role can read.
 |---|---|
 | (top) | **Panel** (dashboard) |
 | **Contexto** (context) | **Contexto** 4.1, **Partes interesadas** 4.2, **Alcance del SGC** 4.3 |
-| **Calidad** (quality) | **Procesos** 4.4, **Riesgos** 6.1, **Oportunidades** 6.1, **Objetivos de calidad** 6.2, **Indicadores de auditoría** 9.1, **Auditorías** 9.2, **Programas de auditoría** 9.2.2, **Revisión por la dirección** 9.3, **No conformidades** 10.2, **Mejoras** 10.3 |
+| **Calidad** (quality) | **Procesos** 4.4, **Riesgos** 6.1, **Oportunidades** 6.1, **Objetivos de calidad** 6.2, **Indicadores de auditoría** 9.1, **Auditorías** 9.2, **Programas de auditoría** 9.2.2, **Revisión por la dirección** 9.3, **No conformidades** 10.2, **Mejoras** 10.1 |
 | **Clientes** (customers) | **Satisfacción** 9.1.2 |
 | **Personas y competencia** (people and competence) | **Roles y responsabilidades** 5.3, **Personas** 7.2, **Competencias requeridas** 7.2, **Matriz de competencias** 7.2, **Capacitaciones** 7.2, **Recursos de capacitación** 7.1 |
 | **Documentación** | **Documentos** 7.5 |
@@ -1015,12 +1015,29 @@ only administrators approve them.
 
 ### Applicability
 
-The draft form has one row for each of the 38 requirements of the catalogue,
-4.1 to 10.3, with the **Aplica** (applies) box and a justification. Untick
+The draft form has one row for each of the 39 requirements of the catalogue,
+4.1 to 10.2, with the **Aplica** (applies) box and a justification. The
+catalogue follows the ISO 9001:2026 numbering: 6.1 is split into 6.1.1
+**Determinación de riesgos y oportunidades**, 6.1.2 **Acciones para abordar los
+riesgos** and 6.1.3 **Acciones para abordar las oportunidades**, and 10.3 is part
+of 10.1 **Mejora continua**. Untick
 **Aplica** on the requirements that do not apply and justify each one;
 without a justification the error shows on its row and nothing is saved: for
 example, **Justifica por qué no aplica el apartado 8.3 (Diseño y desarrollo de
 los productos y servicios).**
+
+Versions approved before the 2026 numbering are never rewritten: the page and
+the PDF of a version show exactly the rows it stored, with its own codes (6.1,
+10.3), and never a 2026 row it did not store. A new draft started from such a
+version inherits by this rule: each of 6.1.1, 6.1.2 and 6.1.3 takes what 6.1
+said, and 10.1 applies when both 10.1 and 10.3 applied, keeping any
+justification either stored; otherwise it does not apply and keeps the
+justification of each one that did not. Justifications are joined in code order. A
+draft that still stores 2015 codes shows them until its applicability is
+written: its form already shows the 2026 rows, and saving it converts the draft
+by the same rule. Approving it without saving approves what it stores, and the
+next draft converts. **Apartados desconocidos en «aplicabilidad»: 6.1. Se
+admiten los del catálogo, de 4.1 a 10.2.** is shown if 6.1 or 10.3 is sent.
 
 ### Scope screens
 
@@ -1771,7 +1788,7 @@ registers change later.
 
 ### Actions (9.3.3)
 
-Under **Salidas: acciones** (outputs: actions), **+ Nueva acción** records a
+Under **Resultados: acciones** (results: actions), **+ Nueva acción** records a
 decision:
 
 - **Tipo**: **Oportunidad de mejora** (improvement opportunity), **Cambio en
@@ -1938,7 +1955,7 @@ rules.
 | Register | Clause | Where | Fields |
 |---|---|---|---|
 | **Capacitaciones** (training) | 7.2 | Menu **Personas y competencia** | **Tema** (topic), **Fecha**, **Personal** and **Persona**, **Duración en Horas**, **Evaluación Final** |
-| **Mejoras** (improvements) | 10.3 | Menu **Calidad** | **No conformidad** (required), **Acción correctiva**, **Acción preventiva**; the **Implantada** date is set when the improvement is recorded |
+| **Mejoras** (improvements) | 10.1 | Menu **Calidad** | **No conformidad** (required), **Acción correctiva**, **Acción preventiva**; the **Implantada** date is set when the improvement is recorded |
 | **Satisfacción** (customer satisfaction) | 9.1.2 | Menu **Clientes** | **Cliente**, **Fecha de Encuesta**, **Puntuación (1-10)**, **Comentarios** |
 
 Notes:

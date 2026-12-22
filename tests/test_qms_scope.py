@@ -39,10 +39,10 @@ TODAY = date(2026, 10, 22)
 CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli")
 SCOPE = {"declaracion": "Diseño y fabricación de envases metálicos para alimentación.",
          "productos_servicios": "Latas y tapas", "centros": "Planta de Burgos"}
-CODES = ["4.1", "4.2", "4.3", "4.4", "5.1", "5.2", "5.3", "6.1", "6.2", "6.3",
+CODES = ["4.1", "4.2", "4.3", "4.4", "5.1", "5.2", "5.3", "6.1.1", "6.1.2", "6.1.3", "6.2", "6.3",
          *(f"7.1.{n}" for n in range(1, 7)), "7.2", "7.3", "7.4", "7.5",
          "8.1", "8.2", "8.3", "8.4", *(f"8.5.{n}" for n in range(1, 7)), "8.6", "8.7",
-         "9.1", "9.2", "9.3", "10.1", "10.2", "10.3"]
+         "9.1", "9.2", "9.3", "10.1", "10.2"]
 EXCLUDED = {"aplica": False, "justificacion": "No diseñamos: fabricamos según plano del cliente."}
 
 
@@ -114,7 +114,7 @@ class CatalogueTestCase(unittest.TestCase):
     def test_the_catalogue_lists_every_requirement_of_clauses_4_to_10(self) -> None:
         catalogue = qs().catalogue()
         self.assertEqual(CODES, [code for code, _ in catalogue])
-        self.assertEqual(38, len(catalogue))
+        self.assertEqual(39, len(catalogue))
         titles = dict(catalogue)
         self.assertEqual("Determinación del alcance del sistema de gestión de la calidad",
                          titles["4.3"])
@@ -127,16 +127,11 @@ class CatalogueTestCase(unittest.TestCase):
         rows = re.findall(r"^\| (\d+(?:\.\d+)+) ([^|]+?) \|", GAP_ANALYSIS.read_text("utf-8"),
                           re.MULTILINE)
         titles = dict(qs().catalogue())
-        # The gap analysis follows the ISO 9001:2026 structure; the catalogue still
-        # follows 2015 until its own alignment, which the gap analysis lists as
-        # pending work. Rows 6.1.1-6.1.3 have no catalogue code yet and 10.3 has no
-        # row, so neither is compared; 10.1 is in both but its title differs
-        # («Mejora continua» in 2026), so it is skipped until that alignment.
-        # 23 is the number of rows the two share today.
-        pending_2026 = {"10.1"}
-        shared = [(code, title) for code, title in rows
-                  if code in titles and code not in pending_2026]
-        self.assertGreaterEqual(len(shared), 23)
+        # Row 10.1 of the gap analysis adds «(en 2015, 10.1 y 10.3)» to its 2026 title.
+        found = {code: re.sub(r" \(en 2015, [^)]*\)$", "", title) for code, title in rows}
+        shared = [(code, found[code]) for code in titles if code in found]
+        # 27 is the number of catalogue codes the gap analysis has a row for.
+        self.assertGreaterEqual(len(shared), 27)
         for code, title in shared:
             with self.subTest(code=code):
                 self.assertEqual(title, titles[code])
@@ -245,7 +240,7 @@ class DraftTestCase(Helpers, ServiceBase):
         scope = self.draft()
         table = aplicabilidad_alcance
         db.session.execute(table.delete().where(table.c.alcance_id == scope.id,
-                                                table.c.apartado.in_(("8.3", "10.3"))))
+                                                table.c.apartado.in_(("8.3", "10.2"))))
         db.session.commit()
         self.assertEqual(applies(), self.entries(scope.id))  # catalogue order, applying
         self.assertEqual(CODES, [r.apartado for r in qs().applicability(
@@ -561,7 +556,7 @@ class McpTestCase(McpDbCase):
         created = await self.call(who, "qms_create", {"module": "alcances_sgc", "data": payload})
         self.assertFalse(created.is_error, created.content)
         scope = created.structured_content
-        self.assertEqual((1, "Borrador", SCOPE["declaracion"], None, 38, EXCLUDED),
+        self.assertEqual((1, "Borrador", SCOPE["declaracion"], None, 39, EXCLUDED),
                          (scope["version"], scope["estado"], scope["declaracion"],
                           scope["aprobado_por_id"], len(scope["aplicabilidad"]),
                           scope["aplicabilidad"]["8.3"]))

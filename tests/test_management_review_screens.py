@@ -600,12 +600,14 @@ class RiskEffectivenessScreensTestCase(ReviewScreensBase):
 
         rid = self.held_with(OLD_FROZEN)
         self.login(AUDITOR)
-        # SHA-256 of the pre-T2 rendering with this exact legacy fixture.
+        # SHA-256 of the pre-T2 rendering with this exact legacy fixture; in the minutes,
+        # the only later change is the 2026 heading «Resultados: acciones (9.3.3)», which
+        # replaced «Salidas: acciones (9.3.3)» (the old text gave 1d34c0b0…ba229).
         for html, expected in (
                 (self.inputs(rid),
                  "d8af4683ac46f955f84a3012c81ec14f8830989eb0e152decccd20c391ba5cd3"),
                 (self.pdf_html(f"{BASE}/{rid}/pdf", ROUTES),
-                 "1d34c0b0e03f67fa784a14b45c1d17f7f856b7d3e76a199d5c9c5ae42bfba229")):
+                 "def9eec5326709c978e8a5261e25bebc64ce843eaa024c660e3f9ab9e44ffaba")):
             with self.subTest(expected=expected):
                 self.assertNotIn("Eficacia de las acciones de riesgos y oportunidades", html)
                 self.assertEqual(expected, hashlib.sha256(html.encode()).hexdigest())
