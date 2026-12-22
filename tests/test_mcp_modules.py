@@ -31,6 +31,7 @@ SLUGS = {
     "revisiones_direccion", "acciones_revision", "riesgos", "oportunidades", "acciones_riesgo",
     "proveedores", "evaluaciones_proveedor", "cuestiones_contexto", "alcances_sgc",
     "cambios_sgc", "tareas_cambio", "clientes", "reclamaciones", "confirmaciones_lectura",
+    "stakeholder_requirements",
 }
 # The two competence registers share one policy resource (decision Q1 of qms-people),
 # and so do audits, their programmes and their findings (decision AP7 of audit-programme).
@@ -54,6 +55,8 @@ SHARED_EQUIPMENT = ("equipos_medicion", "comprobaciones_equipo")
 SHARED_INFRASTRUCTURE = ('infraestructura', 'mantenimientos_infraestructura')
 SHARED_ENVIRONMENT = ('condiciones_ambiente', 'comprobaciones_ambiente')
 SHARED_CONTROLS = ('controles_operacionales', 'ejecuciones_control')
+# Interested parties and their requirements (4.2 c) share the parties' resource.
+SHARED_PARTIES = ('partes_interesadas', 'stakeholder_requirements')
 SHARED_COMMUNICATION = ('communication', 'communication_log')
 SHARED_PRODUCTION = ('post_delivery_activities', 'customer_property', 'property_incidents', 'production_orders', 'production_control_records', 'production_preservation_records', 'production_changes')
 SHARED_DESIGN = ('design_projects', 'design_stages', 'design_inputs', 'design_outputs',
@@ -88,7 +91,7 @@ class RegistryTestCase(unittest.TestCase):
         from app.services.policy import Resource
 
         modules = registry().MODULES
-        shared = (SHARED_RESOURCE + SHARED_AUDITS + SHARED_OBJECTIVES + SHARED_REVIEWS
+        shared = (SHARED_PARTIES + SHARED_RESOURCE + SHARED_AUDITS + SHARED_OBJECTIVES + SHARED_REVIEWS
                   + SHARED_RISKS + SHARED_PROVIDERS + SHARED_CONTEXT + SHARED_CHANGES
                   + SHARED_CONTROLS + SHARED_ENVIRONMENT + SHARED_INFRASTRUCTURE + SHARED_EQUIPMENT + SHARED_COMMUNICATION + SHARED_DESIGN + SHARED_PRODUCTION + SHARED_RELEASE + SHARED_CUSTOMER_ORDERS)
         resources = [m.resource for slug, m in modules.items() if slug not in shared]
@@ -117,6 +120,8 @@ class RegistryTestCase(unittest.TestCase):
                          {modules[s].resource for s in SHARED_INFRASTRUCTURE})
         self.assertEqual({Resource.COMMUNICATION},
                          {modules[s].resource for s in SHARED_COMMUNICATION})
+        self.assertEqual({Resource.INTERESTED_PARTIES},
+                         {modules[s].resource for s in SHARED_PARTIES})
         self.assertEqual({Resource.DESIGN}, {modules[s].resource for s in SHARED_DESIGN})
         self.assertEqual({Resource.PRODUCTION}, {modules[s].resource for s in SHARED_PRODUCTION})
         self.assertFalse({Resource.DESIGN, Resource.COMMUNICATION, Resource.COMPETENCE, Resource.AUDITS, Resource.QUALITY_OBJECTIVES,

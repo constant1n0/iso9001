@@ -43,7 +43,7 @@ from ..services import (
     quality_objectives, risks, roles_responsibilities, satisfaction, stakeholders, training,
     training_resources, design, design_changes, design_controls, design_io, production,
     production_records, production_changes, production_property, production_post_delivery, product_release,
-    customer_orders, satisfaction_targets,
+    customer_orders, satisfaction_targets, stakeholder_requirements,
 )
 from ..services.policy import Action, Resource, can
 
@@ -959,6 +959,15 @@ _MODULES = (
         _f("requisitos_climaticos", "boolean", note=(
             "Has climate-related requirements; false by default.")),
     )),
+    Module("stakeholder_requirements", "Interested party requirements (4.2 c)",
+           Resource.INTERESTED_PARTIES, stakeholder_requirements.items, (
+        _f("stakeholder_id", "integer", True, note="Interested party (partes_interesadas)."),
+        _f("requirement", required=True, note="What the party requires."),
+        _f("addressed", "boolean", True, note=(
+            "Whether the QMS addresses it; true or false, never undecided.")),
+        _f("how_addressed", required=True, note=(
+            "How the QMS addresses it (a process or an objective) or why it does not.")),
+    ), (_f("stakeholder_id", "integer"), _f("addressed", "boolean"))),
     Module("mejoras", "Improvements", Resource.IMPROVEMENTS, _DatedWrites(improvements), (
         _f("descripcion", required=True),
         _f("origen", "enum", members=OrigenMejora, note="Defaults to otro."),

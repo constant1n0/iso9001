@@ -1734,6 +1734,37 @@ evaluar** y sin tipo hasta que se editan.
   textos.
 - Un riesgo o una oportunidad puede citar su **Parte interesada**.
 
+### Requisitos de la parte interesada (4.2 c)
+
+La página de cada parte interesada tiene la sección **Requisitos de la parte
+interesada**, con la lista de lo que esa parte requiere y de si el SGC lo
+aborda. Los textos libres de arriba (**Requisitos Identificados**) se
+conservan tal como están; los requisitos de esta sección son un registro
+aparte, uno por requisito.
+
+Pulse **+ Nuevo requisito** y rellene:
+
+- **Requisito** (obligatorio): lo que requiere la parte interesada;
+- **¿Lo aborda el SGC?** (obligatorio): **Sí** o **No**; no hay un valor «sin
+  decidir» (**Indica si el SGC aborda el requisito.**);
+- **Cómo lo aborda el SGC o por qué no** (obligatorio): el proceso o el
+  objetivo con el que se aborda o, si la respuesta es **No**, el motivo.
+
+La lista muestra para cada requisito su texto, **Sí** o **No** y la
+explicación. **Editar** cambia cualquiera de los tres campos y **Eliminar**
+(solo administradores) quita el requisito. Quien puede editar partes
+interesadas puede añadir y editar sus requisitos. Un formulario incompleto no
+guarda nada y vuelve a mostrarse con los datos escritos y el motivo.
+
+- Una parte interesada con requisitos no se puede eliminar: **No se puede
+  eliminar una parte interesada que tiene requisitos; elimina antes sus
+  requisitos.**
+- Los agentes MCP pueden consultar, crear y modificar requisitos con el módulo
+  `stakeholder_requirements`, y listarlos por parte interesada y por si el SGC
+  los aborda (véase [`mcp.md`](mcp.md)); MCP no los elimina.
+- La aplicación guarda la decisión de la organización; no determina qué
+  requisitos son pertinentes ni comprueba que el SGC los cumpla.
+
 ## Alcance del SGC
 
 **Alcance del SGC** (`/alcance/`), en el menú **Contexto**, recoge el alcance

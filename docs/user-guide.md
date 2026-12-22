@@ -915,6 +915,39 @@ they are edited.
 - **A party's page** shows its identification and its texts.
 - A risk or an opportunity can cite its **Parte interesada**.
 
+### Requirements of the interested party (4.2 c)
+
+Each party's page has the section **Requisitos de la parte interesada**
+(requirements of the interested party): what that party requires and whether
+the QMS addresses it. The free text **Requisitos Identificados** above is kept
+as it is; the requirements in this section are a separate register, one row
+per requirement.
+
+Press **+ Nuevo requisito** (new requirement) and fill in:
+
+- **Requisito** (required): what the interested party requires;
+- **¿Lo aborda el SGC?** (does the QMS address it?, required): **Sí** or
+  **No**; there is no "undecided" value (**Indica si el SGC aborda el
+  requisito.**);
+- **Cómo lo aborda el SGC o por qué no** (how the QMS addresses it, or why it
+  does not; required): the process or objective that addresses it or, when the
+  answer is **No**, the reason.
+
+The list shows each requirement's text, **Sí** or **No**, and the
+explanation. **Editar** (edit) changes any of the three fields and
+**Eliminar** (delete, administrators only) removes the requirement. Whoever
+may edit interested parties may add and edit their requirements. An incomplete
+form stores nothing and is shown again with what was typed and the reason.
+
+- A party that has requirements cannot be deleted: **No se puede eliminar una
+  parte interesada que tiene requisitos; elimina antes sus requisitos.**
+- MCP agents can read, create and update requirements with the
+  `stakeholder_requirements` module, and list them by interested party and by
+  whether the QMS addresses them (see [`mcp.md`](mcp.md)); MCP does not delete
+  them.
+- The application records the organization's decision; it does not determine
+  which requirements are relevant nor check that the QMS meets them.
+
 ## QMS scope
 
 **Alcance del SGC** (QMS scope, `/alcance/`), in the **Contexto** menu, holds

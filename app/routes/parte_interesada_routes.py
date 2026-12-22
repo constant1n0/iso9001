@@ -21,6 +21,9 @@ fields of decision OC2 (type, relevance, owner, next review and climate-related
 requirements) to the form and to the party's page, their badges to the list,
 and the list's ``revision_vencida`` filter (``1``), which the dashboard links.
 A refused write re-renders the form with what was typed and the reason flashed.
+Clause 4.2 c adds the party's requirements (text, whether the QMS addresses them and
+how or why not) to its page; they are added, edited and deleted under the party,
+with the party's permissions.
 """
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
@@ -29,12 +32,14 @@ from flask_login import login_required
 
 from ..audit_notifications import local_today
 from ..extensions import db
-from ..forms import ParteInteresadaForm, person_choices
-from ..models import ParteInteresada
-from ..services import communication_log, people, stakeholders
+from ..forms import ParteInteresadaForm, StakeholderRequirementForm, person_choices
+from ..models import ParteInteresada, StakeholderRequirement
+from ..services import communication_log, people, stakeholder_requirements, stakeholders
 from ..services.actor import Actor
+from ..services.errors import NotFound
 from ..utils.permissions import require_permission
 from ..utils.web_actor import current_actor
+from .auditoria_routes import committed
 from .people_routes import form_data, saved
 
 bp = Blueprint('parte_interesada', __name__, url_prefix='/partes_interesadas')
@@ -43,6 +48,9 @@ RESOURCE = 'interested_parties'
 FORM_FIELDS = ('nombre', 'necesidades_expectativas', 'requisitos_identificados',
                'objetivo_estrategico', 'tipo', 'pertinente', 'responsable_id',
                'fecha_revision', 'requisitos_climaticos')
+
+
+REQUIREMENT_FIELDS = ('requirement', 'addressed', 'how_addressed')
 
 
 def _list_page() -> ResponseReturnValue:
@@ -76,6 +84,7 @@ def ver_parte_interesada(id: int) -> ResponseReturnValue:
     return render_template(
         'partes_interesadas/ver.html', parte=parte,
         disseminations=communication_log.disseminations(db.session, actor, stakeholder_id=id),
+        requisitos=stakeholder_requirements.by_party(db.session, actor, id),
         vencida=stakeholders.revision_vencida(parte, today=local_today()),
         personas=people.names(db.session, actor, (parte.responsable_id,)))
 
@@ -123,3 +132,64 @@ def eliminar_parte_interesada(id: int) -> ResponseReturnValue:
     db.session.commit()
     flash('Parte interesada eliminada correctamente', 'success')
     return _list_page()
+
+
+def _party_page(id: int) -> ResponseReturnValue:
+    return redirect(url_for('parte_interesada.ver_parte_interesada', id=id))
+
+
+def _requirement(actor: Actor, party_id: int, requirement_id: int) -> StakeholderRequirement:
+    """A requirement of the party; one of another party is a 404."""
+    found = stakeholder_requirements.items.get(db.session, actor, requirement_id)
+    if found.stakeholder_id != party_id:
+        raise NotFound(stakeholder_requirements.SPEC.not_found)
+    return found
+
+
+def _requirement_form(requirement: StakeholderRequirement | None = None
+                      ) -> StakeholderRequirementForm:
+    form = StakeholderRequirementForm(obj=requirement)
+    if requirement is not None and request.method == 'GET':
+        form.addressed.data = requirement.addressed
+    return form
+
+
+@bp.route('/<int:id>/requisitos/nuevo', methods=['GET', 'POST'])
+@login_required
+@require_permission('create', RESOURCE)
+def crear_requisito(id: int) -> ResponseReturnValue:
+    actor = current_actor()
+    parte = stakeholders.get(db.session, actor, id)
+    form = _requirement_form()
+    if form.validate_on_submit() and saved(lambda: stakeholder_requirements.items.create(
+            db.session, actor, form_data(form, REQUIREMENT_FIELDS) | {'stakeholder_id': id})):
+        flash('Requisito registrado.', 'success')
+        return _party_page(id)
+    return render_template('partes_interesadas/requisito_form.html', form=form,
+                           parte=parte, requisito=None)
+
+
+@bp.route('/<int:id>/requisitos/<int:requirement_id>/editar', methods=['GET', 'POST'])
+@login_required
+@require_permission('update', RESOURCE)
+def editar_requisito(id: int, requirement_id: int) -> ResponseReturnValue:
+    actor = current_actor()
+    parte = stakeholders.get(db.session, actor, id)
+    requisito = _requirement(actor, id, requirement_id)
+    form = _requirement_form(requisito)
+    if form.validate_on_submit() and saved(lambda: stakeholder_requirements.items.update(
+            db.session, actor, requirement_id, form_data(form, REQUIREMENT_FIELDS))):
+        flash('Requisito actualizado.', 'success')
+        return _party_page(id)
+    return render_template('partes_interesadas/requisito_form.html', form=form,
+                           parte=parte, requisito=requisito)
+
+
+@bp.route('/<int:id>/requisitos/<int:requirement_id>/eliminar', methods=['POST'])
+@login_required  # the service delete checks the delete permission, as for the party
+def eliminar_requisito(id: int, requirement_id: int) -> ResponseReturnValue:
+    actor = current_actor()
+    _requirement(actor, id, requirement_id)
+    if committed(lambda: stakeholder_requirements.items.delete(db.session, actor, requirement_id)):
+        flash('Requisito eliminado.', 'success')
+    return _party_page(id)

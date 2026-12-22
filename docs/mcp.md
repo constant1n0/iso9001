@@ -62,7 +62,7 @@ nunca puede eliminar.
 
 `qms_modules` enumera los módulos: `controles_operacionales`, `ejecuciones_control`, `condiciones_ambiente`, `comprobaciones_ambiente`, `infraestructura`, `mantenimientos_infraestructura`, `customer_orders`, `customer_order_revisions`, `product_releases`, `release_verifications`, `post_delivery_activities`, `customer_property`, `property_incidents`, `production_changes`, `production_control_records`, `production_preservation_records`, `production_orders`, `design_changes`, `design_projects`, `design_stages`, `design_inputs`, `design_outputs`, `design_planned_controls`, `design_control_records`, `communication`, `communication_log`, `knowledge`, `equipos_medicion`, `comprobaciones_equipo`, `no_conformidades`, `auditorias`,
 `programas_auditoria`, `hallazgos_auditoria`, `documentos`,
-`capacitaciones`, `satisfaccion_clientes`, `metas_satisfaccion`, `partes_interesadas`, `mejoras`,
+`capacitaciones`, `satisfaccion_clientes`, `metas_satisfaccion`, `partes_interesadas`, `stakeholder_requirements`, `mejoras`,
 `roles_responsabilidades`, `recursos_capacitacion`, `procesos`,
 `indicadores_auditoria`, `personas`, `competencias_requeridas`,
 `competencias_acreditadas`, `acciones_correctivas`, `objetivos_calidad`,
@@ -1325,9 +1325,18 @@ y actualizan. Ningún token elimina ni aprueba.
   (booleano; `null` es sin evaluar), `responsable_id` (una persona),
   `fecha_revision` (la próxima revisión; una fecha nueva nunca es anterior a
   hoy) y `requisitos_climaticos` (por defecto, `false`).
+- `stakeholder_requirements` (4.2 c): los requisitos de cada parte interesada y si
+  el SGC los aborda. Mismos permisos que `partes_interesadas`: todos los roles
+  leen, crean y actualizan; MCP no elimina. Obligatorios: `stakeholder_id` (una
+  parte de `partes_interesadas`), `requirement` (texto), `addressed` (booleano:
+  `true` o `false`, nunca `null`; no existe «sin decidir») y `how_addressed`
+  (texto: cómo lo aborda el SGC o por qué no). Un dato inválido se rechaza con su
+  motivo y no guarda nada. Filtros: `stakeholder_id` y `addressed`. Una parte con
+  requisitos no se puede eliminar en la web hasta eliminar los suyos.
+  `requisitos_identificados` de la parte no cambia.
 - «Hoy» es la fecha local del servidor (`APP_TIMEZONE`).
 - Solo en la web: aprobar el alcance (administradores), eliminar un borrador
-  del alcance, una cuestión o una parte interesada, y el PDF del alcance.
+  del alcance, una cuestión, una parte interesada o uno de sus requisitos, y el PDF del alcance.
 
 Cambios en el SGC (cláusula 6.3 de ISO 9001:2026). `cambios_sgc` y
 `tareas_cambio` comparten un mismo permiso: todos los roles leen, y solo los

@@ -1414,6 +1414,19 @@ class ParteInteresadaForm(BaseForm):
     submit = SubmitField('Guardar')
 
 
+class StakeholderRequirementForm(BaseForm):
+    """A requirement of an interested party (4.2 c); the URL supplies the party."""
+
+    requirement = TextAreaField('Requisito', validators=[DataRequired()])
+    addressed = SelectField('¿Lo aborda el SGC?', coerce=optional_answer, choices=YES_NO)
+    how_addressed = TextAreaField('Cómo lo aborda el SGC o por qué no',
+                                  validators=[DataRequired()])
+
+    def validate_addressed(self, field):
+        if field.data is None:
+            raise ValidationError('Indica si el SGC aborda el requisito.')
+
+
 class AlcanceForm(BaseForm):
     """The texts of a scope draft (clause 4.3, OC3); the routes add the applicability rows."""
 
