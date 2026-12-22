@@ -16,6 +16,7 @@
 <p>El plan no acredita que la comunicación se haya realizado. La aplicación no envía nada.</p>
 <article class="card">
     <h2>{{ 'Retirada' if item.retired else ('Vencida' if overdue else 'En uso') }}</h2>
+    {% if item.contingency %}<p><span class="badge">Plan de contingencia</span></p>{% endif %}
     <dl>
         <dt>Contenido o propósito</dt><dd class="document-text">{{ item.content }}</dd>
         <dt>Ámbito</dt><dd>{{ item.scope.value }}</dd>

@@ -313,6 +313,7 @@ class CommunicationForm(BaseForm):
     frequency = TextAreaField('Frecuencia o desencadenante', validators=[DataRequired()])
     next_date = DateField('Próxima fecha', validators=[DataRequired()])
     retired = BooleanField('Retirada')
+    contingency = BooleanField('Plan de contingencia')
     submit = SubmitField('Guardar')
 
 

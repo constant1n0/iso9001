@@ -13,6 +13,7 @@ from __future__ import annotations
 from datetime import date
 from unittest.mock import patch
 
+from sqlalchemy import event
 from test_audit_screens import ADMIN, OPERATIVO, SYSTEM
 from test_provider_screens import BASE, TODAY, ProviderScreensBase
 
@@ -124,7 +125,37 @@ class ProviderCommunicationsTestCase(ProviderScreensBase):
         self.assertNotIn(EMPTY, page)
         self.assertIn("Aceros del Norte", page)
 
-    def test_the_existing_provider_page_is_unchanged(self) -> None:
+    def read_counting_queries(self, provider_id: int) -> tuple[int, dict[str, str | None]]:
+        statements: list[str] = []
+
+        def count(conn, cursor, statement, *args) -> None:
+            statements.append(statement)
+
+        with self.app.app_context():
+            event.listen(db.engine, "before_cursor_execute", count)
+            try:
+                found = communication.for_provider(db.session, SYSTEM, provider_id)
+            finally:
+                event.remove(db.engine, "before_cursor_execute", count)
+            return len(statements), {plan.title: log and log.evidence for plan, log in found}
+
+    def test_reading_the_latest_communications_does_not_grow_with_the_plans(self) -> None:
+        alone = self.provider("Aceros del Norte")
+        crowded = self.provider("Plásticos del Sur")
+        self.record(self.plan("Compras", [alone]), date(2026, 10, 1), "Pedido firmado")
+        plans = [self.plan(title, [crowded]) for title in ("Auditorías", "Cambios", "Compras")]
+        self.record(plans[0], date(2026, 9, 1), "Acta antigua")
+        self.record(plans[0], date(2026, 10, 1), "Acta de auditoría")
+        self.record(plans[2], date(2026, 8, 1), "Pedido firmado")
+        queries_alone, latest_alone = self.read_counting_queries(alone)
+        queries_crowded, latest_crowded = self.read_counting_queries(crowded)
+        self.assertEqual({"Compras": "Pedido firmado"}, latest_alone)
+        self.assertEqual({"Auditorías": "Acta de auditoría", "Cambios": None,
+                          "Compras": "Pedido firmado"}, latest_crowded)
+        # The latest logs of all the plans come from one query, not one query per plan.
+        self.assertEqual(queries_alone, queries_crowded)
+
+    def test_the_provider_page_keeps_its_existing_sections(self) -> None:
         mine = self.provider("Aceros del Norte")
         self.login(ADMIN)
         response = self.client.get(f"{BASE}/{mine}")

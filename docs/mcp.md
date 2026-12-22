@@ -414,7 +414,9 @@ Plan y registro de comunicación (7.4):
   de `personas`, activa al elegirla o cambiarla), `frequency` (frecuencia o
   desencadenante en texto) y `next_date` (YYYY-MM-DD).
 - Opcionales: `channel_detail`, `audience_text`, `retired` (booleano, falso por
-  defecto) y las listas de enteros `stakeholder_ids` (`partes_interesadas`),
+  defecto), `contingency` (booleano, falso por defecto: marca el plan como «Plan
+  de contingencia», 8.2.1 e; se puede activar y desactivar al crear y al
+  actualizar, y un valor que no sea booleano se rechaza sin guardar nada) y las listas de enteros `stakeholder_ids` (`partes_interesadas`),
   `customer_ids` (`clientes`), `provider_ids` (`proveedores`), `person_ids`
   (`personas`). Debe quedar al menos un vínculo o `audience_text` no vacío.
   Cada lista sustituye su conjunto; `[]` lo vacía, omitirla lo conserva,
@@ -428,11 +430,13 @@ Plan y registro de comunicación (7.4):
   actualizan con ámbito `write`. Una actualización parcial valida el resultado
   completo. Guardar sin cambios no audita; un rechazo no modifica nada. MCP
   nunca elimina. Retira una entrada con `{"retired": true}`.
-- Filtros: `scope`, `channel`, `overdue` y `retired`. Las listas ocultan las
-  retiradas por defecto; `{"retired": true}` muestra solo retiradas. Los
+- Filtros: `scope`, `channel`, `overdue`, `contingency` y `retired`. Las listas ocultan las
+  retiradas por defecto; `{"retired": true}` muestra solo retiradas.
+  `{"contingency": true}` muestra solo los planes de contingencia y
+  `{"contingency": false}` los demás; sin el filtro se listan todos. Los
   enumerados se devuelven como etiquetas en español (por ejemplo `"reunión"`),
   pero los filtros y escrituras usan los nombres anteriores. Los registros
-  añaden las cuatro listas de ids ordenadas y `overdue`: no retirada y
+  incluyen `contingency`, añaden las cuatro listas de ids ordenadas y `overdue`: no retirada y
   `next_date` anterior a hoy (`APP_TIMEZONE`). La fecha vale durante todo ese
   día y nunca se recalcula automáticamente. `latest_date` devuelve la fecha
   de la última comunicación registrada, o `null` si no hay ninguna.
