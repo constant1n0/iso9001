@@ -19,7 +19,7 @@ The user accepted the four proposals with «adelante con las mejoras» (L1); S1-
 |---|---|---|---|---|
 | T1 | S3 | inline | done | `515d73a`; RED: the CI-only check listed the ten unpinned packages; GREEN on clean Python 3.14 and 3.11 installs, `pip check` clean |
 | T2 | S2 | inline | done locally; CI run pending push | workflow YAML parsed; matrix 3.11/3.14, job names `Python <v> tests`, `pip check` after install |
-| T3 | S4 | inline | pending | |
+| T3 | S4 | inline | done | RED: with an open stream the server still waited at the 30 s `TimeoutStopSec` deadline, and `main` passed no grace option; GREEN: exits after the 5 s grace (2 tests, 5.2 s), also on Python 3.14 |
 | T4 | S1 | inline | blocked: user decision | |
 | T5 | S5 | inline | blocked: authorization | |
 

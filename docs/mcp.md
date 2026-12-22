@@ -1467,6 +1467,12 @@ fichero), o a mano:
 venv/bin/python -m app.mcp_server --transport http --host 127.0.0.1 --port 8765
 ```
 
+Al recibir la orden de parada (SIGTERM), el servidor HTTP espera como máximo
+5 segundos a que terminen las peticiones abiertas, incluido el flujo GET que
+mantiene abierto cada cliente conectado, y después las cierra. Así termina
+antes de que systemd lo mate (`TimeoutStopSec=30` en la unidad); los clientes
+vuelven a conectarse cuando el servidor arranca de nuevo.
+
 stdio vuelve a autenticar el token configurado en cada llamada a una
 herramienta, de modo que revocarlo, dejar que caduque, desactivar a su
 propietario o cambiar el rol del propietario surte efecto en la siguiente
