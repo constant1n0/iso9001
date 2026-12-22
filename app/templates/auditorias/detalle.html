@@ -48,10 +48,11 @@
     </ul>
 </article>
 
-<section class="grid grid--2" aria-label="Alcance, criterios y resultado">
+<section class="grid grid--2" aria-label="Objetivos, alcance, criterios y resultado">
     <article class="card">
-        <header class="card__header"><h2 class="card__title">Alcance y criterios</h2></header>
+        <header class="card__header"><h2 class="card__title">Objetivos, alcance y criterios</h2></header>
         <div class="card__body">
+            <p class="card__text"><strong>Objetivos:</strong> {{ auditoria.objetivos or '—' }}</p>
             <p class="card__text"><strong>Alcance:</strong> {{ auditoria.alcance or '—' }}</p>
             <p class="card__text"><strong>Criterios:</strong> {{ auditoria.criterios or '—' }}</p>
         </div>

@@ -1006,6 +1006,7 @@ class Auditoria(RecordMetadataMixin, db.Model):
         nullable=True,
         index=True,
     )
+    objetivos = db.Column(db.Text)  # 9.2.2: what this audit is meant to establish
     alcance = db.Column(db.Text)
     criterios = db.Column(db.Text)  # e.g. "ISO 9001:2026, procedimientos internos"
     responsable_area_id = person_link('auditorias', 'responsable_area_id')

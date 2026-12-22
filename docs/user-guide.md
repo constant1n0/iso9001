@@ -736,8 +736,10 @@ range). Click an audit's area to open its page.
 - **Auditor** (legacy text) and **Auditor (persona)**: the lead auditor;
 - **Equipo auditor** (audit team, several people);
 - **Responsable del área auditada** (audited-area owner, a person);
-- **Alcance** and **Criterios de auditoría** (for example *ISO 9001:2026,
-  procedimientos internos*);
+- **Objetivos de la auditoría** (audit objectives, optional; clause 9.2.2),
+  **Alcance** and **Criterios de auditoría** (for example *ISO 9001:2026,
+  procedimientos internos*). Earlier audits have no objectives and show **—**
+  until they are filled in;
 - **Resultado** (required) and **Acción Correctiva** (free text);
 - **Estado**: **Pendiente**, **En Proceso**, **Completada** or **Cancelada**.
 
@@ -746,16 +748,16 @@ audited area. The form comes back with the reason: **El auditor jefe no puede
 ser el responsable del área auditada.** or **Ningún miembro del equipo auditor
 puede ser el responsable del área auditada.**
 
-**The audit's page** (**Auditoría n.º** *N*) shows the planning, scope and
-criteria, the result and the **Hallazgos** (findings).
+**The audit's page** (**Auditoría n.º** *N*) shows the planning, objectives,
+scope and criteria, the result and the **Hallazgos** (findings).
 
 **Deleting** an audit (administrators) is refused while it has findings:
 **No se puede eliminar una auditoría que tiene hallazgos; elimina antes sus
 hallazgos.**
 
 **PDF** produces the **Informe de auditoría**: programme, area, area owner,
-lead auditor, team, date, state, scope, criteria, result and corrective
-action, and a table of findings (type, clause, description, evidence and
+lead auditor, team, date, state, objectives, scope, criteria, result and
+corrective action, and a table of findings (type, clause, description, evidence and
 nonconformity number).
 
 ### Findings

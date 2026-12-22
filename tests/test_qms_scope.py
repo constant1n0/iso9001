@@ -128,8 +128,11 @@ class CatalogueTestCase(unittest.TestCase):
                           re.MULTILINE)
         titles = dict(qs().catalogue())
         # The gap analysis follows the ISO 9001:2026 structure; the catalogue still
-        # follows 2015 until its own alignment (6.1 split, 10.3 merged into 10.1
-        # «Mejora continua»), which the gap analysis lists as pending work.
+        # follows 2015 until its own alignment, which the gap analysis lists as
+        # pending work. Rows 6.1.1-6.1.3 have no catalogue code yet and 10.3 has no
+        # row, so neither is compared; 10.1 is in both but its title differs
+        # («Mejora continua» in 2026), so it is skipped until that alignment.
+        # 23 is the number of rows the two share today.
         pending_2026 = {"10.1"}
         shared = [(code, title) for code, title in rows
                   if code in titles and code not in pending_2026]

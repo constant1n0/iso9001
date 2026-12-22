@@ -873,6 +873,7 @@ _MODULES = (
         _f("estado", "enum", members=EstadoAuditoriaEnum),
         _f("programa_id", "integer", note=(
             "Audit programme (programas_auditoria); the audit date must fall in its year.")),
+        _f("objetivos", note="What this audit is meant to establish (9.2.2)."),
         _f("alcance"), _f("criterios", note="E.g. «ISO 9001:2026, procedimientos internos»."),
         _f("responsable_area_id", "integer", note=(
             "Person (personas) who owns the audited area; never the lead auditor or a "

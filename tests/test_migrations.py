@@ -144,6 +144,27 @@ class MigrationsTestCase(unittest.TestCase):
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 
+    def test_audit_objectives_upgrade_keeps_audits_and_downgrade_drops_the_column(self):
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='b7d9f1a3c5e8')
+            self.assertNotIn('objetivos', {c['name'] for c in inspect(db.engine).get_columns('auditorias')})
+            with db.engine.begin() as connection:
+                connection.execute(text("INSERT INTO auditorias (area_auditada, fecha, auditor, resultado, estado, "
+                    "alcance, criterios) VALUES ('Compras', '2026-10-01', 'Ana', 'OK', 'PENDIENTE', "
+                    "'Compras', 'ISO 9001:2026')"))
+            before = self._rows('SELECT * FROM auditorias')
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([row + (None,) for row in before], self._rows('SELECT * FROM auditorias'))
+            column = {c['name']: c for c in inspect(db.engine).get_columns('auditorias')}['objetivos']
+            self.assertTrue(column['nullable'])
+            self.assertEqual([], self._schema_differences())
+            with db.engine.begin() as connection:
+                connection.execute(text("UPDATE auditorias SET objetivos = 'Verificar compras'"))
+            downgrade(directory=MIGRATIONS_DIR, revision='b7d9f1a3c5e8')
+            self.assertEqual(before, self._rows('SELECT * FROM auditorias'))
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
     def test_equipment_certificate_upgrade_preserves_checks_and_downgrades(self):
         with self.app.app_context():
             upgrade(directory=MIGRATIONS_DIR, revision='e2a4c6e8f0b3')
