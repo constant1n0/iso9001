@@ -39,6 +39,7 @@ Installation and server administration are in the
 - [Changes to the QMS](#changes-to-the-qms)
 - [External providers](#external-providers)
 - [Management review](#management-review)
+- [Measuring equipment and calibrations](#measuring-equipment-and-calibrations)
 - [Other registers](#other-registers)
 - [Reports and e-mail notifications](#reports-and-e-mail-notifications)
 - [Glossary](#glossary)
@@ -1720,6 +1721,41 @@ decision:
   to and their state, owner, deadline (and whether overdue), state,
   completion date and result;
 - the date the minutes were generated.
+
+## Measuring equipment and calibrations
+
+**Equipos y calibraciones** (measuring equipment, `/equipos/`), in the
+**Medición** menu, supports clause 7.1.5. Every role reads it; administrators and
+auditors create and edit equipment and record checks; only administrators delete
+equipment that has no checks yet.
+
+Each equipment record has a unique **Código**, **Nombre**, **Número de serie**,
+**Ubicación**, **Uso previsto** and **Responsable**, plus two optional texts:
+
+- **Identificación del estado de calibración** (how the calibration status is
+  identified: which label the equipment carries and where it is placed).
+- **Medidas de protección** (how it is protected against adjustment, damage or
+  deterioration: storage, handling, seals).
+
+You set and change them wherever the other fields can be changed. An empty value
+is shown as «Sin registrar».
+
+Each calibration or verification is recorded from the equipment page with
+**Registrar comprobación**. Besides the date, type, result, who performed it and
+the traceability reference, every new check answers **Etiqueta de estado
+actualizada** (status label updated) and **Protección intacta** (protection
+intact) with **Sí** or **No**. Both answers are required. If either is **No**, the
+**Observación** is required too. The answers do not change the result, the next
+date, the impact evaluation, the cited standard or the certificate rules.
+
+Checks cannot be edited or deleted, so a wrong answer is corrected with a new
+check. Checks recorded before these answers existed keep them empty and show
+«No registrado»; nothing is filled in afterwards.
+
+The organization remains responsible for applying the label and the protection
+in practice, for deciding which measures are enough for each item, and for
+acting on the observations. The application records what was done; it does not
+verify it.
 
 ## Other registers
 

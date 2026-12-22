@@ -101,7 +101,8 @@ class IndependentProduction(RegisterRoutesBase):
                                           {'codigo': 'IND-E', 'nombre': 'Gauge'})
         equipment.checks.create(db.session, self.who, dict(equipo_id=item.id,
             fecha=date(2020, 1, 1), tipo='calibracion', resultado='apto',
-            realizado_por='Lab', referencia='Cert', fecha_proxima=date(2020, 2, 1)),
+            realizado_por='Lab', referencia='Cert', fecha_proxima=date(2020, 2, 1),
+            etiqueta_actualizada=True, proteccion_intacta=True),
             today=date(2020, 1, 1))
         db.session.commit()
         with patch('app.services.production.local_today', return_value=date(2020, 2, 1)):

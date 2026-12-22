@@ -79,7 +79,8 @@ class ProductionRecords(ProductionTests):
         tool = self.equipment('Tool')
         equipment.checks.create(db.session, self.who, dict(equipo_id=tool.id,
             fecha=TODAY, tipo='verificacion', resultado='no_apto', realizado_por='Lab',
-            referencia='Failure', evaluacion_impacto='Assess', acciones='Repair'), today=TODAY)
+            referencia='Failure', evaluacion_impacto='Assess', acciones='Repair',
+            etiqueta_actualizada=True, proteccion_intacta=True), today=TODAY)
         db.session.commit()
         self.append(register, data | {'equipment_id': tool.id, 'date': date(2020, 1, 1)})
         for day in (date(2019, 12, 31), TODAY):
@@ -88,7 +89,8 @@ class ProductionRecords(ProductionTests):
         tool2 = equipment.equipment.create(db.session, self.who, {'codigo': 'Due', 'nombre': 'Due'})
         equipment.checks.create(db.session, self.who, dict(equipo_id=tool2.id,
             fecha=date(2020, 1, 1), tipo='calibracion', resultado='apto', realizado_por='Lab',
-            referencia='Standard', fecha_proxima=TODAY), today=TODAY)
+            referencia='Standard', fecha_proxima=TODAY,
+            etiqueta_actualizada=True, proteccion_intacta=True), today=TODAY)
         db.session.commit()
         self.append(register, data | {'equipment_id': tool2.id})
         equipment.equipment.update(db.session, self.who, tool2.id, {'retirado': True})

@@ -37,7 +37,8 @@ class EquipmentTestCase(ServiceBase):
         data = dict(equipo_id=self.item.id, fecha=TODAY, tipo="calibracion",
                     resultado="apto", realizado_por="Laboratorio",
                     referencia="Patrón trazable C-1", certificado="CERT-1",
-                    fecha_proxima=TODAY + timedelta(days=365))
+                    fecha_proxima=TODAY + timedelta(days=365),
+                    etiqueta_actualizada=True, proteccion_intacta=True)
         result = equipment.checks.create(db.session, ADMIN, data | changes, today=TODAY)
         db.session.commit()
         return result

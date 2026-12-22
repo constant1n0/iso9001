@@ -394,6 +394,11 @@ controles y custodia la evidencia; un plan sin ejecuciones no demuestra su cumpl
 
 En **Medición → Equipos y calibraciones** (`/equipos/`), registra el código
 único del equipo, nombre, número de serie, ubicación, uso previsto y responsable.
+Para cumplir 7.1.5, la ficha también describe **Identificación del estado de
+calibración** (qué etiqueta lleva el equipo y dónde se coloca) y **Medidas de
+protección** (almacenamiento, manipulación, precintos frente a ajustes, daños
+o deterioro). Ambos campos son opcionales y se editan donde el resto de la ficha;
+si están vacíos, la ficha muestra «Sin registrar».
 Todos los roles consultan; Administrador y Auditor registran y modifican;
 solo Administrador elimina equipos que todavía no tengan comprobaciones.
 
@@ -409,6 +414,16 @@ En la ficha, pulsa **Registrar comprobación**:
 4. Si es **No apto**, deja vacía la próxima fecha y explica la validez de
    las mediciones anteriores y las acciones sobre las salidas afectadas.
    El equipo queda **No apto · fuera de servicio** automáticamente.
+5. Responde **Etiqueta de estado actualizada** y **Protección intacta** con
+   **Sí** o **No**; ambas son obligatorias en toda comprobación nueva. Si alguna
+   respuesta es **No**, la **Observación** es obligatoria: indica qué ocurrió y
+   qué se hizo. Las respuestas no cambian el resultado, la próxima fecha, la
+   evaluación del impacto, el patrón citado ni las reglas del certificado.
+
+Las comprobaciones registradas antes de que existieran estas respuestas conservan
+los tres valores vacíos y se muestran como «No registrado»; no se rellenan
+retroactivamente. Como el historial no se edita, una respuesta equivocada se
+corrige con una comprobación nueva.
 
 Para recuperarlo, registra una nueva comprobación apta, con su evidencia y próxima
 fecha. Si tras un fallo reenvías una comprobación apta idéntica a una ya registrada,

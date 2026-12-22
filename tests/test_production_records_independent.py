@@ -51,7 +51,8 @@ class IndependentRecords(RegisterRoutesBase):
     def test_s1_s2_dated_equipment_history(self):
         tool = equipment.equipment.create(db.session, actor(), {'codigo': 'G', 'nombre': 'Gauge'})
         base = dict(equipo_id=tool.id, fecha=DAY-timedelta(days=3), tipo='calibracion',
-                    resultado='apto', realizado_por='Lab', referencia='C1', fecha_proxima=DAY- timedelta(days=1))
+                    resultado='apto', realizado_por='Lab', referencia='C1', fecha_proxima=DAY- timedelta(days=1),
+                    etiqueta_actualizada=True, proteccion_intacta=True)
         equipment.checks.create(db.session, actor(), base, today=DAY)
         db.session.commit()
         payload = CONTROL | {'equipment_id': tool.id}

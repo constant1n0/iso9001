@@ -33,6 +33,9 @@ NO_NEXT = 'Un resultado no apto no admite próxima fecha; registra una nueva com
 UNKNOWN_STANDARD = 'El campo «patron_id» no corresponde a ningún equipo.'
 SELF_STANDARD = 'El equipo patrón no puede ser el mismo equipo que se comprueba.'
 RETIRED_STANDARD = 'El equipo patrón está retirado.'
+ANSWER_REQUIRED = 'El campo «{}» es obligatorio: indica sí o no.'
+OBSERVATION_REQUIRED = ('Si la etiqueta no se actualizó o la protección no estaba intacta, '
+                        'indica una observación.')
 UNFIT_STANDARD = ('El equipo patrón debe tener una última comprobación apta '
                   'en la fecha indicada o anterior.')
 
@@ -48,6 +51,14 @@ def _optional_date(data: Mapping[str, Any], key: str) -> date | None:
     return None if data[key] is None else fields.required_date(data, key)
 
 
+def _answer(data: Mapping[str, Any], key: str) -> bool:
+    """A mandatory yes/no answer; the column stays nullable only for older checks."""
+    value = fields.boolean(data, key)
+    if value is None:
+        raise ValidationError(ANSWER_REQUIRED.format(key))
+    return value
+
+
 EQUIPMENT_SPEC = crud.Spec(
     model=EquipoMedicion, resource=RESOURCE, not_found='Equipo no encontrado.',
     fields=(
@@ -56,6 +67,8 @@ EQUIPMENT_SPEC = crud.Spec(
         crud.Field('numero_serie', partial(fields.text, max_length=100)),
         crud.Field('ubicacion', partial(fields.text, max_length=200)),
         crud.Field('uso_previsto', fields.text),
+        crud.Field('identificacion_estado', fields.text),
+        crud.Field('medidas_proteccion', fields.text),
         crud.Field('responsable_id', fields.integer, check=people.check_reference),
         crud.Field('retirado', _boolean),
     ),
@@ -76,15 +89,25 @@ CHECK_SPEC = crud.Spec(
         crud.Field('fecha_proxima', _optional_date),
         crud.Field('evaluacion_impacto', fields.text),
         crud.Field('acciones', fields.text),
+        crud.Field('etiqueta_actualizada', _answer, required=True),
+        crud.Field('proteccion_intacta', _answer, required=True),
+        crud.Field('observacion_proteccion', fields.text),
     ),
     order_by=(ComprobacionEquipo.fecha.desc(), ComprobacionEquipo.id.desc()),
 )
 
 
+# The status-label and protection answers describe the equipment's condition, not
+# the calibration evidence, so they never decide whether a success is a replay.
+PROTECTION_FIELDS = frozenset(('etiqueta_actualizada', 'proteccion_intacta',
+                               'observacion_proteccion'))
+
+
 def _check_evidence(data: Mapping[str, Any]) -> tuple[Any, ...]:
     """Compare only user-supplied evidence, with the register's normalization."""
     return tuple(field.clean({field.name: data.get(field.name)}, field.name)
-                 for field in CHECK_SPEC.fields if field.name != 'equipo_id')
+                 for field in CHECK_SPEC.fields
+                 if field.name != 'equipo_id' and field.name not in PROTECTION_FIELDS)
 
 
 def _lock(session: Session, equipment_id: int) -> EquipoMedicion:
@@ -175,6 +198,9 @@ def _create_check(session: Session, actor: Actor, data: Mapping[str, Any],
     values = crud._clean(CHECK_SPEC, session, data)
     if values['fecha'] > today:
         raise ValidationError('La fecha de comprobación no puede ser futura.')
+    if not (values['etiqueta_actualizada'] and values['proteccion_intacta']) \
+            and not values.get('observacion_proteccion'):
+        raise ValidationError(OBSERVATION_REQUIRED)
     failed = values['resultado'] is ResultadoComprobacionEquipo.no_apto
     if failed and not all(values.get(key) for key in ('evaluacion_impacto', 'acciones')):
         raise ValidationError(IMPACT_REQUIRED)
