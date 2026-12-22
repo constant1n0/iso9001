@@ -1549,6 +1549,32 @@ its next evaluation before today.
   nonconformity's page links to the provider.
 - The nonconformity list filters by **Proveedor**.
 
+### Information communicated to the provider (8.4.3)
+
+The application has no separate register for what is communicated to external
+providers: record it as a **communication plan** (the **Plan de comunicación**
+register, clause 7.4) addressed to the provider. The application sends
+nothing.
+
+1. Under **Personas y competencia → Plan de comunicación**, press **Nueva
+   comunicación planificada**. In **Asunto** (subject) and **Contenido o
+   propósito** (content or purpose), write the requirements communicated (for
+   example the acceptance criteria for the product or service, the controls,
+   the competence required or the verification the organization will carry out
+   at its premises).
+2. Choose the scope **Externa** and select the provider under **Proveedores**
+   (a blocked provider is not offered for new plans).
+3. After communicating them, press **Registrar comunicación** on the plan and
+   save the date and the evidence (for example the e-mail or minutes
+   reference).
+
+The provider's page lists under **Comunicaciones al proveedor** the plans
+addressed to it, each with a link and its latest recorded communication (date
+and evidence), or **Sin comunicaciones registradas** when it has none. When no
+plan is addressed to the provider, the section says so. Retired plans stay in
+the list with the **Retirada** badge, because they are evidence of what was
+communicated. Only users who may read the communication plan see the section.
+
 ### Screens
 
 - **The list**, by name, shows what each provider supplies, its state, the
@@ -1562,7 +1588,8 @@ its next evaluation before today.
   **Desempeño** (performance, 9.1.3 f: evaluations, latest result, average
   score and open nonconformities out of the total), what it supplies, its
   selection criteria and notes, its **Procesos afectados**, its **No
-  conformidades** and its **Evaluaciones**.
+  conformidades**, its **Comunicaciones al proveedor** (8.4.3) and its
+  **Evaluaciones**.
 - **Deleting** (administrators): a provider with evaluations or
   nonconformities is not deleted. Its page shows no **Eliminar** and the
   system refuses it (**No se puede eliminar un proveedor que tiene

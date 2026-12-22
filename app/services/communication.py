@@ -226,4 +226,24 @@ def _delete(session: Session, actor: Actor, record_id: int) -> None:
     _flush(session)
 
 
+def for_provider(session: Session, actor: Actor, provider_id: int
+                 ) -> list[tuple[CommunicationPlan, CommunicationLog | None]] | None:
+    """Plans addressed to a provider with their latest occurrence (ISO 9001 8.4.3).
+
+    Read-only. Plans in use come first, retired ones after (they stay as evidence of
+    what was communicated), each in the register's order. Returns ``None`` when the
+    actor may not read communications, so a caller can omit the section.
+    """
+    if not policy.can(actor, Action.READ, Resource.COMMUNICATION):
+        return None
+    plans = session.scalars(
+        select(CommunicationPlan)
+        .where(CommunicationPlan.providers.any(Proveedor.id == provider_id))
+        .order_by(CommunicationPlan.retired, *SPEC.order_by)).all()
+    return [(plan, session.scalar(
+        select(CommunicationLog).where(CommunicationLog.plan_id == plan.id)
+        .order_by(CommunicationLog.date.desc(), CommunicationLog.id.desc()).limit(1)))
+        for plan in plans]
+
+
 items = Register(SPEC, _conditions, _create, _update, _delete)

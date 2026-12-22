@@ -64,7 +64,7 @@ from ..models import (
     EstadoProveedor, EvaluacionProveedor, ProcesoOperacion, Proveedor, ResultadoEvaluacion,
     TipoSuministro,
 )
-from ..services import nonconformities, people, process_operations
+from ..services import communication, nonconformities, people, process_operations
 from ..services import providers as pv
 from ..services.actor import Actor
 from ..services.errors import NotFound, PermissionDenied
@@ -205,6 +205,7 @@ def show_provider(provider_id: int) -> ResponseReturnValue:
         'proveedores/detail.html', proveedor=proveedor,
         evaluaciones=[(found, score, pv.resultado(score)) for found, score in scored],
         no_conformidades=citadas,
+        comunicaciones=communication.for_provider(db.session, actor, provider_id),
         desempeno=pv.performances(db.session, actor, [provider_id])[provider_id],
         vencida=pv.evaluacion_vencida(proveedor, today=local_today()),
         personas=people.names(db.session, actor, (
