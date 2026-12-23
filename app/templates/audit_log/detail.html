@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_partials/ui.html" import page_header, empty_state %}
+{% from "audit_log/_labels.html" import action_labels with context %}
+{% block title %}Entrada del registro de auditoría{% endblock %}
+{% block crumb %}Administración · Registro de auditoría · Entrada {{ entry.id }}{% endblock %}
+{% block content %}
+{% call page_header('Cláusula 7.5.3 · Registro de auditoría', 'Entrada ' ~ entry.id) %}
+<a class="btn" href="{{ url_for('audit_log.list_entries') }}">Volver al registro</a>
+{% endcall %}
+<dl>
+    <dt>Fecha y hora</dt><dd>{{ entry.occurred_at | audit_time }}</dd>
+    <dt>Usuario</dt><dd>{{ entry.actor_label }}{% if entry.actor_user_id is not none and can('update', 'users') %} · <a href="{{ url_for('users.edit_user', user_id=entry.actor_user_id) }}">Ver usuario</a>{% endif %}</dd>
+    <dt>Canal</dt><dd>{{ entry.channel }}</dd>
+    <dt>Acción</dt><dd>{{ action_labels.get(entry.action, entry.action) }}</dd>
+    <dt>Registro</dt><dd>{{ entry.entity_type }}</dd>
+    <dt>Id del registro</dt><dd>{{ entry.entity_id if entry.entity_id is not none else '—' }}</dd>
+    <dt>Id de la petición</dt><dd>{{ entry.request_id or '—' }}</dd>
+</dl>
+{% if changes %}
+<div class="table-wrap"><table>
+{% if entry.action == 'update' %}
+<thead><tr><th scope="col">Campo</th><th scope="col">Antes</th><th scope="col">Después</th></tr></thead>
+<tbody>{% for c in changes %}<tr><th scope="row">{{ c.key }}</th>
+<td>{% if c.before is none %}<em>sin valor previo</em>{% elif '\n' in c.before %}<pre>{{ c.before }}</pre>{% else %}{{ c.before }}{% endif %}</td>
+<td>{% if c.after is none %}<em>sin valor posterior</em>{% elif '\n' in c.after %}<pre>{{ c.after }}</pre>{% else %}{{ c.after }}{% endif %}</td></tr>{% endfor %}</tbody>
+{% else %}
+{% set shown = 'after' if entry.action == 'create' else 'before' %}
+<thead><tr><th scope="col">Campo</th><th scope="col">{{ 'Valores registrados' if entry.action == 'create' else 'Valores eliminados' }}</th></tr></thead>
+<tbody>{% for c in changes %}{% set v = c[shown] %}<tr><th scope="row">{{ c.key }}</th><td>{% if '\n' in v %}<pre>{{ v }}</pre>{% else %}{{ v }}{% endif %}</td></tr>{% endfor %}</tbody>
+{% endif %}
+</table></div>
+{% else %}{{ empty_state('Esta entrada no guarda valores.') }}{% endif %}
+{% endblock %}

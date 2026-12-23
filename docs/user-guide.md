@@ -26,6 +26,7 @@ Installation and server administration are in the
 - [Roles and access](#roles-and-access)
 - [Dashboard](#dashboard)
 - [Users](#users)
+- [Audit log](#audit-log)
 - [People and competence](#people-and-competence)
 - [Nonconformities and corrective actions](#nonconformities-and-corrective-actions)
 - [Document control](#document-control)
@@ -337,6 +338,21 @@ Press **Crear usuario**.
   usuario con ese correo electrónico.**
 
 Account changes are also written to the security log.
+
+## Audit log
+
+**Administración › Registro de auditoría** (7.5.3) is available to the
+Administrator and Auditor roles. It lists, newest first, who created, updated or
+deleted each record, when, and through which channel. The screen is read-only:
+nobody can change or delete an entry.
+
+- **Filters**: **Registro** (register), **Id del registro** (record id),
+  **Usuario** (user), **Acción** (action) and the dates **Desde** (from) and
+  **Hasta** (to), both inclusive. A value that cannot be read is ignored.
+- **Entry**: an update shows each changed field with its previous and new
+  value; a create or a delete shows the whole record as it was at that moment.
+- Passwords and tokens are never shown, and API token entries are visible to
+  the Administrator only.
 
 ## People and competence
 
