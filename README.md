@@ -105,7 +105,7 @@ la configuración de cada cliente están en [`docs/mcp.md`](docs/mcp.md).
 
 ## Puesta en marcha (desarrollo)
 
-Se necesita Python 3.11, una base de datos PostgreSQL (Docker es la forma más
+Se necesita Python 3.11 o 3.14, una base de datos PostgreSQL (Docker es la forma más
 rápida) y las bibliotecas del sistema que WeasyPrint usa para los PDF (véanse
 los requisitos en la [guía de operaciones](docs/operaciones.md#requisitos)).
 
@@ -174,8 +174,8 @@ comprobaciones y los despliegues en producción de cada cambio.
 
 ## Integración continua
 
-GitHub Actions ejecuta la comprobación `Python 3.11 tests`, contra PostgreSQL
-17, en cada *push*, en las *pull requests* dirigidas a `main` y cuando se
+GitHub Actions ejecuta las comprobaciones `Python 3.11 tests` y
+`Python 3.14 tests`, contra PostgreSQL 17, en cada *push*, en las *pull requests* dirigidas a `main` y cuando se
 lanza manualmente. Los detalles están en la
 [guía de operaciones](docs/operaciones.md#integración-continua).
 

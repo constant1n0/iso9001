@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 import unittest
 from contextlib import asynccontextmanager, redirect_stderr
@@ -15,6 +16,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver import server as sdk_server
 
 from mcp_support import ADMIN, OPERATIVO, McpDbCase
+from test_mcp_deployment import unit
 
 from app.mcp_server import __main__ as cli
 from app.mcp_server import context
@@ -130,6 +132,69 @@ class ProxyTrustTestCase(unittest.IsolatedAsyncioTestCase):
 
     async def test_an_untrusted_peer_cannot_forge_its_address(self) -> None:
         self.assertEqual("198.51.100.7", await self.client_seen("198.51.100.7", "127.0.0.1"))
+
+
+class GracefulShutdownTestCase(unittest.IsolatedAsyncioTestCase):
+    """systemd stops the unit with SIGTERM and kills it ``TimeoutStopSec`` seconds later.
+
+    A streamable-HTTP client keeps a GET stream open for as long as it is
+    connected, so without a grace limit uvicorn waits for it until systemd kills
+    the process.
+    """
+
+    @staticmethod
+    def options_main_passes_to_uvicorn() -> dict:
+        with patch.object(cli.uvicorn, "run") as run, patch.object(cli, "create_http_app", return_value=object()):
+            cli.main(["--transport", "http"], {}, app_factory=lambda: None)
+        return run.call_args.kwargs
+
+    @staticmethod
+    def stop_timeout() -> float:
+        return float(unit("iso9001-mcp.service")["Service"]["TimeoutStopSec"])
+
+    def test_the_grace_period_ends_well_before_systemd_kills_the_server(self) -> None:
+        grace = self.options_main_passes_to_uvicorn().get("timeout_graceful_shutdown")
+        self.assertIsNotNone(grace)
+        self.assertLessEqual(grace + 5, self.stop_timeout())
+
+    async def test_an_open_stream_does_not_hold_the_shutdown_past_the_grace_period(self) -> None:
+        grace = self.options_main_passes_to_uvicorn().get("timeout_graceful_shutdown")
+
+        async def endless_stream(scope, receive, send):
+            await send({"type": "http.response.start", "status": 200,
+                        "headers": [(b"content-type", b"text/event-stream")]})
+            await send({"type": "http.response.body", "body": b": open\n\n", "more_body": True})
+            await asyncio.Event().wait()
+
+        config = uvicorn.Config(endless_stream, host="127.0.0.1", port=0, lifespan="off",
+                                log_config=None, timeout_graceful_shutdown=grace)
+        server = uvicorn.Server(config)
+        serving = asyncio.create_task(server.serve())
+        writer = None
+        try:
+            while not server.started:
+                await asyncio.sleep(0.01)
+            port = server.servers[0].sockets[0].getsockname()[1]
+            reader, writer = await asyncio.open_connection("127.0.0.1", port)
+            writer.write(b"GET /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+            await writer.drain()
+            self.assertIn(b"200", await reader.readline())
+
+            loop = asyncio.get_running_loop()
+            started = loop.time()
+            server.should_exit = True  # what uvicorn's SIGTERM handler does
+            try:
+                await asyncio.wait_for(asyncio.shield(serving), timeout=self.stop_timeout())
+            except TimeoutError:
+                self.fail("the server was still waiting for the open stream when systemd would kill it")
+            self.assertLessEqual(loop.time() - started, grace + 2)
+        finally:
+            server.force_exit = True
+            if writer is not None:
+                writer.close()
+            if not serving.done():
+                serving.cancel()
+            await asyncio.gather(serving, return_exceptions=True)
 
 
 class StdioEndToEndTestCase(McpDbCase):

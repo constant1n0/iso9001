@@ -57,6 +57,10 @@ def parse_args(argv: Sequence[str] | None, environ: Mapping[str, str]) -> argpar
     return args
 
 
+# Seconds the HTTP server waits for open requests on SIGTERM before closing them.
+SHUTDOWN_GRACE_SECONDS = 5
+
+
 def authenticate_stdio(app: Flask, environ: Mapping[str, str]):
     """Start-up check of ``ISO9001_MCP_TOKEN``; later calls re-authenticate it themselves."""
     token = environ.get("ISO9001_MCP_TOKEN", "").strip()
@@ -101,6 +105,9 @@ def main(
             # Honour X-Forwarded-For only from the local proxy (Traefik), so the
             # security log records the real caller and nobody else can forge it.
             proxy_headers=True, forwarded_allow_ips=",".join(settings.trusted_proxies),
+            # A connected client keeps a GET stream open; stop waiting for it so
+            # the server exits before systemd kills it (TimeoutStopSec=30).
+            timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS,
         )
     return 0
 
