@@ -554,6 +554,13 @@ class NoConformidadForm(BaseForm):
     contencion = TextAreaField('Contención')
     causa_raiz = TextAreaField('Causa raíz')
     accion_correctiva = TextAreaField('Acción Correctiva')
+    # Clause 10.2 links; the routes fill the choices (decisions D8 to D11 of the links).
+    riesgos = SelectMultipleField('Riesgos actualizados a raíz de ella (opcional)',
+                                  coerce=int, choices=[])
+    oportunidades = SelectMultipleField('Oportunidades actualizadas a raíz de ella (opcional)',
+                                        coerce=int, choices=[])
+    similares = SelectMultipleField('No conformidades similares (opcional)',
+                                    coerce=int, choices=[])
     submit = SubmitField('Guardar')
 
 # Corrective actions of a nonconformity (decisions N3 and N4 of nc-capa-loop).

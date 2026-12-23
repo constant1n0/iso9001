@@ -75,12 +75,13 @@ from ..models import (
     ESCALA_MAX, ESCALA_MIN, AccionRiesgo, EstadoAccionRiesgo, EstadoOportunidad, EstadoRiesgo,
     NivelRiesgo, OrigenRiesgo, PrioridadOportunidad, ProcesoOperacion, nivel,
 )
-from ..services import context_issues, crud, people, process_operations, stakeholders
+from ..services import (context_issues, crud, nonconformities, people, process_operations,
+                        stakeholders)
 from ..services import risks as ro
 from ..services.actor import Actor
 from ..services.errors import NotFound
 from ..utils.pdf import pdf_response, render_pdf
-from ..utils.permissions import require_permission
+from ..utils.permissions import can, require_permission
 from ..utils.web_actor import current_actor
 from .auditoria_routes import committed
 from .change_routes import citing_changes
@@ -325,6 +326,14 @@ def _export_pdf(kind: Kind) -> ResponseReturnValue:
 # -- a record --------------------------------------------------------------------------
 
 
+def _citing_nonconformities(actor: Actor, kind: Kind, record_id: int) -> list | None:
+    """The nonconformities that cite the record (10.2); ``None`` without their read grant."""
+    if not can('read', 'nonconformities'):
+        return None
+    citing = nonconformities.citing_risk if kind is RISKS else nonconformities.citing_opportunity
+    return citing(db.session, actor, record_id)
+
+
 def _show(kind: Kind, record_id: int) -> ResponseReturnValue:
     """A record's page: its fields, levels and actions."""
     actor = current_actor()
@@ -345,6 +354,7 @@ def _show(kind: Kind, record_id: int) -> ResponseReturnValue:
         personas=people.names(db.session, actor, (
             registro.responsable_id, *(a.responsable_id for a in acciones))),
         cambios=citing_changes(actor, 'riesgo' if kind is RISKS else 'oportunidad', record_id),
+        citantes=_citing_nonconformities(actor, kind, record_id),
     )
 
 

@@ -20,7 +20,9 @@ from ..audit_notifications import local_today
 from ..forms import NoConformidadForm, person_choices, process_choices, provider_choices
 from ..extensions import db
 from ..models import EstadoNoConformidad, GravedadNoConformidad, OrigenNoConformidad
-from ..services import corrective_actions, nonconformities, people, process_operations, providers
+from ..services import (corrective_actions, nonconformities, people, process_operations,
+                        providers)
+from ..services import risks as risk_register
 from ..services.errors import ValidationError
 from ..utils.permissions import require_permission
 from ..utils.pdf import pdf_response, render_pdf
@@ -37,7 +39,8 @@ bp = Blueprint('no_conformidad', __name__, url_prefix='/no_conformidades')
 FORM_FIELDS = ('descripcion', 'fecha_detectada', 'origen', 'gravedad', 'responsable',
                'responsable_id', 'contencion', 'causa_raiz', 'accion_correctiva',
                'proveedor_id', 'proceso_id', 'tratamiento', 'concesion_autorizada_por_id',
-               'fecha_concesion', 'justificacion_concesion')
+               'fecha_concesion', 'justificacion_concesion',
+               'riesgos', 'oportunidades', 'similares')
 
 
 def _form_data(form):
@@ -81,6 +84,22 @@ def _output_choices(form, actor, current=None):
     form.proceso_id.choices = process_choices(process_operations.list_(db.session, actor))
     form.concesion_autorizada_por_id.choices = person_choices(people.choices(
         db.session, actor, include=getattr(current, 'concesion_autorizada_por_id', None)))
+
+
+def _link_choices(form, actor, current=None):
+    """The risk, opportunity and similar-nonconformity pickers (10.2); ``current`` is left out
+    of the last one, since a nonconformity cannot be similar to itself."""
+    form.riesgos.choices = [(r.id, r.titulo) for r in risk_register.risks.list_(db.session, actor)]
+    form.oportunidades.choices = [
+        (o.id, o.titulo) for o in risk_register.opportunities.list_(db.session, actor)]
+    form.similares.choices = [
+        (nc.id, f'n.º {nc.id} · {nc.descripcion[:60]}')
+        for nc in nonconformities.list_(db.session, actor)
+        if current is None or nc.id != current.id]
+    if current is not None and request.method == 'GET':
+        form.riesgos.data = current.riesgo_ids
+        form.oportunidades.data = current.oportunidad_ids
+        form.similares.data = current.similar_ids
 
 
 def _providers(actor):
@@ -133,6 +152,7 @@ def nueva_no_conformidad():
     actor = current_actor()
     form = NoConformidadForm()
     _output_choices(form, actor)
+    _link_choices(form, actor)
     form.responsable_id.choices = person_choices(people.choices(db.session, actor))
     form.proveedor_id.choices = provider_choices(_providers(actor))
     created = form.validate_on_submit() and _saved(
@@ -178,6 +198,7 @@ def editar_no_conformidad(id):
     no_conformidad = nonconformities.get(db.session, actor, id)
     form = NoConformidadForm(obj=no_conformidad)
     _output_choices(form, actor, no_conformidad)
+    _link_choices(form, actor, no_conformidad)
     form.responsable_id.choices = person_choices(
         people.choices(db.session, actor, include=no_conformidad.responsable_id))
     form.proveedor_id.choices = provider_choices(_providers(actor))
@@ -249,5 +270,6 @@ def exportar_pdf(id):
     pdf = render_pdf('no_conformidades/pdf_template.html', no_conformidad=no_conformidad,
                      acciones=acciones, personas=_people_of(actor, no_conformidad, acciones),
                      proceso=None if no_conformidad.proceso_id is None else process_operations.get(
-                         db.session, actor, no_conformidad.proceso_id))
+                         db.session, actor, no_conformidad.proceso_id),
+                     cambios=citing_changes(actor, 'no_conformidad', id))
     return pdf_response(pdf, f'no_conformidad_{id}.pdf')

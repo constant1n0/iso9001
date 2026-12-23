@@ -528,6 +528,23 @@ corrective actions.
   structured corrective actions below replace it; the page shows its text as
   **Acción correctiva (texto anterior)** when there is one.
 
+### Nonconformity links (10.2)
+
+While the nonconformity is open, the form can cite:
+
+- the risks and opportunities that were updated because of it (see
+  [Risks and opportunities](#risks-and-opportunities));
+- other similar nonconformities. A nonconformity cannot cite itself.
+
+Its page and PDF show these links, the nonconformities that cite it
+(**Citada como similar por**, cited as similar by) and the QMS changes that
+originate from it. Each risk or opportunity page shows **No conformidades que lo
+citan** (the nonconformities citing it).
+
+- A cited risk, opportunity or nonconformity cannot be deleted until the
+  citation is removed; deleting a nonconformity removes its own citations.
+- A closed or cancelled nonconformity takes no link changes.
+
 ### States
 
 A nonconformity moves through **Abierta** (open) → **Acción planificada**
