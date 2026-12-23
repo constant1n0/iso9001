@@ -155,6 +155,7 @@ class GracefulShutdownTestCase(unittest.IsolatedAsyncioTestCase):
     def test_the_grace_period_ends_well_before_systemd_kills_the_server(self) -> None:
         grace = self.options_main_passes_to_uvicorn().get("timeout_graceful_shutdown")
         self.assertIsNotNone(grace)
+        # Leave systemd 5 s more than the grace period for the lifespan shutdown and exit.
         self.assertLessEqual(grace + 5, self.stop_timeout())
 
     async def test_an_open_stream_does_not_hold_the_shutdown_past_the_grace_period(self) -> None:
@@ -187,6 +188,7 @@ class GracefulShutdownTestCase(unittest.IsolatedAsyncioTestCase):
                 await asyncio.wait_for(asyncio.shield(serving), timeout=self.stop_timeout())
             except TimeoutError:
                 self.fail("the server was still waiting for the open stream when systemd would kill it")
+            # The grace period plus 2 s for uvicorn to cancel the stream and return.
             self.assertLessEqual(loop.time() - started, grace + 2)
         finally:
             server.force_exit = True

@@ -114,6 +114,9 @@ contrástelo con las tablas siguientes, que proceden del código.
 | `GUNICORN_BIND` | `0.0.0.0:5000` | La lee `gunicorn.conf.py`: dirección y puerto en los que escucha Gunicorn |
 | `GUNICORN_WORKERS` | `2 × CPUs + 1` | La lee `gunicorn.conf.py`: número de procesos *worker* |
 | `GUNICORN_THREADS` | `2` | La lee `gunicorn.conf.py`: hilos por *worker* |
+| `UPTIME_ALERT_TO` | el valor de `MAIL_DEFAULT_SENDER` | [Aviso de disponibilidad](#aviso-de-disponibilidad): destinatarios de los correos, separados por comas |
+| `UPTIME_WEB_URL` | la dirección de `GUNICORN_BIND` (`0.0.0.0` se comprueba en `127.0.0.1`) | Aviso de disponibilidad: URL base de la aplicación web, en la que se comprueba `/login` |
+| `UPTIME_MCP_URL` | `http://<MCP_HOST>:<MCP_PORT>/mcp` (`127.0.0.1:8765`; `0.0.0.0` se comprueba en `127.0.0.1`) | Aviso de disponibilidad: URL del servidor MCP |
 
 El servidor MCP (`python -m app.mcp_server`) también lee `MCP_HOST` (por
 defecto `127.0.0.1`), `MCP_PORT` (`8765`), `MCP_ALLOWED_HOSTS`,
@@ -132,7 +135,9 @@ Flask 3 ya no lee `FLASK_ENV`; use `FLASK_DEBUG`.
 Se definen en `app/config.py`, no en el entorno:
 
 - Correo: `MAIL_SERVER = smtp.gmail.com`, `MAIL_PORT = 587`, `MAIL_USE_TLS = True`.
-  Otro proveedor de SMTP requiere un cambio en el código.
+  Otro proveedor de SMTP requiere un cambio en el código. El aviso de
+  disponibilidad (`ops/uptime_check.py`) repite el servidor y el puerto porque
+  no carga la aplicación; una prueba comprueba que coinciden.
 - La cookie de sesión es `HttpOnly`, `SameSite=Lax` y `Secure` salvo que
   `FLASK_DEBUG` esté activado, y no lleva fecha de caducidad: termina al
   cerrar el navegador. Una sesión iniciada termina además tras 8 horas sin
@@ -430,7 +435,9 @@ cada cambio.
 
 ### Unidades de systemd
 
-La raíz del repositorio contiene las cuatro unidades:
+La raíz del repositorio contiene las cuatro unidades de la aplicación (el
+[aviso de disponibilidad](#aviso-de-disponibilidad) tiene además
+`iso9001-uptime.service` e `iso9001-uptime.timer`):
 
 | Unidad | Ejecuta |
 |---|---|
@@ -449,9 +456,10 @@ edite `User`, `Group`, `WorkingDirectory`, `PATH`, `EnvironmentFile`,
 `ExecStart` y `ReadWritePaths` y, después, instálelas:
 
 ```bash
-sudo cp iso9001*.service /etc/systemd/system/
+sudo cp iso9001*.service iso9001-uptime.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now iso9001 iso9001-celery-worker iso9001-celery-beat iso9001-mcp
+sudo systemctl enable --now iso9001-uptime.timer
 ```
 
 Si PostgreSQL o Redis se ejecutan en contenedores, ordene las unidades después
@@ -631,6 +639,51 @@ cubre el estado local, como `logs/` y `celerybeat-schedule`.
   [guía de usuario](guia-de-usuario.md#panel-de-control)). Mantenga en marcha
   el *worker* y el *beat* de Celery, o los correos programados dejarán de
   enviarse sin ningún aviso.
+
+### Aviso de disponibilidad
+
+`iso9001-uptime.timer` ejecuta `iso9001-uptime.service` cada 5 minutos, y por
+primera vez 5 minutos después de arrancar el servidor. El servicio ejecuta
+`ops/uptime_check.py` con el Python del sistema (`/usr/bin/python3`), no con
+el entorno virtual, de modo que sigue avisando aunque ese entorno se rompa: en
+diciembre de 2026, una actualización del sistema operativo retiró su
+intérprete y la producción estuvo 12 días sin servicio sin que nadie lo
+notara. Cada ejecución comprueba:
+
+- que las cuatro unidades están en `active`;
+- que `/login` responde `200`;
+- que `/mcp` responde `401` con `WWW-Authenticate: Bearer`.
+
+Cuando dos ejecuciones seguidas fallan (entre 5 y 10 minutos de fallo, para
+que un reinicio durante un despliegue no avise), envía un correo con las
+comprobaciones que fallan; mientras siga fallando no envía más, y cuando todas
+vuelven a pasar envía otro. Usa la cuenta SMTP de la aplicación
+(`MAIL_USERNAME`, `MAIL_PASSWORD` y `MAIL_DEFAULT_SENDER`) y escribe a
+`UPTIME_ALERT_TO` (por defecto, a `MAIL_DEFAULT_SENDER`). Un correo que no se
+puede enviar se reintenta en la ejecución siguiente. El resultado de cada
+ejecución queda en el journal (`journalctl -u iso9001-uptime`), y el estado,
+en `/var/lib/iso9001-uptime/state.json`. Una ejecución con algún fallo termina
+con un código distinto de cero, así que la unidad aparece en
+`systemctl --failed` hasta la siguiente ejecución correcta.
+
+No avisa si el propio servidor se apaga o pierde la red; para eso hace falta
+una comprobación desde fuera.
+
+Instalación y prueba del correo, desde la copia de trabajo (el mensaje de
+prueba no cambia el estado):
+
+```bash
+sudo cp iso9001-uptime.service iso9001-uptime.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now iso9001-uptime.timer
+/usr/bin/python3 ops/uptime_check.py --env-file .env --test-mail
+systemctl list-timers iso9001-uptime.timer
+```
+
+Si la aplicación web o el servidor MCP no escuchan en la dirección que
+indican `GUNICORN_BIND`, `MCP_HOST` y `MCP_PORT` (por ejemplo, porque un
+*drop-in* de systemd cambia `--host`), defina `UPTIME_WEB_URL` y
+`UPTIME_MCP_URL` en `.env`.
 
 ## Notas de seguridad
 
