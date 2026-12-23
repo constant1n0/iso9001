@@ -87,8 +87,10 @@
 {% endif %}
 {% if nc.accion_correctiva %}{{ section('Acción correctiva (texto anterior)', nc.accion_correctiva) }}{% endif %}
 {% macro resumen(otra) %}n.º {{ otra.id }} · {{ otra.descripcion | truncate(80) }}{% endmacro %}
+{% if can('read', 'risks_opportunities') %}
 {{ section('Riesgos actualizados', nc.riesgos | map(attribute='titulo') | join('; '), 'Ninguno') }}
 {{ section('Oportunidades actualizadas', nc.oportunidades | map(attribute='titulo') | join('; '), 'Ninguna') }}
+{% endif %}
 {% set ns = namespace(similares=[], citantes=[], cambios=[]) %}
 {% for otra in nc.similares %}{% set ns.similares = ns.similares + [resumen(otra)] %}{% endfor %}
 {% for otra in nc.citada_por %}{% set ns.citantes = ns.citantes + [resumen(otra)] %}{% endfor %}

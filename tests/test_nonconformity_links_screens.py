@@ -189,3 +189,92 @@ class PagesTestCase(LinksScreensBase):
         self.assertIn("No cita ningún riesgo.", page)
         self.assertIn("No cita ninguna oportunidad.", page)
         self.assertIn("No cita ninguna no conformidad similar.", page)
+
+
+def _without_read(resource, *roles):
+    """Patch the policy so that ``roles`` lose the read grant on ``resource`` (S2 of
+    quality-hardening: no role lacks it today, but the pages must not depend on that)."""
+    from dataclasses import replace
+
+    from app.services import policy
+
+    grant = policy._MATRIX[resource]
+    return patch.dict(policy._MATRIX, {resource: replace(grant, read=grant.read - set(roles))})
+
+
+class GrantTestCase(LinksScreensBase):
+    """Each 10.2 card and picker follows the read grant of the register it shows."""
+
+    cited = PagesTestCase.cited
+
+    def test_the_risk_and_opportunity_cards_need_their_read_grant(self) -> None:
+        from app.services.policy import Resource
+
+        found = self.cited()
+        self.login(OPERATIVO)
+        with _without_read(Resource.RISKS_OPPORTUNITIES, OPERATIVO):
+            page = self.html(f"{BASE}/{found['nc']}")
+            pdf = self.pdf(found["nc"])
+        for text in ("Fallo de proveedor", "Venta en línea", 'id="riesgos-citados"',
+                     'id="oportunidades-citadas"'):
+            self.assertNotIn(text, page)
+        for text in ("Fallo de proveedor", "Venta en línea", "Riesgos actualizados",
+                     "Oportunidades actualizadas"):
+            self.assertNotIn(text, pdf)
+        self.assertIn(f'href="{BASE}/{found["similar"]}">', self.section(page, "similares"))
+        self.assertIn(f"n.º {found['similar']}", pdf)
+
+    def test_the_form_works_without_the_risk_read_grant(self) -> None:
+        from app.services.policy import Resource
+
+        self.risk(titulo="Fallo de proveedor")
+        similar = self.nc()
+        self.login(OPERATIVO)
+        with _without_read(Resource.RISKS_OPPORTUNITIES, OPERATIVO):
+            page = self.html(f"{BASE}/nueva")
+            self.assertNotIn("Fallo de proveedor", page)
+            self.assertNotIn("<option", self.select(page, "riesgos"))
+            self.assertNotIn("<option", self.select(page, "oportunidades"))
+            self.assertIn(f'value="{similar}"', self.select(page, "similares"))
+            response = self.post(f"{BASE}/nueva", FORM | {"similares": [str(similar)]})
+        nc_id = int(response.headers["Location"].rsplit("/", 1)[1])
+        self.assertEqual(([], [], [similar]), self.links_of(nc_id))
+
+    def test_a_cited_record_offers_no_delete_whatever_the_viewer_reads(self) -> None:
+        from app.services.policy import Resource
+
+        found = self.cited()
+        self.login(ADMIN)
+        with _without_read(Resource.NONCONFORMITIES, ADMIN):
+            for base, key in ((RISKS, "risk"), (OPPORTUNITIES, "opportunity")):
+                with self.subTest(base=base):
+                    page = self.html(f"{base}/{found[key]}")
+                    self.assertNotIn('id="no-conformidades"', page)
+                    self.assertNotIn(f"{base}/{found[key]}/eliminar", page)
+            free = self.risk(titulo="Libre")
+            self.assertIn(f"{RISKS}/{free}/eliminar", self.html(f"{RISKS}/{free}"))
+
+    def test_a_record_cited_by_a_change_offers_no_delete_whatever_the_viewer_reads(self) -> None:
+        from app.services.policy import Resource
+
+        risk = self.risk(titulo="Citado por un cambio")
+        with self.app.app_context():
+            qms_changes.changes.create(db.session, SYSTEM, {
+                "titulo": "Control nuevo", "descripcion": "d", "origen": "riesgo",
+                "proposito": "p", "responsable_id": self.eva,
+                "fecha_propuesta": date(2026, 9, 5), "riesgo_id": risk},
+                today=date(2026, 9, 6))
+            db.session.commit()
+        self.login(ADMIN)
+        with _without_read(Resource.QMS_CHANGES, ADMIN):
+            self.assertNotIn(f"{RISKS}/{risk}/eliminar", self.html(f"{RISKS}/{risk}"))
+
+    def test_editing_without_the_risk_read_grant_keeps_the_links_it_cannot_see(self) -> None:
+        from app.services.policy import Resource
+
+        found = self.cited()
+        self.login(OPERATIVO)
+        with _without_read(Resource.RISKS_OPPORTUNITIES, OPERATIVO):
+            self.post(f"{BASE}/editar/{found['nc']}", FORM | {"descripcion": "Otra"})
+        self.assertEqual(([found["risk"]], [found["opportunity"]], []),
+                         self.links_of(found["nc"]))

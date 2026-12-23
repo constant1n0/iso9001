@@ -14,13 +14,15 @@
 # Debería haber recibido una copia de la Licencia Pública General GNU
 # junto con este programa. En caso contrario, consulte <https://www.gnu.org/licenses/>.
  -->
-{# What a nonconformity cites for clause 10.2, and who cites it. ``citantes_card`` is the
-   reverse side on the risk and opportunity pages. #}
+{# What a nonconformity cites for clause 10.2, and who cites it; the risk and opportunity
+   cards need their own read grant. ``citantes_card`` is the reverse side on the risk and
+   opportunity pages. #}
 
 {% macro _resumen(nc) %}n.º {{ nc.id }} · {{ nc.descripcion | truncate(80) }}{% endmacro %}
 
 {% macro vinculos_card(nc) %}
 <section class="grid grid--2" aria-label="Vínculos de la no conformidad">
+    {% if can('read', 'risks_opportunities') %}
     <article class="card">
         <header class="card__header"><h2 class="card__title" id="riesgos-citados">Riesgos actualizados</h2><span class="badge">{{ nc.riesgos | length }}</span></header>
         {% if nc.riesgos %}
@@ -41,6 +43,7 @@
         </ul>
         {% else %}<p class="empty">No cita ninguna oportunidad.</p>{% endif %}
     </article>
+    {% endif %}
     <article class="card">
         <header class="card__header"><h2 class="card__title" id="similares">No conformidades similares</h2><span class="badge">{{ nc.similares | length }}</span></header>
         {% if nc.similares %}
