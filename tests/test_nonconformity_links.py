@@ -195,6 +195,35 @@ class LinkRulesTestCase(LinksBase):
         db.session.rollback()
         self.assertIsNotNone(db.session.get(NoConformidad, target.id))
 
+    def test_delete_refusals_change_nothing_with_sqlite_foreign_keys_off(self) -> None:
+        # The service refuses before writing, so no foreign key needs to catch it.
+        from test_communication_independent import hashes
+
+        from app.services import risks
+
+        risk, opportunity, target = self.risk(), self.opportunity(), self.seed()
+        self.create(riesgos=[risk], oportunidades=[opportunity], similares=[target.id])
+        db.session.commit()
+        db.session.execute(db.text("PRAGMA foreign_keys=0"))
+        before = hashes()
+        for delete in (lambda: risks.risks.delete(db.session, actor(ADMIN), risk),
+                       lambda: risks.opportunities.delete(db.session, actor(ADMIN), opportunity),
+                       lambda: service().delete(db.session, actor(ADMIN), target.id)):
+            with self.subTest(delete=delete), self.assertRaises(errors().Conflict):
+                delete()
+            db.session.rollback()
+        self.assertEqual(before, hashes())
+
+    def test_nonconformities_citing_each_other_are_both_kept(self) -> None:
+        first = self.create()
+        second = self.create(similares=[first.id])
+        self.update(first.id, similares=[second.id])
+        for nc_id in (first.id, second.id):
+            with self.subTest(nc_id=nc_id), self.assertRaises(errors().Conflict) as caught:
+                service().delete(db.session, actor(ADMIN), nc_id)
+            self.assertEqual(service().CITED_AS_SIMILAR, caught.exception.message)
+            db.session.rollback()
+
     def test_deleting_a_citing_nonconformity_removes_its_citations(self) -> None:
         from app.models import nc_oportunidades, nc_riesgos, nc_similares
 
