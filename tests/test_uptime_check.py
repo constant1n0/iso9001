@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import http.client
 import io
 import json
 import subprocess
@@ -217,6 +218,21 @@ class AlertTestCase(Base):
         self.assertEqual("ops@example.com", message["To"])
         self.assertEqual(2, self.run_once(env={}, argv=["--env-file", str(env_file) + ".missing"])[0])
 
+    def test_a_malformed_answer_counts_as_a_failure_instead_of_crashing(self) -> None:
+        def broken(request, timeout):
+            raise http.client.BadStatusLine("garbage")
+        self.run_once(opener=broken)
+        code, out, _ = self.run_once(opener=broken)
+        self.assertEqual(1, code)
+        self.assertIn("FAIL http://web.test/login: sin respuesta (BadStatusLine", out)
+        self.assertEqual(1, len(FakeSMTP.sent))
+
+    def test_a_url_without_a_scheme_counts_as_a_failure_instead_of_crashing(self) -> None:
+        code, out, _ = self.run_once(env=ENV | {"UPTIME_WEB_URL": "web.test"}, opener=None)
+        self.assertEqual(1, code)
+        self.assertIn("FAIL web.test/login: sin respuesta (ValueError", out)
+        self.assertEqual(1, self.saved()["failures"])
+
     def test_an_unreadable_state_file_starts_from_scratch(self) -> None:
         self.state.write_text("{not json", encoding="utf-8")
         self.assertEqual(1, self.run_once(DOWN)[0])
@@ -285,6 +301,10 @@ class ConfigurationTestCase(unittest.TestCase):
         self.assertEqual("http://127.0.0.1:8765/mcp", uptime.mcp_url({}))
         self.assertEqual("http://172.18.0.1:9000/mcp", uptime.mcp_url({"MCP_HOST": "172.18.0.1", "MCP_PORT": "9000"}))
         self.assertEqual("http://x.test/mcp", uptime.mcp_url({"UPTIME_MCP_URL": "http://x.test/mcp", "MCP_PORT": "1"}))
+        for host, expected in {"0.0.0.0": "127.0.0.1", "::": "127.0.0.1", "fd00::1": "[fd00::1]",
+                               "[fd00::1]": "[fd00::1]"}.items():
+            with self.subTest(host=host):
+                self.assertEqual(f"http://{expected}:8765/mcp", uptime.mcp_url({"MCP_HOST": host}))
 
     def test_an_unusable_bind_exits_2(self) -> None:
         err = io.StringIO()
@@ -331,8 +351,15 @@ class DeploymentTestCase(unittest.TestCase):
         names = {path.stem for path in ROOT.glob("iso9001*.service")} - {"iso9001-uptime"}
         self.assertEqual(names, set(uptime.UNITS))
 
-    def test_the_script_runs_as_a_file_with_the_system_python(self) -> None:
+    def test_the_script_runs_as_an_isolated_file_outside_the_package(self) -> None:
         completed = subprocess.run([sys.executable, "-I", str(ROOT / "ops" / "uptime_check.py"), "--help"],
+                                   capture_output=True, text=True, timeout=30)
+        self.assertEqual(0, completed.returncode, completed.stderr)
+        self.assertIn("--test-mail", completed.stdout)
+
+    @unittest.skipUnless(Path("/usr/bin/python3").exists(), "no system Python at /usr/bin/python3")
+    def test_the_system_python_the_unit_uses_runs_the_script_without_the_venv(self) -> None:
+        completed = subprocess.run(["/usr/bin/python3", "-I", "-S", str(ROOT / "ops" / "uptime_check.py"), "--help"],
                                    capture_output=True, text=True, timeout=30)
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertIn("--test-mail", completed.stdout)

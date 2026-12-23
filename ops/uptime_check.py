@@ -70,6 +70,15 @@ class State:
     failing_since: str | None = None
 
 
+def probe_host(host: str) -> str:
+    """The address to probe for a listening host: wildcards mean this machine; IPv6 gets brackets."""
+    if host in ("", "0.0.0.0", "::", "[::]"):
+        return "127.0.0.1"
+    if ":" in host and not host.startswith("["):
+        return f"[{host}]"
+    return host
+
+
 def web_url(environ: Mapping[str, str]) -> str:
     if environ.get("UPTIME_WEB_URL", "").strip():
         return environ["UPTIME_WEB_URL"].strip().rstrip("/")
@@ -77,15 +86,13 @@ def web_url(environ: Mapping[str, str]) -> str:
     if bind.startswith("unix:") or ":" not in bind:
         raise ConfigError(f"GUNICORN_BIND={bind} is not host:port; set UPTIME_WEB_URL.")
     host, port = bind.rsplit(":", 1)
-    if host in ("", "0.0.0.0", "[::]", "::"):
-        host = "127.0.0.1"
-    return f"http://{host}:{port}"
+    return f"http://{probe_host(host)}:{port}"
 
 
 def mcp_url(environ: Mapping[str, str]) -> str:
     if environ.get("UPTIME_MCP_URL", "").strip():
         return environ["UPTIME_MCP_URL"].strip()
-    host = environ.get("MCP_HOST", "").strip() or "127.0.0.1"
+    host = probe_host(environ.get("MCP_HOST", "").strip())
     port = environ.get("MCP_PORT", "").strip() or "8765"
     return f"http://{host}:{port}/mcp"
 
@@ -107,14 +114,18 @@ def check_units(units: Sequence[str], run: Callable = subprocess.run) -> list[Re
 
 
 def check_http(name: str, url: str, status: int, bearer: bool, open_url: Callable) -> Result:
-    request = urllib.request.Request(url, headers={"User-Agent": "iso9001-uptime"})
     try:
+        request = urllib.request.Request(url, headers={"User-Agent": "iso9001-uptime"})
         with open_url(request, timeout=TIMEOUT_SECONDS) as response:
             got, headers = response.status, response.headers
     except urllib.error.HTTPError as error:
         got, headers = error.code, error.headers
-    except (urllib.error.URLError, OSError) as error:
-        return Result(name, False, f"sin respuesta ({getattr(error, 'reason', error)})")
+    except Exception as error:
+        # Not only URLError/OSError: a malformed answer raises http.client.HTTPException
+        # and a bad URL ValueError; letting them escape would end the run before the
+        # failure is counted, and the monitor would stay silent.
+        reason = getattr(error, "reason", None) or error
+        return Result(name, False, f"sin respuesta ({type(error).__name__}: {reason})")
     if got != status:
         return Result(name, False, f"respondió {got}, se esperaba {status}")
     if bearer and not (headers.get("WWW-Authenticate") or "").startswith("Bearer"):
@@ -218,7 +229,12 @@ def state_path(argument: str | None, environ: Mapping[str, str]) -> Path:
 def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] | None = None, *,
          run: Callable = subprocess.run, smtp_factory: Callable = smtplib.SMTP,
          open_url: Callable | None = None, now: Callable[[], datetime] = datetime.now) -> int:
-    """Exit 0 when every check passes, 1 when one fails, 2 when an owed mail could not be sent."""
+    """Exit 0 when every check passes and 1 when one fails.
+
+    Exit 2 when the configuration is unusable (an unreadable ``--env-file``, a
+    ``GUNICORN_BIND`` that is not host:port, missing mail settings) or when an
+    owed or test mail could not be sent; the error line on standard error says which.
+    """
     environ = os.environ if environ is None else environ
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--state-file", help="state file (default: $STATE_DIRECTORY/state.json)")

@@ -116,7 +116,7 @@ contrástelo con las tablas siguientes, que proceden del código.
 | `GUNICORN_THREADS` | `2` | La lee `gunicorn.conf.py`: hilos por *worker* |
 | `UPTIME_ALERT_TO` | el valor de `MAIL_DEFAULT_SENDER` | [Aviso de disponibilidad](#aviso-de-disponibilidad): destinatarios de los correos, separados por comas |
 | `UPTIME_WEB_URL` | la dirección de `GUNICORN_BIND` (`0.0.0.0` se comprueba en `127.0.0.1`) | Aviso de disponibilidad: URL base de la aplicación web, en la que se comprueba `/login` |
-| `UPTIME_MCP_URL` | `http://<MCP_HOST>:<MCP_PORT>/mcp` (`127.0.0.1:8765`) | Aviso de disponibilidad: URL del servidor MCP |
+| `UPTIME_MCP_URL` | `http://<MCP_HOST>:<MCP_PORT>/mcp` (`127.0.0.1:8765`; `0.0.0.0` se comprueba en `127.0.0.1`) | Aviso de disponibilidad: URL del servidor MCP |
 
 El servidor MCP (`python -m app.mcp_server`) también lee `MCP_HOST` (por
 defecto `127.0.0.1`), `MCP_PORT` (`8765`), `MCP_ALLOWED_HOSTS`,
