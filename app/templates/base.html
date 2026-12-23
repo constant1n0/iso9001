@@ -77,6 +77,7 @@
   ]),
   ('Administración', [
     ('users', 'users.list_users', 'Usuarios', '5.3', can('read', 'users')),
+    ('audit_log', 'audit_log.list_entries', 'Registro de auditoría', '7.5.3', can('read', 'audit_log')),
   ]),
   ('Cuenta', [
     ('profile', 'profile.show', 'Mi perfil', None, True),

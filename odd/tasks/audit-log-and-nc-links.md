@@ -1,0 +1,46 @@
+# Audit log screen and 10.2 nonconformity links
+Objective: close two gaps from `docs/analisis-brechas-iso-9001.md`: the audit log has no screen, and nonconformities cannot cite risks, opportunities, QMS changes or similar nonconformities (10.2).
+Branches: `feat/audit-log-screen` (T1), then `feat/nc-10-2-links` stacked on it (T2). Delivery: stacked PRs to main, published only when the user says so. Runner: `venv/bin/python -m unittest discover -s tests -p '<pattern>'` from the repo root (SQLite; `tests/test_migrations.py` needs `TEST_POSTGRES_URI`).
+
+## Specs
+
+### S1. Audit log screen
+Gap, quoted from `docs/analisis-brechas-iso-9001.md` (Brechas transversales): «El registro de auditoría no puede consultarse en la aplicación. Todos los modelos se auditan (`services/audit.py:45`, `AUDITED_MODELS`) y las filas son de solo inserción (`:183-190`). Sin embargo, el registro solo tiene una entrada en la política de permisos (`policy.py:133`): ni pantalla ni módulo MCP. El historial debe mostrarse a un auditor desde la base de datos.» Row 7.5.3 also lists «Sin pantalla para consultar el registro de auditoría».
+
+Acceptance:
+- A web screen lists audit log rows, newest first, with pagination. It is reachable from the navigation for the roles that may read `Resource.AUDIT_LOG` (Administrador, Auditor) and refused for the others.
+- Filters on indexed columns only: register (`entity_type`), record id (`entity_id`), user (`actor_user_id`), action (create/update/delete), and a date range on `occurred_at`. Invalid filter values never raise a server error.
+- An entry page shows who, when, channel and action. For an update it shows each changed key with its value before and after; for a create or a delete it shows the full snapshot.
+- (Decision D2) Rows of `api_tokens` are shown only to roles that may read `Resource.API_TOKENS` (today Administrador), in the list, the filters, the counts and the entry page.
+- (Decision D3) Keys for which `audit.is_sensitive` is true are dropped again at display time, and every value is rendered escaped.
+- The screen is read-only: it offers no create, edit or delete.
+- Out of scope (D7): an MCP module for the audit log, and history cards on each record's own page.
+
+### S2. Nonconformity links for 10.2
+Gap, quoted from the 10.2 row: «Menor: sin vínculo con los riesgos ni con los cambios del SGC (acciones de 10.2; la letra de cada elemento de la lista `[VERIFICAR]` en el texto UNE de 2026), y sin registro de no conformidades similares.» Rows 6.1.1 and 6.1.2 also say «las no conformidades no citan riesgos (10.2)».
+
+Acceptance:
+- A nonconformity can cite the risks and (assumption D8) the opportunities that were updated because of it, and the other nonconformities that are similar to it. Each citation is a many-to-many link stored in its own association table, created by an Alembic migration.
+- A nonconformity cannot cite itself as similar. Unknown ids are refused with a validation message, never a server error.
+- (D9) Changes to the QMS are already recorded from the change side (`CambioSGC.no_conformidad_id`, origin `no_conformidad`); the nonconformity page and PDF list the changes that originate from it. No new column for this.
+- (D10) The links are edited with the nonconformity's other fields, under the same rule: not once it is closed or cancelled.
+- (D11) Deleting a risk or opportunity cited by a nonconformity is refused, and so is deleting a nonconformity that another one cites as similar; deleting a nonconformity removes its own citations.
+- The web form, the detail page, the PDF and the MCP nonconformity module show and accept the links. On MCP they are new optional fields, so existing clients keep working.
+- The risk and opportunity pages show which nonconformities cite them; the nonconformity page shows which nonconformities cite it as similar.
+- Out of scope (D13): the legacy free-text `accion_correctiva` stays as it is.
+
+## Tasks
+
+| ID | Specs | Route | Status | Evidence |
+|---|---|---|---|---|
+| T1 | S1 | delegated writer (parallel with T2, disjoint surfaces) | written; awaiting seam check and commit | RED: service tests ImportError, screen tests 404; GREEN: test_audit_log_* 33 OK, test_public_policy* 18 OK, test_audit_service 28 OK |
+| T2 | S2 | delegated writer (parallel with T1, disjoint surfaces) | in progress | |
+| T3 | S1, S2 | parent: shared docs (`docs/analisis-brechas-iso-9001.md`, user guides, `docs/architecture/services.md`), seam check (full suite once), commits | pending | |
+| T4 | S1, S2 | independent verifier (T1 Risk item 2, T2 Risk item 1), then native review per commit | pending | |
+
+## Log
+
+- L1 (2026-12-23) User: «Que le queda al programa para estar completo?» Assistant recommendation: «Mi recomendación es empezar por la pantalla del registro de auditoría y los vínculos de 10.2, porque es lo primero que pide un auditor. ¿Empiezo por ahí?» User: «si».
+- L2 Mapping (read-only explorer): `AuditLog` at `app/models.py:4617` with indexes `(entity_type, entity_id, id)`, `occurred_at`, `actor_user_id`; update rows keep only changed keys; redaction is by column name (`password`, `token`, `secret`); `User` and `ApiToken` rows are written by their services despite the exclusion from `AUDITED_MODELS`; policy grants audit log read to Administrador and Auditor, `API_TOKENS` read to Administrador only. Nothing links nonconformities to risks or opportunities; `CambioSGC` already cites a nonconformity as its origin. Copy patterns: `routes/satisfaction_target_routes.py` list screen; many-to-many from commits `1a7bedd` (role citations) and `38d4a0e` (design stakeholders). Alembic head `f4b6d8a0c2e3`.
+- L3 Decisions taken by the assistant as defaults, to report to the user: D2 (api token rows for administrators only), D3 (scrub again and escape at display), D7 (no MCP module or per-record history now), D8 (opportunities included, since 10.2 asks to update «riesgos y oportunidades»; assumption), D9 (changes listed from the existing origin link), D10 (links follow the edit rule of the nonconformity), D11 (cited records cannot be deleted), D13 (`accion_correctiva` unchanged).
+- L4 Forecast: T1 about 500 changed lines, T2 about 800, T3 about 100. Two PRs.

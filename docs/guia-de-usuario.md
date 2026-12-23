@@ -28,6 +28,7 @@ Documentación técnica:
 - [Roles y acceso](#roles-y-acceso)
 - [Panel de control](#panel-de-control)
 - [Usuarios](#usuarios)
+- [Registro de auditoría](#registro-de-auditoría)
 - [Infraestructura y mantenimiento](#infraestructura-y-mantenimiento)
 - [Ambiente de los procesos](#ambiente-de-los-procesos)
 - [Equipos y calibraciones](#equipos-y-calibraciones)
@@ -969,6 +970,22 @@ Pulse **Crear usuario**.
   usuario con ese correo electrónico.**
 
 Los cambios en las cuentas se anotan también en el registro de seguridad.
+
+## Registro de auditoría
+
+**Administración › Registro de auditoría** (7.5.3) está disponible para los
+roles Administrador y Auditor. Muestra, de más reciente a más antiguo, quién
+creó, modificó o eliminó cada registro, cuándo y por qué canal. La pantalla es
+de solo consulta: nadie puede cambiar ni borrar una entrada.
+
+- **Filtros**: **Registro**, **Id del registro**, **Usuario**, **Acción** y las
+  fechas **Desde** y **Hasta**, ambas inclusive. Un valor que no se entiende se
+  ignora.
+- **Entrada**: la de una modificación muestra cada campo cambiado con su valor
+  anterior y el nuevo; la de un alta o una baja, el contenido completo del
+  registro en ese momento.
+- Las contraseñas y los tokens nunca se muestran, y las entradas de los tokens
+  de API solo las ve el Administrador.
 
 ## Personas y competencia
 

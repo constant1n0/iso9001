@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_partials/ui.html" import page_header, empty_state %}
+{% from "audit_log/_labels.html" import action_labels with context %}
+{% block title %}Registro de auditoría{% endblock %}
+{% block crumb %}Administración · Registro de auditoría{% endblock %}
+{% block content %}
+{{ page_header('Cláusula 7.5.3 · Control de la información documentada', 'Registro de auditoría') }}
+<form method="get" class="filters__body">
+    <div class="field"><label for="entity_type">Registro</label><select name="entity_type" id="entity_type"><option value="">Todos</option>{% for t in entity_types %}<option value="{{ t }}"{% if chosen.get('entity_type') == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="entity_id">Id del registro</label><input type="number" name="entity_id" id="entity_id" min="1" value="{{ chosen.get('entity_id', '') }}"></div>
+    <div class="field"><label for="actor_user_id">Usuario</label><select name="actor_user_id" id="actor_user_id"><option value="">Todos</option>{% for id, label in users %}<option value="{{ id }}"{% if chosen.get('actor_user_id') == id %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="action">Acción</label><select name="action" id="action"><option value="">Todas</option>{% for a in actions %}<option value="{{ a }}"{% if chosen.get('action') == a %} selected{% endif %}>{{ action_labels[a] }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="date_from">Desde</label><input type="date" name="date_from" id="date_from" value="{{ query.get('date_from', '') }}"></div>
+    <div class="field"><label for="date_to">Hasta</label><input type="date" name="date_to" id="date_to" value="{{ query.get('date_to', '') }}"></div>
+    <div class="filters__actions"><button class="btn btn--primary" type="submit">Buscar</button><a class="btn" href="{{ url_for('audit_log.list_entries') }}">Limpiar</a></div>
+</form>
+{% if rows %}
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">Fecha y hora</th><th scope="col">Usuario</th><th scope="col">Canal</th><th scope="col">Acción</th><th scope="col">Registro</th><th scope="col">Id</th><th scope="col">Detalle</th></tr></thead>
+<tbody>{% for r in rows %}<tr>
+<td>{{ r.occurred_at | audit_time }}</td><td>{{ r.actor_label }}</td><td>{{ r.channel }}</td>
+<td>{{ action_labels.get(r.action, r.action) }}</td><td>{{ r.entity_type }}</td><td>{{ r.entity_id if r.entity_id is not none else '—' }}</td>
+<td><a href="{{ url_for('audit_log.show_entry', entry_id=r.id) }}">Ver</a></td>
+</tr>{% endfor %}</tbody></table></div>
+{% else %}{{ empty_state('No hay entradas que coincidan con los filtros.') }}{% endif %}
+<nav class="pagination" aria-label="Páginas del registro de auditoría">
+{% if page > 1 %}<a class="btn" href="{{ url_for('audit_log.list_entries', page=page-1, per_page=per_page, **query) }}">Anterior</a>{% endif %}
+<span>Página {{ page }} · {{ total }} registros</span>
+{% if page * per_page < total %}<a class="btn" href="{{ url_for('audit_log.list_entries', page=page+1, per_page=per_page, **query) }}">Siguiente</a>{% endif %}
+</nav>
+{% endblock %}
