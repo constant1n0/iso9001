@@ -45,7 +45,9 @@ Risks and opportunities:
   opportunity; only an open one is overdue for review (``revision_vencida``).
 - A record with actions is never deleted (``Conflict``), nor one that a change
   to the QMS names as its origin (``RISK_CITED_BY_CHANGES``,
-  ``OPPORTUNITY_CITED_BY_CHANGES``, CP1 of ``change-planning``).
+  ``OPPORTUNITY_CITED_BY_CHANGES``, CP1 of ``change-planning``), nor one that a
+  nonconformity cites (``RISK_CITED_BY_NONCONFORMITIES``,
+  ``OPPORTUNITY_CITED_BY_NONCONFORMITIES``, 10.2).
 - Both filter by ``cuestion_id`` too. The screens (RO-3) also filter by
   ``abierto``, risks by one cell of the heat map (``probabilidad`` and
   ``impacto``, each alone too) and by ``alto_sin_accion``, the open high or
@@ -81,7 +83,7 @@ from ..models import (
     ESCALA_MAX, ESCALA_MIN, AccionRiesgo, CambioSGC, CuestionContexto, DecisionOportunidad,
     EficaciaAccion, EstadoAccionRiesgo, EstadoCuestion, EstadoOportunidad, EstadoRiesgo,
     NivelRiesgo, Oportunidad, OrigenRiesgo, ParteInteresada, PrioridadOportunidad,
-    ProcesoOperacion, Riesgo, TratamientoRiesgo, nivel, prioridad,
+    ProcesoOperacion, Riesgo, TratamientoRiesgo, nc_oportunidades, nc_riesgos, nivel, prioridad,
 )
 from . import crud, fields, people, policy
 from .actor import Actor
@@ -114,6 +116,10 @@ OPPORTUNITY_HAS_ACTIONS = (
 RISK_CITED_BY_CHANGES = "No se puede eliminar un riesgo al que se refieren cambios en el SGC."
 OPPORTUNITY_CITED_BY_CHANGES = (
     "No se puede eliminar una oportunidad a la que se refieren cambios en el SGC.")
+RISK_CITED_BY_NONCONFORMITIES = (
+    "No se puede eliminar un riesgo que citan no conformidades: quita antes esa cita.")
+OPPORTUNITY_CITED_BY_NONCONFORMITIES = (
+    "No se puede eliminar una oportunidad que citan no conformidades: quita antes esa cita.")
 DELETE_CONFLICT = (
     "No se ha podido eliminar el registro porque sus datos han cambiado entretanto; "
     "vuelve a intentarlo.")
@@ -289,17 +295,30 @@ def _foreign_key(model: type, target: type) -> str:
     return name
 
 
+def _link_table(model: type) -> Any:
+    """The table through which nonconformities cite ``model`` (10.2)."""
+    return nc_riesgos if model is Riesgo else nc_oportunidades
+
+
+def _link_key(model: type) -> str:
+    """Name of the foreign key of that table to ``model``'s table."""
+    (name,) = {fk.constraint.name for fk in _link_table(model).foreign_keys
+               if fk.column.table is model.__table__}
+    return name
+
+
 # -- risks and opportunities -----------------------------------------------------------
 
 
-def _writes(spec: crud.Spec, has_actions: str,
-            cited_by_changes: str) -> tuple[Callable, Callable, Callable]:
+def _writes(spec: crud.Spec, has_actions: str, cited_by_changes: str,
+            cited_by_nonconformities: str) -> tuple[Callable, Callable, Callable]:
     """``create``, ``update`` and ``delete`` of the risks' or the opportunities' register."""
     model = spec.model
     # The message for each foreign key whose violation means "still has actions"
     # or "still cited by a change".
     refusals = {_foreign_key(AccionRiesgo, model): has_actions,
-                _foreign_key(CambioSGC, model): cited_by_changes}
+                _foreign_key(CambioSGC, model): cited_by_changes,
+                _link_key(model): cited_by_nonconformities}
 
     def create(session: Session, actor: Actor, data: Mapping[str, Any], *, today: date) -> Any:
         """Create a record; ``fecha_identificacion`` defaults to ``today``."""
@@ -337,6 +356,8 @@ def _writes(spec: crud.Spec, has_actions: str,
             raise Conflict(has_actions)
         if _cited_by_changes(session, model, found.id):
             raise Conflict(cited_by_changes)
+        if _cited_by_nonconformities(session, model, found.id):
+            raise Conflict(cited_by_nonconformities)
         try:
             crud.delete(spec, session, actor, found.id)
         except Conflict as exc:
@@ -576,9 +597,10 @@ def is_overdue(action: AccionRiesgo, *, today: date) -> bool:
 # -- the registers ---------------------------------------------------------------------
 
 _create_risk, _update_risk, _delete_risk = _writes(
-    RISK_SPEC, RISK_HAS_ACTIONS, RISK_CITED_BY_CHANGES)
+    RISK_SPEC, RISK_HAS_ACTIONS, RISK_CITED_BY_CHANGES, RISK_CITED_BY_NONCONFORMITIES)
 _create_opportunity, _update_opportunity, _delete_opportunity = _writes(
-    OPPORTUNITY_SPEC, OPPORTUNITY_HAS_ACTIONS, OPPORTUNITY_CITED_BY_CHANGES)
+    OPPORTUNITY_SPEC, OPPORTUNITY_HAS_ACTIONS, OPPORTUNITY_CITED_BY_CHANGES,
+    OPPORTUNITY_CITED_BY_NONCONFORMITIES)
 
 risks = Register(
     SPEC=RISK_SPEC,
@@ -687,6 +709,12 @@ def _has_actions(session: Session, model: type, record_id: int) -> bool:
 
 def _cited_by_changes(session: Session, model: type, record_id: int) -> bool:
     column = CambioSGC.riesgo_id if model is Riesgo else CambioSGC.oportunidad_id
+    return bool(session.scalar(select(exists().where(column == record_id))))
+
+
+def _cited_by_nonconformities(session: Session, model: type, record_id: int) -> bool:
+    table = _link_table(model)
+    column = table.c.riesgo_id if model is Riesgo else table.c.oportunidad_id
     return bool(session.scalar(select(exists().where(column == record_id))))
 
 

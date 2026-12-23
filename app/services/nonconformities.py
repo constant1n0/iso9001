@@ -62,6 +62,18 @@ Output disposition (8.7) is optional. ``tratamiento=concesion`` requires both
 ``fecha_concesion``; every other treatment, including none, forbids both.
 ``_check_concesion`` judges the resulting values on partial updates before any
 mutation; the database CHECK repeats the rule. Justification is optional text.
+
+Clause 10.2 links: a nonconformity cites the risks (``riesgos``) and opportunities
+(``oportunidades``) updated because of it and the other nonconformities similar to it
+(``similares``), as lists of ids that replace the links (``nc_riesgos``,
+``nc_oportunidades``, ``nc_similares``). Duplicates collapse; unknown ids and a
+nonconformity citing itself are refused. The lists follow the rule of the other
+fields: a closed or cancelled nonconformity takes none. Those tables have no audit
+rows of their own, so the audit rows of a nonconformity carry the three lists next to
+the columns. A risk or an opportunity it cites is never deleted (see ``risks``), nor
+is a nonconformity cited as similar (``CITED_AS_SIMILAR``); deleting a citing
+nonconformity removes its own citations. ``citing_risk``, ``citing_opportunity`` and
+``citing_similar`` read the reverse side.
 """
 
 from __future__ import annotations
@@ -79,7 +91,8 @@ from ..models import (
     NoConformidad, OrigenNoConformidad, ProcesoOperacion, Proveedor, ResultadoVerificacion,
     RoleEnum, TratamientoSalidaNoConforme, KnowledgeItem, Mejora, Reclamacion,
     ProductionControlRecord, ProductionPreservationRecord, PropertyIncident,
-    PostDeliveryActivity, MantenimientoInfraestructura, EjecucionControl,
+    PostDeliveryActivity, MantenimientoInfraestructura, EjecucionControl, Oportunidad, Riesgo,
+    nc_similares,
 )
 from . import audit, crud, fields, people, policy
 from .actor import Actor
@@ -120,6 +133,23 @@ CONCESSION_ONLY = "Solo una concesión puede indicar la persona que la autoriza 
 CITED_BY_CHANGES = (
     "No se puede eliminar una no conformidad a la que se refieren cambios en el SGC."
 )
+CITED_AS_SIMILAR = (
+    "No se puede eliminar una no conformidad que otra cita como similar: quita antes esa cita."
+)
+SELF_SIMILAR = "Una no conformidad no puede citarse a sí misma como similar."
+RISKS, OPPORTUNITIES, SIMILAR = "riesgos", "oportunidades", "similares"
+# Per list: the model and its key, the refusal for a malformed list, and for unknown ids.
+_LISTS = {
+    RISKS: (Riesgo, Riesgo.id,
+            "El campo «riesgos» debe ser una lista de identificadores de riesgo.",
+            "Riesgos desconocidos en «riesgos»: {ids}."),
+    OPPORTUNITIES: (Oportunidad, Oportunidad.id,
+                    "El campo «oportunidades» debe ser una lista de identificadores de oportunidad.",
+                    "Oportunidades desconocidas en «oportunidades»: {ids}."),
+    SIMILAR: (NoConformidad, NoConformidad.id,
+              "El campo «similares» debe ser una lista de identificadores de no conformidad.",
+              "No conformidades desconocidas en «similares»: {ids}."),
+}
 # RESTRICT citations; corrective actions and audit findings have explicit cleanup below.
 REFERENCES = (
     KnowledgeItem.no_conformidad_id, Mejora.no_conformidad_id,
@@ -267,7 +297,7 @@ WRITABLE_FIELDS = frozenset({
     "descripcion", "fecha_detectada", "responsable", "responsable_id", "origen", "gravedad",
     "contencion", "causa_raiz", "accion_correctiva", "proveedor_id",
     "proceso_id", "tratamiento", "concesion_autorizada_por_id", "fecha_concesion",
-    "justificacion_concesion",
+    "justificacion_concesion", RISKS, OPPORTUNITIES, SIMILAR,
 })
 RESPONSABLE_MAX = 50  # mirrors NoConformidad.responsable and the web form
 _OPTIONAL_ENUMS = {"origen": OrigenNoConformidad, "gravedad": GravedadNoConformidad,
@@ -336,6 +366,43 @@ def _process_reference(
     return value
 
 
+def _wanted(data: Mapping[str, Any]) -> dict[str, set[int]]:
+    """The ids each link list given in ``data`` names (``None`` names none)."""
+    wanted: dict[str, set[int]] = {}
+    for key, (_model, _column, malformed, _unknown) in _LISTS.items():
+        if key not in data:
+            continue
+        value = [] if data[key] is None else data[key]
+        if not isinstance(value, (list, tuple)) or not all(
+                isinstance(item, int) and not isinstance(item, bool) for item in value):
+            raise ValidationError(malformed)
+        wanted[key] = set(value)
+    return wanted
+
+
+def _records(session: Session, key: str, ids: set[int]) -> list[Any]:
+    """The records named by ``ids`` for list ``key``, by id; each must exist."""
+    model, column, _malformed, unknown = _LISTS[key]
+    searchable = [item for item in ids if people.is_db_id(item)]
+    found = list(session.scalars(
+        select(model).where(column.in_(searchable)).order_by(column))) if searchable else []
+    missing = sorted(ids - {record.id for record in found})
+    if missing:
+        raise ValidationError(unknown.format(ids=", ".join(map(str, missing))))
+    return found
+
+
+def _current_ids(nc: NoConformidad, key: str) -> set[int]:
+    return set({RISKS: nc.riesgo_ids, OPPORTUNITIES: nc.oportunidad_ids,
+                SIMILAR: nc.similar_ids}[key])
+
+
+def _snapshot(nc: NoConformidad) -> dict[str, Any]:
+    """Column values plus the three link lists, as stored on the audit rows."""
+    return audit.snapshot(nc) | {RISKS: nc.riesgo_ids, OPPORTUNITIES: nc.oportunidad_ids,
+                                 SIMILAR: nc.similar_ids}
+
+
 def _check_concesion(values: Mapping[str, Any], current: NoConformidad | None = None) -> None:
     """Authority and date are present iff the resulting treatment is concession."""
     treatment, authority, on = (
@@ -400,16 +467,19 @@ def create(session: Session, actor: Actor, data: Mapping[str, Any]) -> NoConform
     missing = {"descripcion", "fecha_detectada"} - set(data)
     if missing:
         raise ValidationError(f"Faltan campos obligatorios: {', '.join(sorted(missing))}.")
-    values = _clean(session, data)
+    values, wanted = _clean(session, data), _wanted(data)
     _check_provider(values)
     _check_concesion(values)
-    nc = NoConformidad(estado=EstadoNoConformidad.abierta, **values)
+    # Every list is set, even empty: loading one later would autoflush the audit row.
+    linked = {key: _records(session, key, wanted.get(key, set())) for key in _LISTS}
+    nc = NoConformidad(estado=EstadoNoConformidad.abierta, **values, **linked)
     stamp_created(nc, actor)
     session.add(nc)
     try:
-        audit.record(session, actor, "create", nc)  # flushes to obtain the id
+        row = audit.record(session, actor, "create", nc)  # flushes to obtain the id
     except IntegrityError as exc:
         raise Conflict() from exc
+    row.after = _snapshot(nc)  # the row is still pending: add the lists
     return nc
 
 
@@ -425,17 +495,21 @@ def update(
     if nc.estado in TERMINAL_STATES:
         raise ValidationError(READ_ONLY_MESSAGE)
     values = _clean(session, _fill_responsable(session, data, nc), current=nc)
-    before = audit.snapshot(nc)
-    if all(getattr(nc, key) == value for key, value in values.items()):
+    wanted = {key: ids for key, ids in _wanted(data).items() if ids != _current_ids(nc, key)}
+    before = _snapshot(nc)
+    if not wanted and all(getattr(nc, key) == value for key, value in values.items()):
         return nc
+    if nc.id in wanted.get(SIMILAR, ()):
+        raise ValidationError(SELF_SIMILAR)
+    linked = {key: _records(session, key, ids) for key, ids in wanted.items()}
     _check_provider(values, nc)
     _check_concesion(values, nc)
     if "fecha_detectada" in values:
         _check_detection_date(session, nc.id, values["fecha_detectada"])
-    for key, value in values.items():
+    for key, value in (values | linked).items():
         setattr(nc, key, value)
     stamp_updated(nc, actor)
-    audit.record(session, actor, "update", nc, before=before)
+    audit.record(session, actor, "update", nc, before=before, after=_snapshot(nc))
     _flush(session)
     return nc
 
@@ -650,13 +724,17 @@ def delete(session: Session, actor: Actor, nc_id: int) -> None:
 
     The audit finding that cites it keeps existing, without the link. One a
     change to the QMS or another RESTRICT citation names is refused (``Conflict``)
-    before anything is deleted, even when SQLite foreign keys are disabled.
+    before anything is deleted, even when SQLite foreign keys are disabled; so is one
+    another nonconformity cites as similar (``Conflict`` with ``CITED_AS_SIMILAR``).
+    Its own risk, opportunity and similar citations go with it.
     PostgreSQL foreign keys still protect against concurrent new citations.
     """
     policy.require(actor, Action.DELETE, Resource.NONCONFORMITIES)
     nc = lock(session, nc_id)
     if _cited_by_changes(session, nc.id):
         raise Conflict(CITED_BY_CHANGES)
+    if session.scalar(select(exists().where(nc_similares.c.similar_id == nc.id))):
+        raise Conflict(CITED_AS_SIMILAR)
     if any(session.scalar(select(exists().where(column == nc.id)))
            for column in REFERENCES):
         # Preserve the existing FK-conflict feedback on PostgreSQL and SQLite.
@@ -672,6 +750,35 @@ def delete(session: Session, actor: Actor, nc_id: int) -> None:
         stamp_updated(finding, actor)
         audit.record(session, actor, "update", finding, before=before)
     _flush(session)  # the actions' rows go before the row they reference
-    audit.record(session, actor, "delete", nc)
-    session.delete(nc)
+    audit.record(session, actor, "delete", nc, before=_snapshot(nc))
+    session.delete(nc)  # its ``nc_riesgos``, ``nc_oportunidades`` and ``nc_similares`` go with it
     _flush(session)
+
+
+def _citing(session: Session, actor: Actor, condition: Any) -> list[NoConformidad]:
+    policy.require(actor, Action.READ, Resource.NONCONFORMITIES)
+    return list(session.scalars(select(NoConformidad).where(condition).order_by(*_ORDER)))
+
+
+def citing_risk(session: Session, actor: Actor, risk_id: Any) -> list[NoConformidad]:
+    """The nonconformities that cite the risk, newest first; an id nothing stores has none."""
+    if not people.is_db_id(risk_id):
+        policy.require(actor, Action.READ, Resource.NONCONFORMITIES)
+        return []
+    return _citing(session, actor, NoConformidad.riesgos.any(Riesgo.id == risk_id))
+
+
+def citing_opportunity(session: Session, actor: Actor, opportunity_id: Any) -> list[NoConformidad]:
+    """The nonconformities that cite the opportunity, newest first."""
+    if not people.is_db_id(opportunity_id):
+        policy.require(actor, Action.READ, Resource.NONCONFORMITIES)
+        return []
+    return _citing(session, actor, NoConformidad.oportunidades.any(Oportunidad.id == opportunity_id))
+
+
+def citing_similar(session: Session, actor: Actor, nc_id: Any) -> list[NoConformidad]:
+    """The nonconformities that cite ``nc_id`` as similar to them, newest first."""
+    if not people.is_db_id(nc_id):
+        policy.require(actor, Action.READ, Resource.NONCONFORMITIES)
+        return []
+    return _citing(session, actor, NoConformidad.similares.any(NoConformidad.id == nc_id))

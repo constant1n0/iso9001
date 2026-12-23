@@ -18,6 +18,7 @@
 {% from "_partials/ui.html" import page_header, delete_form, empty_state %}
 {% from "riesgos/_macros.html" import nivel_badge, prioridad_badge, accion_badge, eficacia_badge, dia, etiqueta %}
 {% from "cambios/_citing.html" import cambios_card %}
+{% from "no_conformidades/_vinculos.html" import citantes_card %}
 {% set riesgo = kind.band == 'nivel' %}
 {% set base = kind.bp.name %}
 {% macro item(titulo) %}<li class="list__item"><span class="list__primary">{{ titulo }}</span><span class="list__secondary">{{ caller() }}</span></li>{% endmacro %}
@@ -28,7 +29,7 @@
     {% if can('update', 'risks_opportunities') %}
     <a class="btn" href="{{ url_for(base ~ '.edit_record', record_id=registro.id) }}">Editar</a>
     {% endif %}
-    {% if not acciones and not cambios and can('delete', 'risks_opportunities') %}
+    {% if not acciones and not cambios and not citantes and can('delete', 'risks_opportunities') %}
     {{ delete_form(url_for(base ~ '.delete_record', record_id=registro.id), kind.labels.delete.format(registro.titulo)) }}
     {% endif %}
 {% endcall %}
@@ -134,4 +135,5 @@
 </section>
 
 {{ cambios_card(cambios) }}
+{{ citantes_card(citantes, 'Ninguna no conformidad cita ' ~ ('este riesgo.' if riesgo else 'esta oportunidad.')) }}
 {% endblock %}

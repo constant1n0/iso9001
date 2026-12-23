@@ -653,6 +653,63 @@ _OUTPUT_CONCESSION = (
 
 
 # Modelo para registrar No Conformidades dentro del SGC
+# What a nonconformity cites for clause 10.2: the risks and the opportunities updated
+# because of it and the other nonconformities similar to it. Plain tables like
+# ``cambio_roles``: their changes are recorded on the nonconformity's own audit rows
+# (``riesgos``, ``oportunidades``, ``similares``). Every key is ``ON DELETE RESTRICT``:
+# a cited record cannot be deleted, and a citing nonconformity's links go before it.
+nc_riesgos = db.Table(
+    'nc_riesgos',
+    db.Column('nc_id', db.Integer, nullable=False),
+    db.Column('riesgo_id', db.Integer, nullable=False),
+    db.PrimaryKeyConstraint('nc_id', 'riesgo_id', name='pk_nc_riesgos'),
+    db.ForeignKeyConstraint(
+        ['nc_id'], ['no_conformidades.id'],
+        name='fk_nc_riesgos_nc_id_no_conformidades', ondelete='RESTRICT',
+    ),
+    db.ForeignKeyConstraint(
+        ['riesgo_id'], ['riesgos.id'],
+        name='fk_nc_riesgos_riesgo_id_riesgos', ondelete='RESTRICT',
+    ),
+    db.Index('ix_nc_riesgos_riesgo_id', 'riesgo_id'),
+)
+
+nc_oportunidades = db.Table(
+    'nc_oportunidades',
+    db.Column('nc_id', db.Integer, nullable=False),
+    db.Column('oportunidad_id', db.Integer, nullable=False),
+    db.PrimaryKeyConstraint('nc_id', 'oportunidad_id', name='pk_nc_oportunidades'),
+    db.ForeignKeyConstraint(
+        ['nc_id'], ['no_conformidades.id'],
+        name='fk_nc_oportunidades_nc_id_no_conformidades', ondelete='RESTRICT',
+    ),
+    db.ForeignKeyConstraint(
+        ['oportunidad_id'], ['oportunidades.id'],
+        name='fk_nc_oportunidades_oportunidad_id_oportunidades', ondelete='RESTRICT',
+    ),
+    db.Index('ix_nc_oportunidades_oportunidad_id', 'oportunidad_id'),
+)
+
+# A directed citation: ``nc_id`` names ``similar_id`` as similar to it. The CHECK
+# refuses a nonconformity citing itself.
+nc_similares = db.Table(
+    'nc_similares',
+    db.Column('nc_id', db.Integer, nullable=False),
+    db.Column('similar_id', db.Integer, nullable=False),
+    db.PrimaryKeyConstraint('nc_id', 'similar_id', name='pk_nc_similares'),
+    db.ForeignKeyConstraint(
+        ['nc_id'], ['no_conformidades.id'],
+        name='fk_nc_similares_nc_id_no_conformidades', ondelete='RESTRICT',
+    ),
+    db.ForeignKeyConstraint(
+        ['similar_id'], ['no_conformidades.id'],
+        name='fk_nc_similares_similar_id_no_conformidades', ondelete='RESTRICT',
+    ),
+    db.CheckConstraint('nc_id <> similar_id', name='ck_nc_similares_distinct'),
+    db.Index('ix_nc_similares_similar_id', 'similar_id'),
+)
+
+
 class NoConformidad(RecordMetadataMixin, db.Model):
     """A nonconformity and its output disposition (ISO 9001 clauses 8.7 and 10.2).
 
@@ -703,6 +760,36 @@ class NoConformidad(RecordMetadataMixin, db.Model):
         nullable=True,
         index=True,
     )
+    riesgos = db.relationship('Riesgo', secondary=nc_riesgos, order_by='Riesgo.id',
+                              lazy='selectin')
+    oportunidades = db.relationship('Oportunidad', secondary=nc_oportunidades,
+                                    order_by='Oportunidad.id', lazy='selectin')
+    similares = db.relationship(
+        'NoConformidad', secondary=nc_similares, lazy='selectin',
+        primaryjoin='NoConformidad.id == nc_similares.c.nc_id',
+        secondaryjoin='NoConformidad.id == nc_similares.c.similar_id',
+        order_by='NoConformidad.id')
+    # The nonconformities that cite this one as similar; read-only, written from their side.
+    citada_por = db.relationship(
+        'NoConformidad', secondary=nc_similares, viewonly=True,
+        primaryjoin='NoConformidad.id == nc_similares.c.similar_id',
+        secondaryjoin='NoConformidad.id == nc_similares.c.nc_id',
+        order_by='NoConformidad.id')
+
+    @property
+    def riesgo_ids(self) -> list[int]:
+        """Ids of the cited risks, ascending."""
+        return sorted(risk.id for risk in self.riesgos)
+
+    @property
+    def oportunidad_ids(self) -> list[int]:
+        """Ids of the cited opportunities, ascending."""
+        return sorted(opportunity.id for opportunity in self.oportunidades)
+
+    @property
+    def similar_ids(self) -> list[int]:
+        """Ids of the nonconformities cited as similar, ascending."""
+        return sorted(similar.id for similar in self.similares)
 
 
 class ResultadoVerificacion(enum.Enum):

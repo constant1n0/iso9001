@@ -1,0 +1,83 @@
+<!--
+# Este archivo es parte de "ISO9001 QMS".
+#
+# "ISO9001 QMS" es software libre: puede redistribuirlo y/o modificarlo
+# bajo los términos de la Licencia Pública General GNU publicada por la
+# Free Software Foundation, ya sea la versión 3 de la Licencia o (a su
+# elección) cualquier versión posterior.
+#
+# "ISO9001 QMS" se distribuye con la esperanza de que sea útil,
+# pero SIN NINGUNA GARANTÍA; incluso sin la garantía implícita de
+# COMERCIABILIDAD o IDONEIDAD PARA UN PROPÓSITO PARTICULAR. Consulte la
+# Licencia Pública General GNU para obtener más detalles.
+#
+# Debería haber recibido una copia de la Licencia Pública General GNU
+# junto con este programa. En caso contrario, consulte <https://www.gnu.org/licenses/>.
+ -->
+{# What a nonconformity cites for clause 10.2, and who cites it. ``citantes_card`` is the
+   reverse side on the risk and opportunity pages. #}
+
+{% macro _resumen(nc) %}n.º {{ nc.id }} · {{ nc.descripcion | truncate(80) }}{% endmacro %}
+
+{% macro vinculos_card(nc) %}
+<section class="grid grid--2" aria-label="Vínculos de la no conformidad">
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="riesgos-citados">Riesgos actualizados</h2><span class="badge">{{ nc.riesgos | length }}</span></header>
+        {% if nc.riesgos %}
+        <ul class="list">
+            {% for riesgo in nc.riesgos %}
+            <li class="list__item"><a class="list__primary" href="{{ url_for('riesgo.show_record', record_id=riesgo.id) }}">{{ riesgo.titulo }}</a><span class="list__secondary">{{ riesgo.estado.value }}</span></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="empty">No cita ningún riesgo.</p>{% endif %}
+    </article>
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="oportunidades-citadas">Oportunidades actualizadas</h2><span class="badge">{{ nc.oportunidades | length }}</span></header>
+        {% if nc.oportunidades %}
+        <ul class="list">
+            {% for oportunidad in nc.oportunidades %}
+            <li class="list__item"><a class="list__primary" href="{{ url_for('oportunidad.show_record', record_id=oportunidad.id) }}">{{ oportunidad.titulo }}</a><span class="list__secondary">{{ oportunidad.estado.value }}</span></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="empty">No cita ninguna oportunidad.</p>{% endif %}
+    </article>
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="similares">No conformidades similares</h2><span class="badge">{{ nc.similares | length }}</span></header>
+        {% if nc.similares %}
+        <ul class="list">
+            {% for similar in nc.similares %}
+            <li class="list__item"><a class="list__primary" href="{{ url_for('no_conformidad.ver_no_conformidad', id=similar.id) }}">{{ _resumen(similar) }}</a><span class="list__secondary">{{ similar.estado.value }}</span></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="empty">No cita ninguna no conformidad similar.</p>{% endif %}
+    </article>
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="citada-por">Citada como similar por</h2><span class="badge">{{ nc.citada_por | length }}</span></header>
+        {% if nc.citada_por %}
+        <ul class="list">
+            {% for otra in nc.citada_por %}
+            <li class="list__item"><a class="list__primary" href="{{ url_for('no_conformidad.ver_no_conformidad', id=otra.id) }}">{{ _resumen(otra) }}</a><span class="list__secondary">{{ otra.estado.value }}</span></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="empty">Ninguna otra no conformidad la cita como similar.</p>{% endif %}
+    </article>
+</section>
+{% endmacro %}
+
+{# The nonconformities citing a risk or an opportunity; ``none`` hides the card. #}
+{% macro citantes_card(citantes, vacio) %}
+{% if citantes is not none %}
+<article class="card">
+    <header class="card__header"><h2 class="card__title" id="no-conformidades">No conformidades que lo citan</h2><span class="card__meta">10.2</span></header>
+    {% if citantes %}
+    <ul class="list">
+        {% for nc in citantes %}
+        <li class="list__item"><a class="list__primary" href="{{ url_for('no_conformidad.ver_no_conformidad', id=nc.id) }}">{{ _resumen(nc) }}</a><span class="list__secondary">{{ nc.estado.value }}</span></li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">{{ vacio }}</p>
+    {% endif %}
+</article>
+{% endif %}
+{% endmacro %}

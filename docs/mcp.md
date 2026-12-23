@@ -924,6 +924,15 @@ No conformidades y acciones correctivas (cláusulas 8.7 y 10.2 de ISO 9001):
   `proveedor_id`;
   cualquier otro valor de enumerado se rechaza con la lista de valores
   admitidos. Un registro `cerrada` o `cancelada` rechaza las actualizaciones.
+  Tres listas opcionales de identificadores (10.2) reemplazan los vínculos:
+  `riesgos` (`riesgos` actualizados a raíz de la no conformidad),
+  `oportunidades` (`oportunidades` actualizadas) y `similares` (otras
+  `no_conformidades` similares; nunca ella misma). `[]` o `null` vacía la lista,
+  los duplicados se funden y un identificador desconocido se rechaza con un
+  mensaje. Los registros devuelven las tres listas (`[]` si no cita nada), y un
+  cliente que no las envía sigue funcionando igual. Un riesgo, una oportunidad
+  o una no conformidad citados no se pueden eliminar, y las listas siguen la
+  regla de las demás: un registro `cerrada` o `cancelada` no las admite.
 - `acciones_correctivas`: `no_conformidad_id` (una no conformidad abierta;
   nunca cambia), `descripcion`, `responsable_id` (el responsable, una
   persona), `fecha_prevista` y `fecha_realizada` (no anterior a la fecha de

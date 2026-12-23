@@ -2146,7 +2146,7 @@ class MigrationsTestCase(unittest.TestCase):
     def test_design_stakeholders_upgrade_keeps_data_and_downgrade_refuses_new_outputs(self):
         from alembic.script import ScriptDirectory
         scripts = ScriptDirectory(MIGRATIONS_DIR)
-        self.assertEqual(['f4b6d8a0c2e3'], scripts.get_heads())
+        self.assertEqual(1, len(scripts.get_heads()))
         self.assertEqual('b8d0f2a4c6e1', scripts.get_revision('f4b6d8a0c2e3').down_revision)
         new_output = ("INSERT INTO design_outputs (project_id, kind, text, acceptance_criteria) "
                       "VALUES (1, 'intended_use_information', 'Instructions', 'Legible')")
@@ -2224,6 +2224,80 @@ class MigrationsTestCase(unittest.TestCase):
             self.assertEqual(outputs, self._rows('SELECT * FROM design_outputs'))
             with self.assertRaises(IntegrityError), db.engine.begin() as connection:
                 connection.execute(text(new_output))  # the previous CHECK is back
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
+    def test_nonconformity_links_upgrade_keeps_data_guards_the_links_and_downgrade_drops_them(self):
+        from alembic.script import ScriptDirectory
+        scripts = ScriptDirectory(MIGRATIONS_DIR)
+        self.assertEqual(['c2e4a6b8d0f1'], scripts.get_heads())
+        self.assertEqual('f4b6d8a0c2e3', scripts.get_revision('c2e4a6b8d0f1').down_revision)
+        tables = {'nc_riesgos': ('riesgo_id', 'riesgos'),
+                  'nc_oportunidades': ('oportunidad_id', 'oportunidades'),
+                  'nc_similares': ('similar_id', 'no_conformidades')}
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='f4b6d8a0c2e3')
+            self.assertFalse(set(tables) & set(inspect(db.engine).get_table_names()))
+            with db.engine.begin() as connection:
+                for statement in (
+                    "INSERT INTO no_conformidades (descripcion, fecha_detectada, estado) "
+                    "VALUES ('Pieza', '2026-10-01', 'abierta'), ('Otra', '2026-10-02', 'abierta')",
+                    "INSERT INTO riesgos (titulo, descripcion, origen, estado, "
+                    "fecha_identificacion) VALUES ('R', 'd', 'interno', 'identificado', "
+                    "'2026-10-01')",
+                    "INSERT INTO oportunidades (titulo, descripcion, origen, estado, "
+                    "fecha_identificacion) VALUES ('O', 'd', 'externo', 'identificada', "
+                    "'2026-10-01')",
+                ):
+                    connection.execute(text(statement))
+            before = {name: self._rows(f'SELECT * FROM {name}') for name in (
+                'no_conformidades', 'riesgos', 'oportunidades')}
+            upgrade(directory=MIGRATIONS_DIR)
+            for name, rows in before.items():  # nothing is touched or backfilled
+                self.assertEqual(rows, self._rows(f'SELECT * FROM {name}'), name)
+            inspector = inspect(db.engine)
+            for table, (target_column, target) in tables.items():
+                with self.subTest(table=table):
+                    self.assertEqual({'nc_id', target_column},
+                                     {c['name'] for c in inspector.get_columns(table)})
+                    pk = inspector.get_pk_constraint(table)
+                    self.assertEqual((f'pk_{table}', {'nc_id', target_column}),
+                                     (pk['name'], set(pk['constrained_columns'])))
+                    self.assertEqual(
+                        {f'fk_{table}_nc_id_no_conformidades': ('no_conformidades', 'RESTRICT'),
+                         f'fk_{table}_{target_column}_{target}': (target, 'RESTRICT')},
+                        {f['name']: (f['referred_table'], f['options'].get('ondelete'))
+                         for f in inspector.get_foreign_keys(table)})
+                    self.assertIn(f'ix_{table}_{target_column}',
+                                  {i['name'] for i in inspector.get_indexes(table)})
+            self.assertIn('ck_nc_similares_distinct', {
+                c['name'] for c in inspector.get_check_constraints('nc_similares')})
+            self.assertEqual([], self._schema_differences())
+            with db.engine.begin() as connection:
+                connection.execute(text("INSERT INTO nc_riesgos (nc_id, riesgo_id) VALUES (1, 1)"))
+                connection.execute(text(
+                    "INSERT INTO nc_oportunidades (nc_id, oportunidad_id) VALUES (1, 1)"))
+                connection.execute(text("INSERT INTO nc_similares (nc_id, similar_id) VALUES (1, 2)"))
+            for refused in (
+                "INSERT INTO nc_riesgos (nc_id, riesgo_id) VALUES (1, 1)",  # once
+                "INSERT INTO nc_oportunidades (nc_id, oportunidad_id) VALUES (1, 1)",
+                "INSERT INTO nc_similares (nc_id, similar_id) VALUES (1, 2)",
+                "INSERT INTO nc_similares (nc_id, similar_id) VALUES (1, 1)",  # itself
+                "INSERT INTO nc_riesgos (nc_id, riesgo_id) VALUES (1, 99)",  # unknown risk
+                "INSERT INTO nc_riesgos (nc_id, riesgo_id) VALUES (99, 1)",  # unknown nonconformity
+                "INSERT INTO nc_similares (nc_id, similar_id) VALUES (1, 99)",
+                "DELETE FROM riesgos",  # cited
+                "DELETE FROM oportunidades",
+                "DELETE FROM no_conformidades WHERE id = 2",  # cited as similar
+                "DELETE FROM no_conformidades WHERE id = 1",  # its citations come first
+            ):
+                with self.subTest(refused=refused), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(refused))
+            downgrade(directory=MIGRATIONS_DIR, revision='f4b6d8a0c2e3')
+            self.assertFalse(set(tables) & set(inspect(db.engine).get_table_names()))
+            for name, rows in before.items():  # the records themselves are kept
+                self.assertEqual(rows, self._rows(f'SELECT * FROM {name}'), name)
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 

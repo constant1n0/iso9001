@@ -1154,6 +1154,9 @@ conformidades y acciones correctivas.
 - **Responsable** (texto libre heredado) y **Responsable (persona)**;
 - **Proceso**: opcional; enlaza con el proceso afectado. Su página muestra las
   no conformidades que lo citan y la lista de procesos las cuenta;
+- **Riesgos actualizados a raíz de ella**, **Oportunidades actualizadas a raíz
+  de ella** y **No conformidades similares**: opcionales; véase «Vínculos de la
+  no conformidad (10.2)», más abajo;
 - **Tratamiento de la salida no conforme**: opcional; **Corrección**,
   **Separación**, **Devolución**, **Concesión**, **Reproceso** o **Desecho**;
 - **Concesión autorizada por** (una persona) y **Fecha de la concesión**:
@@ -1170,6 +1173,24 @@ conformidades y acciones correctivas.
 La ficha y el PDF muestran también el tratamiento, el proceso y los datos de la
 concesión. El tratamiento no sustituye a las acciones correctivas ni cambia las
 reglas de cierre. La identificación de productos o lotes sigue fuera del registro.
+
+### Vínculos de la no conformidad (10.2)
+
+Mientras la no conformidad está abierta, el formulario permite citar:
+
+- los riesgos y las oportunidades que se actualizaron a raíz de ella (véase
+  [Riesgos y oportunidades](#riesgos-y-oportunidades));
+- otras no conformidades similares. Una no conformidad no puede citarse a sí
+  misma.
+
+Su página y su PDF muestran esos vínculos, las no conformidades que la citan
+(**Citada como similar por**) y los cambios del SGC que nacen de ella. La página
+de cada riesgo u oportunidad muestra **No conformidades que lo citan**.
+
+- Un riesgo, una oportunidad o una no conformidad citados no se pueden eliminar
+  hasta quitar la cita; al eliminar una no conformidad desaparecen sus propias
+  citas.
+- Una no conformidad cerrada o cancelada no admite cambios en sus vínculos.
 
 ### Estados
 
@@ -1249,7 +1270,9 @@ antes su fecha de realización.**
 **PDF** genera el **Informe de no conformidad**: sus campos, su estado y la
 fecha de cierre o de cancelación (con el motivo), y una tabla de sus acciones
 correctivas con sus fechas, su estado y su verificación (resultado, fecha,
-verificador y evidencia).
+verificador y evidencia). Incluye también los riesgos, las oportunidades y las
+no conformidades similares citados, las que la citan como similar y los cambios
+del SGC que nacen de ella.
 
 ## Confirmaciones de lectura
 

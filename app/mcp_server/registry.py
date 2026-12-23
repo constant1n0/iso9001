@@ -190,6 +190,12 @@ def _change_extras(change: Any) -> dict[str, Any]:
             "fuera_de_plazo": qms_changes.fuera_de_plazo(change, today=local_today())}
 
 
+def _nonconformity_extras(nc: Any) -> dict[str, Any]:
+    """The ids of the risks, opportunities and similar nonconformities it cites (10.2)."""
+    return {"riesgos": nc.riesgo_ids, "oportunidades": nc.oportunidad_ids,
+            "similares": nc.similar_ids}
+
+
 def _change_task_extras(task: Any) -> dict[str, Any]:
     change = object_session(task).get(CambioSGC, task.cambio_id)
     return {"vencida": qms_changes.is_overdue(task, change, today=local_today())}
@@ -875,10 +881,20 @@ _MODULES = (
         _f("proveedor_id", "integer", note=(
             "External provider (proveedores) that caused it; only with origen proveedor. "
             "Clear it before changing the origin.")),
+        _f("riesgos", "integer_list", note=(
+            "Risks (riesgos) updated because of it (10.2); optional, replaces the set, [] "
+            "clears it. Like the other fields, refused once it is closed or cancelled.")),
+        _f("oportunidades", "integer_list", note=(
+            "Opportunities (oportunidades) updated because of it; optional, replaces the "
+            "set, [] clears it.")),
+        _f("similares", "integer_list", note=(
+            "Other non-conformities (no_conformidades) similar to it; optional, replaces the "
+            "set, [] clears it; never itself. A non-conformity cited as similar cannot be "
+            "deleted.")),
     ), (_f("descripcion"), _f("estado", "enum", members=EstadoNoConformidad),
         _f("fecha_detectada", "date"), _f("origen", "enum", members=OrigenNoConformidad),
         _f("gravedad", "enum", members=GravedadNoConformidad),
-        _f("proveedor_id", "integer"))),
+        _f("proveedor_id", "integer")), extras=_nonconformity_extras),
     # ``auditor_id`` is the lead auditor. No auditor (lead or team) may be the
     # audited-area owner, and the date must fall in the programme's year.
     Module("auditorias", "Audits", Resource.AUDITS, audits, (

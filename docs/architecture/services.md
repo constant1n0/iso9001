@@ -161,6 +161,19 @@ is required. A verified action is read-only (`update` refuses it), though an
 administrator may still delete it while the nonconformity is open. The MCP
 adapter exposes neither `verify` nor the state functions: they are web-only.
 
+### Nonconformity links (10.2)
+
+- A nonconformity cites risks, opportunities and similar nonconformities
+  (`riesgos`, `oportunidades`, `similares`; tables `nc_riesgos`,
+  `nc_oportunidades`, `nc_similares`). Each list replaces the links, travels on
+  the nonconformity's audit rows and follows its read-only rule (closed and
+  cancelled refuse it). A nonconformity never cites itself.
+- A cited risk, opportunity or similar nonconformity is never deleted
+  (`risks.RISK_CITED_BY_NONCONFORMITIES`,
+  `risks.OPPORTUNITY_CITED_BY_NONCONFORMITIES`,
+  `nonconformities.CITED_AS_SIMILAR`); deleting a citing nonconformity removes
+  its citations.
+
 ## Audit programmes and findings
 
 Decisions AP1-AP7 of `audit-programme` (ISO 9001 clause 9.2). Programmes,

@@ -86,4 +86,14 @@
 </table>
 {% endif %}
 {% if nc.accion_correctiva %}{{ section('Acción correctiva (texto anterior)', nc.accion_correctiva) }}{% endif %}
+{% macro resumen(otra) %}n.º {{ otra.id }} · {{ otra.descripcion | truncate(80) }}{% endmacro %}
+{{ section('Riesgos actualizados', nc.riesgos | map(attribute='titulo') | join('; '), 'Ninguno') }}
+{{ section('Oportunidades actualizadas', nc.oportunidades | map(attribute='titulo') | join('; '), 'Ninguna') }}
+{% set ns = namespace(similares=[], citantes=[], cambios=[]) %}
+{% for otra in nc.similares %}{% set ns.similares = ns.similares + [resumen(otra)] %}{% endfor %}
+{% for otra in nc.citada_por %}{% set ns.citantes = ns.citantes + [resumen(otra)] %}{% endfor %}
+{% for cambio in cambios or [] %}{% set ns.cambios = ns.cambios + [cambio.titulo ~ ' (' ~ cambio.estado.value ~ ')'] %}{% endfor %}
+{{ section('No conformidades similares', ns.similares | join('; '), 'Ninguna') }}
+{{ section('Citada como similar por', ns.citantes | join('; '), 'Ninguna') }}
+{{ section('Cambios en el SGC que origina', ns.cambios | join('; '), 'Ninguno') }}
 {% endblock %}

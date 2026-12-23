@@ -33,9 +33,9 @@ Acceptance:
 
 | ID | Specs | Route | Status | Evidence |
 |---|---|---|---|---|
-| T1 | S1 | delegated writer (parallel with T2, disjoint surfaces) | written; awaiting seam check and commit | RED: service tests ImportError, screen tests 404; GREEN: test_audit_log_* 33 OK, test_public_policy* 18 OK, test_audit_service 28 OK |
-| T2 | S2 | delegated writer (parallel with T1, disjoint surfaces) | in progress | |
-| T3 | S1, S2 | parent: shared docs (`docs/analisis-brechas-iso-9001.md`, user guides, `docs/architecture/services.md`), seam check (full suite once), commits | pending | |
+| T1 | S1 | delegated writer (parallel with T2, disjoint surfaces) | committed `c63a9a2` on `feat/audit-log-screen` | RED: service tests ImportError, screen tests 404; GREEN: test_audit_log_* 33 OK, test_public_policy* 18 OK, test_audit_service 28 OK |
+| T2 | S2 | delegated writer (parallel with T1, disjoint surfaces) | committed on `feat/nc-10-2-links` (this commit) | RED: unknown-key and missing-text failures (17 errors, 2 failures of 21; 4 failures, 7 errors of 11); GREEN: test_nonconformity* 125 OK, test_risk* 93 OK, test_mcp_modules 21 OK, test_qms_change* 70 OK; migration `c2e4a6b8d0f1` |
+| T3 | S1, S2 | parent: shared docs (`docs/analisis-brechas-iso-9001.md`, user guides, `docs/architecture/services.md`), seam check (full suite once), commits | done | seam: 2939 tests on PostgreSQL 17, 1 failure (citation invariant, fixed in the test), test_documentation* OK |
 | T4 | S1, S2 | independent verifier (T1 Risk item 2, T2 Risk item 1), then native review per commit | pending | |
 
 ## Log
@@ -44,3 +44,4 @@ Acceptance:
 - L2 Mapping (read-only explorer): `AuditLog` at `app/models.py:4617` with indexes `(entity_type, entity_id, id)`, `occurred_at`, `actor_user_id`; update rows keep only changed keys; redaction is by column name (`password`, `token`, `secret`); `User` and `ApiToken` rows are written by their services despite the exclusion from `AUDITED_MODELS`; policy grants audit log read to Administrador and Auditor, `API_TOKENS` read to Administrador only. Nothing links nonconformities to risks or opportunities; `CambioSGC` already cites a nonconformity as its origin. Copy patterns: `routes/satisfaction_target_routes.py` list screen; many-to-many from commits `1a7bedd` (role citations) and `38d4a0e` (design stakeholders). Alembic head `f4b6d8a0c2e3`.
 - L3 Decisions taken by the assistant as defaults, to report to the user: D2 (api token rows for administrators only), D3 (scrub again and escape at display), D7 (no MCP module or per-record history now), D8 (opportunities included, since 10.2 asks to update «riesgos y oportunidades»; assumption), D9 (changes listed from the existing origin link), D10 (links follow the edit rule of the nonconformity), D11 (cited records cannot be deleted), D13 (`accion_correctiva` unchanged).
 - L4 Forecast: T1 about 500 changed lines, T2 about 800, T3 about 100. Two PRs.
+- L5 Seam check (full suite with `TEST_POSTGRES_URI` on a throwaway PostgreSQL 17): 2939 tests, 1 failure, `test_review_advisories_independent` A8. Its invariant lists every RESTRICT foreign key to `no_conformidades`; the new link tables were missing. Fixed in the test: own citations (`nc_id`) go with the nonconformity, and `nc_similares.similar_id` refuses through `CITED_AS_SIMILAR`, with a new `similar` subtest. The file then passes. T1 committed as `c63a9a2`.
