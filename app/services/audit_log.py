@@ -28,7 +28,7 @@ import json
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from typing import Any, NamedTuple
 
-from sqlalchemy import func, select
+from sqlalchemy import false, func, select
 from sqlalchemy.orm import Session
 
 from ..models import AuditLog
@@ -63,11 +63,11 @@ def _visible(actor: Actor) -> list[Any]:
     return [AuditLog.entity_type != TOKEN_TABLE]
 
 
-def _bounded(value: int | None, upper: int) -> int | None:
-    """``value`` when it can be an id of that column, else ``None`` (ignored)."""
+def _id_condition(column: Any, value: int | None, upper: int) -> Any:
+    """Equality on ``column``; an id no row can have matches nothing (no overflow)."""
     if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= upper:
-        return value
-    return None
+        return column == value
+    return false()
 
 
 def _day_start(day: date, tz: tzinfo) -> datetime | None:
@@ -83,19 +83,22 @@ def _conditions(actor: Actor, entity_type, entity_id, actor_user_id, action,
     where = _visible(actor)
     if entity_type:
         where.append(AuditLog.entity_type == entity_type)
-    if (found := _bounded(entity_id, _MAX_ENTITY_ID)) is not None:
-        where.append(AuditLog.entity_id == found)
-    if (found := _bounded(actor_user_id, _MAX_USER_ID)) is not None:
-        where.append(AuditLog.actor_user_id == found)
+    if entity_id is not None:
+        where.append(_id_condition(AuditLog.entity_id, entity_id, _MAX_ENTITY_ID))
+    if actor_user_id is not None:
+        where.append(_id_condition(AuditLog.actor_user_id, actor_user_id, _MAX_USER_ID))
     if action in audit.ACTIONS:
         where.append(AuditLog.action == action)
     if date_from is not None and (start := _day_start(date_from, tz)) is not None:
         where.append(AuditLog.occurred_at >= start)
-    if date_to is not None and (end := _day_start(date_to, tz)) is not None:
+    if date_to is not None:
+        # The next local midnight, not 24 hours later: daylight saving days last 23 or 25.
         try:
-            where.append(AuditLog.occurred_at < end + timedelta(days=1))
+            end = _day_start(date_to + timedelta(days=1), tz)
         except OverflowError:
-            pass  # the last representable day: no upper bound is needed
+            end = None  # the last representable day: no upper bound is needed
+        if end is not None:
+            where.append(AuditLog.occurred_at < end)
     return where
 
 
@@ -107,8 +110,8 @@ def list_page(session: Session, actor: Actor, *, entity_type: str | None = None,
               ) -> tuple[list[AuditLog], int]:
     """One page of entries, newest first, and the total matching the filters.
 
-    ``date_from`` and ``date_to`` are inclusive days in ``tz``. Values that
-    cannot match anything valid (unknown action, ids out of range) are ignored.
+    ``date_from`` and ``date_to`` are inclusive days in ``tz``. An unknown action
+    is ignored; an id no row can have (zero, negative, too large) matches nothing.
     """
     _require_read(actor)
     page, per_page = crud.page_bounds(page, per_page)

@@ -115,7 +115,7 @@ class ListTestCase(AuditLogScreenBase):
 
     def test_bad_filter_values_give_the_list_not_an_error(self):
         self.add(label="Visible")
-        for query in ("entity_id=abc", "entity_id=99999999999999999999999", "actor_user_id=-1",
+        for query in ("entity_id=abc", "actor_user_id=-1",
                       "actor_user_id=x", "action=explode", "entity_type=nope", "entity_type=%00",
                       "date_from=not-a-date", "date_to=2026-13-45", "date_from=0001-01-01&date_to=9999-12-31",
                       "page=abc", "page=-5", "page=99999999", "per_page=0", "per_page=zzz",
@@ -124,6 +124,13 @@ class ListTestCase(AuditLogScreenBase):
                 html = self.page(query)
                 if query != "page=99999999":  # beyond the end: an empty page, not an error
                     self.assertIn("Visible", html)
+
+    def test_an_id_no_record_can_have_lists_nothing(self):
+        self.add(label="Visible")
+        for query in ("entity_id=99999999999999999999999", "entity_id=-1", "entity_id=0"):
+            with self.subTest(query=query):
+                html = self.page(query)
+                self.assertNotIn("Visible", html)
 
     def test_paging_links_and_page_beyond_the_end(self):
         for n in range(1, 6):

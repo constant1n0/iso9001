@@ -98,12 +98,35 @@ class ListTestCase(AuditLogBase):
         self.assertEqual([edge.id], self.ids(date_to=date(2026, 10, 1), tz=madrid)[-1:])
         self.assertNotIn(after.id, got)
 
-    def test_unknown_action_and_out_of_range_ids_are_ignored(self):
+    def test_an_unknown_action_is_ignored(self):
         row = self.add()
         self.assertEqual([row.id], self.ids(action="explode"))
-        self.assertEqual([row.id], self.ids(entity_id=2**70))
-        self.assertEqual([row.id], self.ids(actor_user_id=2**40))
-        self.assertEqual([row.id], self.ids(entity_id=-3, actor_user_id=0))
+
+    def test_an_id_no_record_can_have_matches_nothing(self):
+        # The filter shows the id it was given, so the list must not pretend it applied.
+        self.add()
+        self.assertEqual([], self.ids(entity_id=2**70))
+        self.assertEqual([], self.ids(actor_user_id=2**40))
+        self.assertEqual([], self.ids(entity_id=-3))
+        self.assertEqual([], self.ids(actor_user_id=0))
+
+    def test_date_range_follows_local_midnight_on_daylight_saving_days(self):
+        madrid = ZoneInfo("Europe/Madrid")
+        utc = timezone.utc
+        # 25 October 2026 lasts 25 hours in Madrid: 24 Oct 22:00 UTC to 25 Oct 23:00 UTC.
+        autumn = {name: self.add(at=datetime(*when, tzinfo=utc)).id for name, when in (
+            ("before", (2026, 10, 24, 21, 59)), ("first", (2026, 10, 24, 22, 0)),
+            ("last", (2026, 10, 25, 22, 59)), ("after", (2026, 10, 25, 23, 0)))}
+        day = date(2026, 10, 25)
+        self.assertEqual([autumn["last"], autumn["first"]],
+                         self.ids(date_from=day, date_to=day, tz=madrid))
+        # 29 March 2026 lasts 23 hours in Madrid: 28 Mar 23:00 UTC to 29 Mar 22:00 UTC.
+        spring = {name: self.add(at=datetime(*when, tzinfo=utc)).id for name, when in (
+            ("before", (2026, 3, 28, 22, 59)), ("first", (2026, 3, 28, 23, 0)),
+            ("last", (2026, 3, 29, 21, 59)), ("after", (2026, 3, 29, 22, 0)))}
+        day = date(2026, 3, 29)
+        self.assertEqual([spring["last"], spring["first"]],
+                         self.ids(date_from=day, date_to=day, tz=madrid))
 
     def test_extreme_dates_do_not_overflow(self):
         row = self.add()
