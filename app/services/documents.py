@@ -36,8 +36,15 @@ edited.
 
 Listing filters (``list_``, ``list_page``) run in the database and combine
 with AND: ``category`` (member or name), ``owner_id``, ``status`` (one of
-``STATUSES``) and ``overdue_on`` (documents in use whose next review date is
-before that date). Periodic review (DC5): ``due_for_review`` lists the
+``STATUSES``), ``overdue_on`` (documents in use whose next review date is
+before that date) and ``origen_externo`` (a boolean).
+
+Clause 7.5.3: a document records whether it is of external origin
+(``origen_externo``, default false) and then who issues it (``emisor_externo``,
+required with it and empty without it), and the months its obsolete revisions
+are kept (``conservacion_meses``, empty keeps them for ever). What is done with
+an obsolete revision once that period has passed lives in ``document_revisions``
+(``dispose``). Periodic review (DC5): ``due_for_review`` lists the
 documents in use whose review falls due by a date the adapter gives.
 """
 
@@ -94,6 +101,7 @@ BAD_CATEGORY = "La categoría no es válida."
 BAD_OWNER = "El propietario debe ser un número entero."
 BAD_STATUS = "El estado no es válido."
 BAD_OVERDUE_ON = "La fecha de las revisiones vencidas debe ser una fecha."
+BAD_ORIGIN_FILTER = "El filtro de origen externo debe ser verdadero o falso."
 
 
 def _is_date(value: Any) -> bool:
@@ -112,7 +120,7 @@ def _status_conditions(status: str) -> list[Any]:
 
 def _conditions(
     category: DocumentCategory | str | None, owner_id: int | None, status: str | None,
-    overdue_on: date | None,
+    overdue_on: date | None, origen_externo: bool | None = None,
 ) -> list[Any]:
     """The filters shared by ``list_`` and ``list_page``; they combine with AND."""
     where: list[Any] = []
@@ -134,28 +142,35 @@ def _conditions(
         if not _is_date(overdue_on):
             raise ValidationError(BAD_OVERDUE_ON)
         where.extend((_in_use(), Document.next_review_date < overdue_on))
+    if origen_externo is not None:
+        if type(origen_externo) is not bool:
+            raise ValidationError(BAD_ORIGIN_FILTER)
+        where.append(Document.origen_externo.is_(origen_externo))
     return where
 
 
 def list_(
     session: Session, actor: Actor, *, category: DocumentCategory | str | None = None,
     owner_id: int | None = None, status: str | None = None, overdue_on: date | None = None,
+    origen_externo: bool | None = None,
 ) -> list[Document]:
     """The documents the actor may read, ordered by code; filters combine with AND."""
     policy.require(actor, Action.READ, Resource.DOCUMENTS)
-    where = _visible(actor) + _conditions(category, owner_id, status, overdue_on)
+    where = (_visible(actor)
+             + _conditions(category, owner_id, status, overdue_on, origen_externo))
     return list(session.scalars(select(Document).where(*where).order_by(*_ORDER)))
 
 
 def list_page(
     session: Session, actor: Actor, *, category: DocumentCategory | str | None = None,
     owner_id: int | None = None, status: str | None = None, overdue_on: date | None = None,
-    page: int = 1, per_page: int = crud.DEFAULT_PER_PAGE,
+    origen_externo: bool | None = None, page: int = 1, per_page: int = crud.DEFAULT_PER_PAGE,
 ) -> tuple[list[Document], int]:
     """One page in the ``list_`` order plus the total matching the same filters."""
     policy.require(actor, Action.READ, Resource.DOCUMENTS)
     page, per_page = crud.page_bounds(page, per_page)
-    where = _visible(actor) + _conditions(category, owner_id, status, overdue_on)
+    where = (_visible(actor)
+             + _conditions(category, owner_id, status, overdue_on, origen_externo))
     total = session.scalar(select(func.count()).select_from(Document).where(*where))
     query = (select(Document).where(*where).order_by(*_ORDER)
              .limit(per_page).offset((page - 1) * per_page))
@@ -193,11 +208,18 @@ def due_for_review(
 
 # Length limits mirror the Document columns and the web form.
 TITLE_MAX, CODE_MAX = 150, 50
-WRITABLE_FIELDS = frozenset({"title", "code", "category", "owner_id", "next_review_date"})
+ISSUER_MAX, RETENTION_MAX = 200, 1200  # the longest period kept: 100 years
+WRITABLE_FIELDS = frozenset({"title", "code", "category", "owner_id", "next_review_date",
+                             "origen_externo", "emisor_externo", "conservacion_meses"})
 REQUIRED_ON_CREATE = frozenset({"title", "code", "category", "owner_id"})
 DUPLICATE_CODE = "Ya existe un documento con ese código."
 CODE_LOCKED = "El código de un documento no se puede cambiar una vez publicada una revisión."
 OWNER_REQUIRED = "El propietario del documento es obligatorio."
+BAD_ORIGIN = "El origen externo debe ser verdadero o falso."
+ISSUER_REQUIRED = "Un documento de origen externo debe indicar quién lo emite."
+ISSUER_FORBIDDEN = "Un documento de origen interno no puede indicar un emisor externo."
+BAD_RETENTION = (f"El periodo de conservación debe ser un número entero de meses entre 1 y "
+                 f"{RETENTION_MAX}, o quedar vacío para conservar las revisiones obsoletas siempre.")
 PUBLIC_POLICY_CATEGORY = document_revisions.PUBLIC_POLICY_CATEGORY
 
 
@@ -263,12 +285,40 @@ def _clean(
         if value is not None and (not isinstance(value, date) or isinstance(value, datetime)):
             raise ValidationError("La fecha de la próxima revisión debe ser una fecha.")
         clean["next_review_date"] = value
+    _clean_origin(data, clean, current)
+    if "conservacion_meses" in data:
+        value = data["conservacion_meses"]
+        if value is not None and (type(value) is not int or not 1 <= value <= RETENTION_MAX):
+            raise ValidationError(BAD_RETENTION)
+        clean["conservacion_meses"] = value
     if "owner_id" in data:  # last: it queries the database
         if data["owner_id"] is None:
             raise ValidationError(OWNER_REQUIRED)
         clean["owner_id"] = people.reference(
             session, data, "owner_id", current.owner_id if current is not None else None)
     return clean
+
+
+def _clean_origin(data: Mapping[str, Any], clean: dict[str, Any],
+                  current: Document | None) -> None:
+    """Validate the origin keys and the combination they leave (7.5.3).
+
+    The combination is judged on what the document would hold afterwards, so an
+    update naming one of the two keys is checked against the stored other one.
+    """
+    if "origen_externo" in data:
+        if type(data["origen_externo"]) is not bool:
+            raise ValidationError(BAD_ORIGIN)
+        clean["origen_externo"] = data["origen_externo"]
+    if "emisor_externo" in data:
+        clean["emisor_externo"] = fields.text(data, "emisor_externo", max_length=ISSUER_MAX)
+    if current is None or {"origen_externo", "emisor_externo"} & data.keys():
+        external = clean.get("origen_externo", current.origen_externo if current else False)
+        issuer = clean.get("emisor_externo", current.emisor_externo if current else None)
+        if external and issuer is None:
+            raise ValidationError(ISSUER_REQUIRED)
+        if not external and issuer is not None:
+            raise ValidationError(ISSUER_FORBIDDEN)
 
 
 def _ensure_code_free(session: Session, code: str, own_id: int | None = None) -> None:
@@ -283,8 +333,9 @@ def create(session: Session, actor: Actor, data: Mapping[str, Any]) -> Document:
     """Create a document and its draft revision 1.
 
     ``title``, ``code``, ``category``, ``owner_id``, ``content`` and
-    ``author_id`` are required; ``next_review_date`` and ``change_summary``
-    are optional.
+    ``author_id`` are required; ``next_review_date``, ``change_summary`` and the
+    origin and retention fields (``origen_externo``, ``emisor_externo``,
+    ``conservacion_meses``) are optional.
     """
     policy.require(actor, Action.CREATE, Resource.DOCUMENTS)
     if not isinstance(data, Mapping):

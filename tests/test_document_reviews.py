@@ -338,12 +338,13 @@ class ListFiltersTestCase(ScreensBase):
             self.assertIn(f">{name}</option>", html)
 
     def test_the_mcp_module_offers_category_owner_and_status_filters(self) -> None:
-        from app.mcp_server import operations
+        from app.mcp_server import context, operations
         from app.mcp_server.registry import MODULES
 
         module = MODULES["documentos"]
         filters = {f.name: f for f in module.filters}
-        self.assertEqual({"category", "owner_id", "status"}, set(filters))
+        self.assertEqual({"category", "owner_id", "status", "origen_externo"}, set(filters))
+        self.assertEqual("boolean", filters["origen_externo"].type)
         self.assertEqual(("vigente", "sin_publicar", "de_baja"), filters["status"].allowed)
         self.assertIn("PROCEDIMIENTO_OPERATIVO", filters["category"].allowed)
         self.assertEqual("integer", filters["owner_id"].type)

@@ -1034,16 +1034,26 @@ Documentos (cláusula 7.5 de ISO 9001):
   tampoco es escribible: solo un administrador puede activarla o desactivarla
   desde la ficha web. No cambia la lectura autenticada del módulo.
 - Un registro tiene los campos propios del documento (`code`, `title`,
-  `category`, `owner_id`, `next_review_date`, `public_policy`, `requires_read_confirmation` y los campos `withdrawn_*`)
-  además de `effective_revision`: la revisión vigente (`id`, `numero`, `content`,
+  `category`, `owner_id`, `next_review_date`, `public_policy`, `requires_read_confirmation`,
+  los campos `withdrawn_*` y los de la cláusula 7.5.3: `origen_externo`, `emisor_externo` y
+  `conservacion_meses`) además de `effective_revision`: la revisión vigente (`id`, `numero`, `content`,
   `effective_from`, `legacy_version`), o `null` cuando no hay ninguna. Los
   borradores, las revisiones pendientes de aprobación y las revisiones
   aprobadas aún no publicadas nunca llegan al agente. Los administradores y
   los auditores ven todos los documentos; los demás roles, solo los documentos
   con una revisión vigente.
+- Conservación y disposición (7.5.3): `origen_externo` indica un documento de origen externo
+  y `emisor_externo` quién lo emite (obligatorio con el origen externo y vacío sin él);
+  `conservacion_meses` son los meses que se conservan las revisiones obsoletas tras quedar
+  obsoletas (vacío: siempre). Solo los administradores y los auditores, que leen las revisiones
+  obsoletas, reciben además `revisiones_obsoletas`: por cada una, `id`, `numero`,
+  `obsolete_from`, `conservacion_hasta` (el fin de la conservación, o `null` si no hay periodo
+  o no se conoce desde cuándo es obsoleta) y `disposicion` (`null` mientras no se haya
+  registrado; si no, `metodo` (`destruida` o `archivada`), `fecha`, `persona_id` y `nota`). La
+  disposición solo se registra en la web, por un administrador, y no se puede modificar.
 - Filtros: `category` (nombres de miembro como `PROCEDIMIENTO_OPERATIVO`),
-  `owner_id` (la persona propietaria) y `status`: `vigente` (en vigor),
-  `sin_publicar` (en uso sin revisión vigente) o `de_baja` (retirado).
+  `owner_id` (la persona propietaria), `origen_externo` (`true` o `false`) y `status`:
+  `vigente` (en vigor), `sin_publicar` (en uso sin revisión vigente) o `de_baja` (retirado).
 
 Personas y competencia (cláusulas 5.3 y 7.2 de ISO 9001):
 

@@ -740,6 +740,22 @@ Each revision may carry one file: PDF, DOCX, XLSX or ODT.
 How the server stores and backs up the files is in the
 [operations guide](operaciones.md#ficheros-adjuntos-de-los-documentos) (in Spanish).
 
+### Origin, retention and disposition (7.5.3)
+
+- **Origen externo** (external origin): a document can be marked as such, with
+  its **Emisor** (issuer), required for external origin and empty otherwise.
+  The list filters by **Origen** (internal or external).
+- **Conservación (meses)** (retention in months): how long obsolete revisions
+  are kept after they stop being in force; empty means for ever.
+- When retention ends, the revision is listed under **Revisiones con la
+  conservación cumplida**, seen by administrators and auditors.
+- An administrator records its **disposition**: **Destruida** (destroyed) or
+  **Archivada fuera del sistema** (archived outside the system), with a date
+  (not in the future nor before retention ends), a person and a note. A
+  disposition can never be changed or deleted. The file of a destroyed
+  revision can no longer be downloaded, but its name and SHA-256 stay as
+  evidence.
+
 ### Withdrawal
 
 Documents are never deleted. An administrator presses **Dar de baja**

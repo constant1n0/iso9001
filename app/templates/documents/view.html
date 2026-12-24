@@ -52,6 +52,8 @@
         <li class="list__item"><span class="list__primary">Categoría</span><span class="list__secondary">{{ document.category.value }}</span></li>
         <li class="list__item"><span class="list__primary">Propietario</span><span class="list__secondary">{{ personas.get(document.owner_id, '—') }}</span></li>
         <li class="list__item"><span class="list__primary">Próxima revisión</span><span class="list__secondary{% if overdue %} date--overdue{% endif %}">{{ fecha(document.next_review_date) }}{% if overdue %} · vencida{% endif %}</span></li>
+        <li class="list__item"><span class="list__primary">Origen</span><span class="list__secondary">{% if document.origen_externo %}Origen externo · emisor: {{ document.emisor_externo }}{% else %}Origen interno{% endif %}</span></li>
+        <li class="list__item"><span class="list__primary">Conservación de las revisiones obsoletas</span><span class="list__secondary">{% if document.conservacion_meses %}{{ document.conservacion_meses }} {{ 'mes' if document.conservacion_meses == 1 else 'meses' }}{% else %}Siempre{% endif %}</span></li>
     </ul>
     {% if not active %}
     <div class="card__body">
@@ -187,6 +189,7 @@
                     <th scope="col">Obsoleta desde</th>
                     <th scope="col">Resumen de cambios</th>
                     <th scope="col">Fichero</th>
+                    {% if may_see_drafts %}<th scope="col">Conservación y disposición</th>{% endif %}
                 </tr>
             </thead>
             <tbody>
@@ -200,7 +203,18 @@
                     <td class="date">{{ fecha(revision.effective_from) }}</td>
                     <td class="date">{{ fecha(revision.obsolete_from) }}</td>
                     <td>{{ revision.change_summary or '—' }}{% if revision.review_comment %}<br><span class="muted">Último rechazo: {{ revision.review_comment }}</span>{% endif %}</td>
-                    <td>{{ attachment_link(revision) }}</td>
+                    {% set disposition = dispositions.get(revision.id) %}
+                    <td>{% if disposition and disposition.metodo.name == 'destruida' and revision.attachment_path %}{{ revision.attachment_name }} <span class="muted">(destruido)</span>{% else %}{{ attachment_link(revision) }}{% endif %}</td>
+                    {% if may_see_drafts %}
+                    <td>
+                        {%- if disposition -%}
+                        {{ disposition.metodo.value }} · {{ fecha(disposition.fecha) }} · {{ personas.get(disposition.persona_id, '—') }}{% if disposition.nota %}<br><span class="muted">{{ disposition.nota }}</span>{% endif %}
+                        {%- elif revision.id in retention -%}
+                        Conservación hasta el {{ fecha(retention[revision.id]) }}
+                        {%- if retention[revision.id] <= today and may_dispose %} · <a href="{{ url_for('document.dispose_revision', document_id=document.id, revision_id=revision.id) }}">Registrar disposición</a>{% endif -%}
+                        {%- else -%}—{%- endif -%}
+                    </td>
+                    {% endif %}
                 </tr>
                 {% endfor %}
             </tbody>

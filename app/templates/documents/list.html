@@ -52,6 +52,13 @@
                 {% endfor %}
             </select></div>
         {% endif %}
+        <div class="field"><label for="origen">Origen</label>
+            <select name="origen" id="origen">
+                <option {% if not filters.origen %}selected {% endif %}value="">Todos</option>
+                {% for value, label in origins.items() %}
+                <option {% if filters.origen == value %}selected {% endif %}value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+            </select></div>
         <div class="field field--check"><label for="vencida">
             <input type="checkbox" name="vencida" id="vencida" value="1"{% if filters.vencida %} checked{% endif %}>
             Solo con la revisión periódica vencida</label></div>
@@ -70,6 +77,7 @@
                 <th scope="col">Código</th>
                 <th scope="col">Título</th>
                 <th scope="col">Categoría</th>
+                <th scope="col">Origen</th>
                 <th scope="col">Propietario</th>
                 <th scope="col">Revisión vigente</th>
                 <th scope="col">Próxima revisión</th>
@@ -84,6 +92,7 @@
                 <td class="mono">{{ document.code }}</td>
                 <td><a href="{{ url_for('document.view_document', document_id=document.id) }}">{{ document.title }}</a></td>
                 <td><span class="badge">{{ document.category.value }}</span></td>
+                <td>{% if document.origen_externo %}Externo · {{ document.emisor_externo }}{% else %}Interno{% endif %}</td>
                 <td>{{ owners.get(document.owner_id, '—') }}</td>
                 <td class="date">{% if vigente %}Rev. {{ vigente.numero }}{% if vigente.legacy_version %} (v{{ vigente.legacy_version }}){% endif %} · {{ fecha(vigente.effective_from) }}{% else %}—{% endif %}</td>
                 <td class="date{% if overdue %} date--overdue{% endif %}">{{ fecha(document.next_review_date) }}{% if overdue %} <span class="badge badge--danger">Vencida</span>{% endif %}</td>
@@ -102,5 +111,44 @@
 </div>
 {% else %}
     {{ empty_state('Ningún documento coincide con los filtros.' if applied else 'Todavía no hay documentos registrados.') }}
+{% endif %}
+
+{# 7.5.3: obsolete revisions whose retention has ended and that still wait for their disposition. #}
+{% if may_see_drafts %}
+<section aria-labelledby="retention-due">
+    <div class="section-header"><h2 id="retention-due">Revisiones con la conservación cumplida</h2></div>
+    {% if retention_due %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Código</th>
+                    <th scope="col">Título</th>
+                    <th scope="col">Rev.</th>
+                    <th scope="col">Obsoleta desde</th>
+                    <th scope="col">Conservación hasta</th>
+                    <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for due in retention_due %}
+                <tr>
+                    <td class="mono">{{ due.document.code }}</td>
+                    <td><a href="{{ url_for('document.view_document', document_id=due.document.id) }}">{{ due.document.title }}</a></td>
+                    <td class="mono">{{ due.revision.numero }}</td>
+                    <td class="date">{{ fecha(due.revision.obsolete_from) }}</td>
+                    <td class="date">{{ fecha(due.ends_on) }}</td>
+                    <td><div class="table__actions">
+                        {% if may_dispose %}<a class="btn btn--sm" href="{{ url_for('document.dispose_revision', document_id=due.document.id, revision_id=due.revision.id) }}">Registrar disposición</a>{% endif %}
+                    </div></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        {{ empty_state('Ninguna revisión obsoleta está pendiente de disposición.') }}
+    {% endif %}
+</section>
 {% endif %}
 {% endblock %}
