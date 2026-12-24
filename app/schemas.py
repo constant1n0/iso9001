@@ -61,6 +61,7 @@ class RecursoCapacitacionSchema(ma.SQLAlchemyAutoSchema):
 class ProcesoOperacionSchema(ma.SQLAlchemyAutoSchema):
     responsable_id = ma.auto_field()
     relacionados = fields.Method("_related_ids", dump_only=True)
+    control_proveedor = fields.Method("_provider_control", dump_only=True)
 
     class Meta:
         model = ProcesoOperacion
@@ -69,6 +70,10 @@ class ProcesoOperacionSchema(ma.SQLAlchemyAutoSchema):
     def _related_ids(self, process: ProcesoOperacion) -> list[int]:
         """Ids of the processes related to ``process``, ascending."""
         return process_operations.related_ids(object_session(process), process.id_proceso)
+
+    def _provider_control(self, process: ProcesoOperacion) -> bool:
+        """Derived flag (D17): true when at least one provider cites the process."""
+        return bool(process_operations.provider_ids(object_session(process), process.id_proceso))
 
 # Esquema para Auditorías e Indicadores
 class AuditoriaIndicadorSchema(ma.SQLAlchemyAutoSchema):

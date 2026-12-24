@@ -18,6 +18,7 @@
 {% from "_partials/ui.html" import page_header, action_form, delete_form, empty_state %}
 {% from "no_conformidades/_macros.html" import estado_badge, accion_badge, cancel_form %}
 {% from "cambios/_citing.html" import cambios_card %}
+{% from "mejoras/_proponer.html" import boton as proponer_boton with context %}
 {% from "no_conformidades/_vinculos.html" import vinculos_card %}
 {% set nc = no_conformidad %}
 {% block title %}No conformidad n.º {{ nc.id }}{% endblock %}
@@ -31,6 +32,7 @@
     {% if puede_reabrir %}
         {{ action_form(url_for('no_conformidad.reabrir_no_conformidad', id=nc.id), 'Reabrir', '¿Reabrir esta no conformidad?') }}
     {% endif %}
+    {% if proponer_mejora %}{{ proponer_boton('no_conformidad_id', nc.id) }}{% endif %}
 {% endcall %}
 
 <article class="card">

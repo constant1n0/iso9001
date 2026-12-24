@@ -99,6 +99,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import (
+    VerificacionProveedor,
     AccionCorrectiva, CambioSGC, EstadoNoConformidad, GravedadNoConformidad, HallazgoAuditoria,
     NoConformidad, OrigenNoConformidad, ProcesoOperacion, Proveedor, ResultadoVerificacion,
     RoleEnum, TratamientoSalidaNoConforme, KnowledgeItem, Mejora, Reclamacion,
@@ -176,7 +177,7 @@ REFERENCES = (
     Reclamacion.no_conformidad_id, ProductionControlRecord.nonconformity_id,
     ProductionPreservationRecord.nonconformity_id, PropertyIncident.nonconformity_id,
     PostDeliveryActivity.nonconformity_id, MantenimientoInfraestructura.no_conformidad_id,
-    EjecucionControl.no_conformidad_id,
+    EjecucionControl.no_conformidad_id, VerificacionProveedor.no_conformidad_id,
 )
 
 

@@ -50,7 +50,7 @@
             {% call item('Decidido por') %}{% if p.decidido_por_id in personas %}<a href="{{ url_for('people.show_person', person_id=p.decidido_por_id) }}">{{ personas[p.decidido_por_id] }}</a>{% else %}—{% endif %}{% endcall %}
             {% call item('Motivo') %}{{ p.motivo_estado or '—' }}{% endcall %}
         </ul>
-        <p class="card__body muted">El registro de auditoría guarda las decisiones anteriores.</p>
+        <p class="card__body muted">Más abajo, el historial de todas las decisiones.</p>
     </article>
     <article class="card">
         <header class="card__header"><h2 class="card__title" id="desempeno">Desempeño</h2><span class="card__meta">9.1.3 f</span></header>
@@ -189,6 +189,91 @@
     </div>
     {% else %}
         {{ empty_state('Sin evaluaciones todavía.') }}
+    {% endif %}
+</section>
+
+<section aria-labelledby="verificaciones">
+    <div class="section-header">
+        <h2 id="verificaciones">Verificaciones del suministro</h2><span class="card__meta">8.4.2 d</span>
+        {% if can('create', 'external_providers') %}
+        <a class="btn btn--primary btn--sm" href="{{ url_for('proveedor.new_verification', provider_id=p.id) }}">+ Nueva verificación</a>
+        {% endif %}
+    </div>
+    {% if verificaciones %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Qué se verificó</th>
+                    <th scope="col">Método</th>
+                    <th scope="col">Resultado</th>
+                    <th scope="col">Verificado por</th>
+                    <th scope="col">No conformidad</th>
+                    <th scope="col">Comentario</th>
+                    <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for verificacion in verificaciones %}
+                <tr id="verificacion-{{ verificacion.id }}">
+                    <td class="date">{{ dia(verificacion.fecha) }}</td>
+                    <td>{{ verificacion.descripcion }}</td>
+                    <td>{{ verificacion.metodo.value }}</td>
+                    <td><span class="badge {{ 'badge--ok' if verificacion.resultado.name == 'conforme' else 'badge--danger' }}">{{ verificacion.resultado.value }}</span></td>
+                    <td>{{ personas.get(verificacion.verificador_id, '—') }}</td>
+                    <td>{% if verificacion.no_conformidad_id and can('read', 'nonconformities') %}<a href="{{ url_for('no_conformidad.ver_no_conformidad', id=verificacion.no_conformidad_id) }}">N.º {{ verificacion.no_conformidad_id }}</a>{% else %}—{% endif %}</td>
+                    <td>{{ verificacion.comentario or '—' }}</td>
+                    <td>
+                        <div class="table__actions">
+                            {% if can('update', 'external_providers') %}
+                            <a class="btn btn--sm" href="{{ url_for('proveedor.edit_verification', provider_id=p.id, verification_id=verificacion.id) }}">Editar</a>
+                            {% endif %}
+                            {% if can('delete', 'external_providers') %}
+                            {{ delete_form(url_for('proveedor.delete_verification', provider_id=p.id, verification_id=verificacion.id), '¿Eliminar la verificación?') }}
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        {{ empty_state('Sin verificaciones todavía.') }}
+    {% endif %}
+</section>
+
+<section aria-labelledby="historial-estados">
+    <div class="section-header"><h2 id="historial-estados">Historial de decisiones</h2></div>
+    {% if historial %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Estado anterior</th>
+                    <th scope="col">Nuevo estado</th>
+                    <th scope="col">Decidido por</th>
+                    <th scope="col">Motivo</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for linea in historial %}
+                <tr>
+                    <td class="date">{{ dia(linea.fecha) }}</td>
+                    <td>{{ estado_badge(linea.estado_anterior) }}</td>
+                    <td>{{ estado_badge(linea.estado_nuevo) }}</td>
+                    <td>{{ personas.get(linea.persona_id, linea.autor) }}</td>
+                    <td>{{ linea.motivo or '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="muted">Las decisiones anteriores a este historial solo constan en el registro de auditoría.</p>
+    {% else %}
+        {{ empty_state('Sin decisiones todavía.') }}
     {% endif %}
 </section>
 {% endblock %}

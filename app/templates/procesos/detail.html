@@ -46,7 +46,7 @@
         <ul class="list">
             {% call item('Tipo') %}{{ proceso.tipo.value if proceso.tipo else 'Sin indicar' }}{% endcall %}
             {% call item('Responsable') %}{% if responsable %}<a href="{{ url_for('people.show_person', person_id=proceso.responsable_id) }}">{{ responsable }}</a>{% else %}Sin indicar{% endif %}{% endcall %}
-            {% call item('Control de proveedores externos') %}{{ 'Sí' if proceso.control_proveedor else 'No' }}{% endcall %}
+            {% call item('Control de proveedores externos') %}{% if proveedores %}Sí · <a href="{{ url_for('proveedor.list_providers', proceso_id=proceso.id_proceso) }}">{{ proveedores | length }} {{ 'proveedor' if proveedores | length == 1 else 'proveedores' }}</a>{% else %}No{% endif %}{% if proceso.control_proveedor and not proveedores %} <span class="muted">(marca heredada: sí)</span>{% endif %}{% endcall %}
         </ul>
     </article>
     <article class="card">

@@ -16,6 +16,7 @@
  -->
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, action_form, delete_form, empty_state %}
+{% from "mejoras/_proponer.html" import boton as proponer_boton with context %}
 {% from "objetivos_calidad/_macros.html" import estado_badge, meta, valor, cumple_badge, vencida_badge %}
 {% set tendencias = {'sube': 'Sube', 'baja': 'Baja', 'estable': 'Estable'} %}
 {% block title %}{{ objetivo.titulo }}{% endblock %}
@@ -28,6 +29,7 @@
     {{ action_form(url_for('objetivo_calidad.change_state', objective_id=objetivo.id, estado=estado), etiqueta, aviso) }}
     {% endfor %}
     {% endif %}
+    {% if proponer_mejora %}{{ proponer_boton('objetivo_id', objetivo.id) }}{% endif %}
     {% if not mediciones and not acciones and can('delete', 'quality_objectives') %}
     {{ delete_form(url_for('objetivo_calidad.delete_objective', objective_id=objetivo.id), '¿Eliminar el objetivo «' ~ objetivo.titulo ~ '»?') }}
     {% endif %}

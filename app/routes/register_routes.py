@@ -27,26 +27,25 @@ these records, so every one can be deleted.
 
 - Training resources are listed by resource, ignoring case, and filtered by type and status
   (D15 of ``quality-hardening``; an unknown filter value shows every resource).
-- Audit indicators are listed newest first. Their list says the register is
-  legacy: new process indicators belong in quality objectives. The stored audit
-  date has a time and the form takes a day, so a new indicator gets midnight
-  and an edit keeping the day keeps the stored time.
+- Audit indicators are listed newest first and are read-only history (D19 of
+  ``quality-hardening``): the list says new indicators belong in quality objectives, the
+  create and edit paths flash why they refuse and go back to the list, and only the delete
+  stays (administrators, with a reason).
 
 A service ``ValidationError`` or ``Conflict`` is rolled back and flashed on the
 re-rendered form, which keeps what was typed.
 """
 
-from datetime import datetime, time
+from datetime import datetime
 from typing import Any
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask.typing import ResponseReturnValue
 from flask_login import login_required
 
-from ..audit_notifications import local_today
 from ..extensions import db
-from ..forms import IndicadorAuditoriaForm, RecursoCapacitacionForm, person_choices
-from ..models import AuditoriaIndicador, EstadoRecursoCapacitacion, TipoRecursoCapacitacion
+from ..forms import RecursoCapacitacionForm, person_choices
+from ..models import EstadoRecursoCapacitacion, TipoRecursoCapacitacion
 from ..services import audit_indicators, people, training_resources
 from ..utils.permissions import require_permission
 from ..utils.web_actor import current_actor
@@ -59,7 +58,6 @@ indicators_bp = Blueprint('indicador_auditoria', __name__, url_prefix='/indicado
 RESOURCES, INDICATORS = 'training_resources', 'audit_indicators'
 RESOURCE_FIELDS = ('recurso_necesario', 'capacitacion_personal', 'descripcion_documentacion',
                    'tipo', 'responsable_id', 'estado')
-INDICATOR_TEXTS = ('area_auditoria', 'resultado', 'accion_correctiva', 'indicador_desempeno')
 
 
 # -- training resources ----------------------------------------------------------------
@@ -153,17 +151,6 @@ def _indicator_page(indicator_id: int) -> ResponseReturnValue:
     return redirect(url_for('indicador_auditoria.show_indicator', indicator_id=indicator_id))
 
 
-def _indicator_data(form: IndicadorAuditoriaForm,
-                    stored: AuditoriaIndicador | None = None) -> dict[str, Any]:
-    """The service payload: the texts and, unless the stored day is kept, the day at midnight."""
-    data = form_data(form, INDICATOR_TEXTS)
-    day = form.fecha_auditoria.data
-    kept = getattr(stored, 'fecha_auditoria', None)
-    if kept is None or kept.date() != day:
-        data['fecha_auditoria'] = datetime.combine(day, time())
-    return data
-
-
 @indicators_bp.route('/', methods=['GET'])
 @login_required
 @require_permission('read', INDICATORS)
@@ -183,32 +170,27 @@ def show_indicator(indicator_id: int) -> ResponseReturnValue:
     return render_template('indicadores_auditoria/detail.html', indicador=indicador)
 
 
+def _legacy_indicators() -> ResponseReturnValue:
+    """Creating and editing are refused (D19): say why and go back to the list."""
+    flash(audit_indicators.READ_ONLY, 'warning')
+    return redirect(url_for('indicador_auditoria.list_indicators'))
+
+
 @indicators_bp.route('/nuevo', methods=['GET', 'POST'])
 @login_required
 @require_permission('create', INDICATORS)
 def new_indicator() -> ResponseReturnValue:
-    form = IndicadorAuditoriaForm()
-    if request.method == 'GET':
-        form.fecha_auditoria.data = local_today()
-    if form.validate_on_submit() and (created := saved(lambda: audit_indicators.create(
-            db.session, current_actor(), _indicator_data(form)))):
-        flash('Indicador de auditoría creado.', 'success')
-        return _indicator_page(created.id_auditoria)
-    return render_template('indicadores_auditoria/form.html', form=form, indicador=None)
+    """Refused: the register is read-only history; new indicators are quality objectives."""
+    return _legacy_indicators()
 
 
 @indicators_bp.route('/<int:indicator_id>/editar', methods=['GET', 'POST'])
 @login_required
 @require_permission('update', INDICATORS)
 def edit_indicator(indicator_id: int) -> ResponseReturnValue:
-    actor = current_actor()
-    indicador = audit_indicators.get(db.session, actor, indicator_id)
-    form = IndicadorAuditoriaForm(obj=indicador)
-    if form.validate_on_submit() and saved(lambda: audit_indicators.update(
-            db.session, actor, indicator_id, _indicator_data(form, indicador))):
-        flash('Indicador de auditoría actualizado.', 'success')
-        return _indicator_page(indicator_id)
-    return render_template('indicadores_auditoria/form.html', form=form, indicador=indicador)
+    """Refused like ``new_indicator``; an unknown entry is still a 404."""
+    audit_indicators.get(db.session, current_actor(), indicator_id)
+    return _legacy_indicators()
 
 
 @indicators_bp.route('/<int:indicator_id>/eliminar', methods=['POST'])

@@ -71,7 +71,7 @@ from ..forms import (
 from ..models import (
     AccionObjetivo, EstadoObjetivo, MedicionObjetivo, ObjetivoCalidad, ProcesoOperacion,
 )
-from ..services import crud, people, process_operations, risks
+from ..services import crud, improvements, people, process_operations, risks
 from ..services import quality_objectives as qo
 from ..services.actor import Actor
 from ..services.errors import NotFound
@@ -190,6 +190,7 @@ def show_objective(objective_id: int) -> ResponseReturnValue:
         cumple=cumple,
         resumen=qo.summary(objetivo, mediciones, today=local_today()),
         activo=activo,
+        proponer_mejora=improvements.may_propose(actor, 'objetivo_id', objetivo),
         transiciones=CLOSE_STATES if activo else REOPEN,
         proceso=_process_name(actor, objetivo.proceso_id),
         personas=people.names(db.session, actor, (

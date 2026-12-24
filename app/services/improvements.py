@@ -18,6 +18,15 @@
 All roles may create and edit under the existing open-register policy. Only
 transitions write lifecycle columns. Dates come from the adapter; writes lock
 the record, validate before mutation, stamp and audit, flush, and never commit.
+
+Decision D18 of ``quality-hardening``: ``propose`` creates, in one step, the improvement linked to
+one of its source records (``MEJORA_LINKS``): the description is the source's own text, the origin
+and the link are set, the identification date is ``today`` and the owner is the acting user's person
+when there is one and it is active. It needs the create grant of improvements and the read grant of
+the source, and refuses a source in a state where an improvement makes no sense (``CLOSED_SOURCES``:
+cancelled nonconformities, review actions and objectives, discarded opportunities); ``may_propose``
+tells the screens. ``trend`` and ``trend_of`` count the improvements implemented by year and
+quarter with their reviewed effectiveness (``trend_of`` is the part the management review uses).
 """
 
 from __future__ import annotations
@@ -27,13 +36,14 @@ from datetime import date, datetime
 from functools import partial
 from typing import Any
 
-from sqlalchemy import false, select
+from sqlalchemy import Integer, case, cast, false, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import (
-    MEJORA_LINKS, AccionRevision, EficaciaMejora, EstadoMejora, HallazgoAuditoria,
-    Mejora, NoConformidad, ObjetivoCalidad, Oportunidad, OrigenMejora,
+    MEJORA_LINKS, AccionRevision, EficaciaMejora, EstadoAccionRevision, EstadoMejora,
+    EstadoNoConformidad, EstadoObjetivo, EstadoOportunidad, HallazgoAuditoria, Mejora,
+    NoConformidad, ObjetivoCalidad, Oportunidad, OrigenMejora, Person,
 )
 from . import audit, crud, fields, people, policy
 from .actor import Actor
@@ -51,6 +61,15 @@ _LINK_TARGETS = {
     'oportunidad_id': (Oportunidad, 'ninguna oportunidad'),
     'objetivo_id': (ObjetivoCalidad, 'ningún objetivo de calidad'),
 }
+# D18: the states of a source in which no improvement is proposed from it, by link column.
+CLOSED_SOURCES = {
+    'no_conformidad_id': (EstadoNoConformidad.cancelada,),
+    'accion_revision_id': (EstadoAccionRevision.cancelada,),
+    'oportunidad_id': (EstadoOportunidad.descartada,),
+    'objetivo_id': (EstadoObjetivo.cancelado,),
+}
+SOURCE_CLOSED = 'No se propone una mejora a partir de un registro en estado «{estado}».'
+NOT_A_SOURCE = 'El origen «{column}» no admite proponer una mejora.'
 SPEC = crud.Spec(
     model=Mejora,
     resource=RESOURCE,
@@ -136,6 +155,101 @@ def update(session: Session, actor: Actor, record_id: int, data: Mapping[str, An
     found = _locked(session, record_id)
     _check(session, data, found, _today(today))
     return crud.update(SPEC, session, actor, record_id, data)
+
+
+def _sources() -> dict[str, tuple[Any, str]]:
+    """The loader (it checks the read grant) and the text field of each source, by column."""
+    from . import audit_findings, management_reviews, nonconformities, quality_objectives, risks
+
+    return {
+        'no_conformidad_id': (nonconformities.get, 'descripcion'),
+        'hallazgo_id': (audit_findings.get, 'descripcion'),
+        'accion_revision_id': (management_reviews.actions.get, 'descripcion'),
+        'oportunidad_id': (risks.opportunities.get, 'titulo'),
+        'objetivo_id': (quality_objectives.objectives.get, 'titulo'),
+    }
+
+
+def may_propose(actor: Actor, column: str, source: Any) -> bool:
+    """Whether ``actor`` may propose an improvement from ``source`` (a record of ``column``)."""
+    return (column in MEJORA_LINKS and policy.can(actor, Action.CREATE, RESOURCE)
+            and getattr(source, 'estado', None) not in CLOSED_SOURCES.get(column, ()))
+
+
+def propose(session: Session, actor: Actor, column: str, source_id: int, *,
+            today: date) -> Mejora:
+    """Create the improvement that cites a source record, prefilled from it (D18).
+
+    Raises:
+        PermissionDenied: Without the create grant of improvements or the read grant of the source.
+        NotFound: Unknown source.
+        ValidationError: ``column`` is not a source, or the source is cancelled or discarded.
+    """
+    policy.require(actor, Action.CREATE, RESOURCE)
+    if column not in MEJORA_LINKS:
+        raise ValidationError(NOT_A_SOURCE.format(column=column))
+    load, text = _sources()[column]
+    source = load(session, actor, source_id)
+    if not may_propose(actor, column, source):
+        raise ValidationError(SOURCE_CLOSED.format(estado=source.estado.value.lower()))
+    data: dict[str, Any] = {
+        'descripcion': getattr(source, text), 'origen': MEJORA_LINKS[column][0],
+        column: source.id, 'fecha_identificacion': _today(today)}
+    owner = people.of_user(session, actor.user_id)
+    person = session.get(Person, owner) if owner is not None else None
+    if person is not None and person.activo:
+        data['responsable_id'] = person.id
+    return create(session, actor, data, today=today)
+
+
+def trend(session: Session, actor: Actor) -> dict[str, list[dict[str, Any]]]:
+    """The effectiveness trend of every implemented improvement (read grant); see ``trend_of``."""
+    policy.require(actor, Action.READ, RESOURCE)
+    return trend_of(session)
+
+
+def trend_of(session: Session, *, until: date | None = None,
+             quarters: int | None = None) -> dict[str, list[dict[str, Any]]]:
+    """Implemented improvements by quarter and year, from the day each was implemented.
+
+    ``trimestres`` and ``anios`` (ascending) count ``implantadas``, the ``eficaces`` and
+    ``no_eficaces`` reviews, the ``pendientes`` of review (still ``implantada``) and the
+    ``tasa_eficacia``: the percentage of effective ones among the reviewed, one decimal, ``None``
+    without reviews. ``until`` leaves out later implementations and ``quarters`` keeps only the
+    last quarters. Counted in the database by month and folded into quarters here (SQLite has no
+    quarter to extract). No policy check: for the management review.
+    """
+    day = Mejora.fecha_implementacion
+    year, month = (cast(func.extract(part, day), Integer) for part in ('year', 'month'))
+    query = (select(
+        year, month, func.count(),
+        func.sum(case((Mejora.eficacia == EficaciaMejora.eficaz, 1), else_=0)),
+        func.sum(case((Mejora.eficacia == EficaciaMejora.no_eficaz, 1), else_=0)),
+        func.sum(case((Mejora.estado == EstadoMejora.implantada, 1), else_=0)))
+        .where(day.is_not(None)).group_by(year, month))
+    if until is not None:
+        query = query.where(day <= until)
+    by_quarter: dict[tuple[int, int], list[int]] = {}
+    for y, m, total, effective, ineffective, pending in session.execute(query):
+        figures = by_quarter.setdefault((y, (m - 1) // 3 + 1), [0, 0, 0, 0])
+        for position, value in enumerate((total, effective, ineffective, pending)):
+            figures[position] += int(value or 0)
+    keys = sorted(by_quarter)[-quarters:] if quarters else sorted(by_quarter)
+    by_year: dict[int, list[int]] = {}
+    for y, q in keys:
+        yearly = by_year.setdefault(y, [0, 0, 0, 0])
+        for position, value in enumerate(by_quarter[(y, q)]):
+            yearly[position] += value
+
+    def row(figures: list[int], **period: int) -> dict[str, Any]:
+        total, effective, ineffective, pending = figures
+        reviewed = effective + ineffective
+        return {**period, 'implantadas': total, 'eficaces': effective,
+                'no_eficaces': ineffective, 'pendientes': pending,
+                'tasa_eficacia': round(100 * effective / reviewed, 1) if reviewed else None}
+
+    return {'trimestres': [row(by_quarter[key], anio=key[0], trimestre=key[1]) for key in keys],
+            'anios': [row(by_year[y], anio=y) for y in sorted(by_year)]}
 
 
 def _conditions(estado: EstadoMejora | str | None = None,

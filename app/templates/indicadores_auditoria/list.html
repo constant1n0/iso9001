@@ -19,12 +19,8 @@
 {% block title %}Indicadores de auditoría{% endblock %}
 {% block crumb %}Calidad · Indicadores de auditoría{% endblock %}
 {% block content %}
-{% call page_header('Cláusula 9.1 · Seguimiento y medición', 'Indicadores de auditoría') %}
-    {% if can('create', 'audit_indicators') %}
-    <a class="btn btn--primary" href="{{ url_for('indicador_auditoria.new_indicator') }}">+ Nuevo indicador</a>
-    {% endif %}
-{% endcall %}
-<p class="muted" id="heredado">Registro heredado: los indicadores nuevos de los procesos se registran como <a href="{{ url_for('objetivo_calidad.list_objectives') }}">objetivos de la calidad</a>.</p>
+{{ page_header('Cláusula 9.1 · Seguimiento y medición', 'Indicadores de auditoría') }}
+<p class="muted" id="heredado">Histórico de solo lectura: ya no se registran ni se editan indicadores aquí. Los indicadores nuevos se registran como <a href="{{ url_for('objetivo_calidad.list_objectives') }}">objetivos de calidad</a>, con sus mediciones.</p>
 
 {% if indicadores %}
 <div class="table-wrap">
@@ -35,7 +31,6 @@
                 <th scope="col">Área auditada</th>
                 <th scope="col">Resultado</th>
                 <th scope="col">Indicador de desempeño</th>
-                <th scope="col"><span class="visually-hidden">Acciones</span></th>
             </tr>
         </thead>
         <tbody>
@@ -45,13 +40,6 @@
                 <td><a href="{{ url_for('indicador_auditoria.show_indicator', indicator_id=indicador.id_auditoria) }}">{{ indicador.area_auditoria }}</a></td>
                 <td>{{ indicador.resultado | truncate(80) if indicador.resultado else '—' }}</td>
                 <td>{{ indicador.indicador_desempeno | truncate(80) if indicador.indicador_desempeno else '—' }}</td>
-                <td>
-                    <div class="table__actions">
-                        {% if can('update', 'audit_indicators') %}
-                        <a class="btn btn--sm" href="{{ url_for('indicador_auditoria.edit_indicator', indicator_id=indicador.id_auditoria) }}">Editar</a>
-                        {% endif %}
-                    </div>
-                </td>
             </tr>
             {% endfor %}
         </tbody>

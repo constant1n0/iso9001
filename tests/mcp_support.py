@@ -131,6 +131,9 @@ SEEDS = {
     # The first version of the scope needs its statement; later ones copy the current one.
     "alcances_sgc": {"declaracion": "Fabricación de envases metálicos"},
     # Cites the provider and the person seeded above (both id 1), on a past date.
+    "verificaciones_proveedor": {"proveedor_id": 1, "fecha": "2026-10-01", "descripcion": "Lote 1",
+                                 "metodo": "inspeccion", "resultado": "conforme",
+                                 "verificador_id": 1},
     "evaluaciones_proveedor": {"proveedor_id": 1, "fecha": "2026-10-01", "evaluador_id": 1,
                                "calidad": 4, "plazo": 4, "servicio": 3, "documentacion": 5},
     # Owned by the person seeded above (id 1), proposed on a past date.
@@ -333,7 +336,7 @@ class McpDbCase(unittest.IsolatedAsyncioTestCase):
             self.seed("objetivos_calidad")
         if slug == "acciones_revision" and db.session.get(RevisionDireccion, 1) is None:
             self.seed("revisiones_direccion")
-        if slug == "evaluaciones_proveedor":
+        if slug in ("evaluaciones_proveedor", "verificaciones_proveedor"):
             if db.session.get(Person, 1) is None:
                 self.seed("personas")
             if db.session.get(Proveedor, 1) is None:

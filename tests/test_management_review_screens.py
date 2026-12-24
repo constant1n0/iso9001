@@ -749,7 +749,8 @@ class CsrfTestCase(ReviewScreensBase):
         page = _PostForms()
         page.feed(self.html(f"{BASE}/{rid}"))
         actions = {form["action"]: form for form in page.forms}
-        self.assertEqual({f"{BASE}/{rid}/celebrar", f"{BASE}/{rid}/acciones/{aid}/eliminar"},
+        self.assertEqual({f"{BASE}/{rid}/celebrar", f"{BASE}/{rid}/acciones/{aid}/eliminar",
+                          f"/mejoras/proponer/accion_revision_id/{aid}"},  # D18
                          set(actions))
         for action, form in actions.items():
             with self.subTest(action=action):

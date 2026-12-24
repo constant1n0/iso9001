@@ -19,8 +19,11 @@ A process has a unique name (a duplicate raises ``Conflict``), a type
 (``TipoProceso`` by name; blank or ``None`` means none, as on rows that predate
 it), an owner (``responsable_id``, checked by ``people.check_reference``), its
 inputs, outputs, resources, operating criteria (``criterio_calidad``) and
-acceptance criteria, the legacy supplier flag and nonconformity text, and the
-processes it interacts with (decision PR1 of ``process-role-registers``).
+acceptance criteria, the nonconformity text, and the processes it interacts with (decision PR1
+of ``process-role-registers``). The legacy flag ``control_proveedor`` is no longer written
+(decision D17 of ``quality-hardening``): a process is under external provider control when at
+least one provider cites it (``provider_ids``, from ``proveedor_procesos``); the column keeps the
+value stored before.
 
 Decision D11 of ``quality-hardening`` adds the documented information a process cites
 (``documentos``, a list of document ids that replaces the current ones) and the sequence
@@ -117,7 +120,6 @@ SPEC = crud.Spec(
         crud.Field("recursos", _TEXT),
         crud.Field("criterio_calidad", _TEXT),
         crud.Field("criterios_aceptacion", _TEXT),
-        crud.Field("control_proveedor", fields.boolean),
         crud.Field("no_conformidad", _TEXT),
     ),
     order_by=(ProcesoOperacion.id_proceso,),
@@ -242,6 +244,17 @@ def sequence_ids(session: Session, process_id: int) -> tuple[list[int], list[int
                 pairs.siguiente_id == process_id))),
             sorted(session.scalars(select(pairs.siguiente_id).where(
                 pairs.proceso_id == process_id))))
+
+
+def provider_ids(session: Session, process_id: int) -> list[int]:
+    """Ids of the external providers that cite ``process_id``, ascending (decision D17).
+
+    A process is under provider control (clause 8.4) when this is not empty. No policy check:
+    for adapters that already read the process.
+    """
+    links = proveedor_procesos.c
+    return sorted(session.scalars(select(links.proveedor_id).where(
+        links.proceso_id == process_id)))
 
 
 def sequence(session: Session, actor: Actor, process_id: int) -> Sequence:

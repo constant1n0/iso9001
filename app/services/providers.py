@@ -67,6 +67,19 @@ changed), the provider takes the new one, and keeps its own when none remains.
 A write that leaves that date alone keeps one edited on the provider. Filters:
 ``proveedor_id``, ``evaluador_id``; the latest first.
 
+Verifications (``verifications``, clause 8.4.2 d, decision D17 of ``quality-hardening``) record
+what was verified of the products or services a provider supplied: the day (never after
+``today``), what was verified, the method (``MetodoVerificacionProveedor``), the result
+(``conforme`` or ``no_conforme``), the person who verified it (active when newly chosen), the
+nonconformity it raised (optional, an existing one; writing the field needs the read grant of
+nonconformities, ``LINKS_NEED_READ``) and a comment. A verification never moves to another
+provider, any provider takes them, a blocked one too, and a provider with verifications is never
+deleted. Each decision on a provider's state (``approve``, ``condition``, ``block``) adds an
+immutable ``HistorialEstadoProveedor`` line (``status_history``) with the day, the deciding person
+(and the actor's label), the previous and the new state and the reason; providers decided before
+this had no history and get none. Deleting a provider removes its lines, which its delete audit row
+keeps as ``historial_estados``.
+
 ``latest_evaluation``, ``average_score``, ``average_of``, ``performance``,
 ``performances`` and ``attention`` read what EP-2's pages and dashboard and EP-3's
 PDF show; ``overdue`` is the overdue condition the management review applies on
@@ -91,8 +104,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import (
-    EVALUATION_SCORES, EstadoProveedor, EvaluacionProveedor, NoConformidad, ProcesoOperacion,
-    Proveedor, ResultadoEvaluacion, RoleEnum, TipoSuministro,
+    EVALUATION_SCORES, EstadoProveedor, EvaluacionProveedor, HistorialEstadoProveedor,
+    MetodoVerificacionProveedor, NoConformidad, ProcesoOperacion, Proveedor, ResultadoEvaluacion,
+    ResultadoVerificacionProveedor, RoleEnum, TipoSuministro, VerificacionProveedor,
 )
 from . import audit, crud, fields, nonconformities, people, policy
 from .actor import Actor
@@ -137,6 +151,16 @@ UNKNOWN_PROVIDER = "El campo «proveedor_id» no corresponde a ningún proveedor
 PROVIDER_FIXED = "Una evaluación no puede cambiar de proveedor."
 EVALUATED_IN_FUTURE = "La fecha de la evaluación no puede ser futura."
 NEXT_NOT_AFTER = "La próxima evaluación debe ser posterior a la fecha de la evaluación."
+VERIFICATION_NOT_FOUND = "Verificación de proveedor no encontrada."
+VERIFICATION_PROVIDER_FIXED = "Una verificación no puede cambiar de proveedor."
+VERIFIED_IN_FUTURE = "La fecha de la verificación no puede ser futura."
+UNKNOWN_NONCONFORMITY = (
+    "El campo «no_conformidad_id» no corresponde a ninguna no conformidad.")
+LINKS_NEED_READ = (
+    "Sin permiso para leer no conformidades no se puede indicar el campo «no_conformidad_id»; "
+    "omítelo para conservar el vínculo actual.")
+HAS_VERIFICATIONS = (
+    "No se puede eliminar un proveedor que tiene verificaciones; bloquéalo en su lugar.")
 BAD_FILTER = "El filtro «{key}» no admite ese valor."
 BAD_FLAG = "El filtro «{key}» debe ser verdadero o falso."
 
@@ -229,8 +253,42 @@ EVALUATION_SPEC = crud.Spec(
     order_by=(EvaluacionProveedor.fecha.desc(), EvaluacionProveedor.id.desc()),
 )
 
+
+
+def _check_nonconformity(session: Session, key: str, value: int | None,
+                         current: int | None = None) -> None:
+    """A newly chosen nonconformity must exist (the link follows its read grant elsewhere)."""
+    if value is None or value == current:
+        return
+    if not people.is_db_id(value) or session.get(NoConformidad, value) is None:
+        raise ValidationError(UNKNOWN_NONCONFORMITY)
+
+
+VERIFICATION_SPEC = crud.Spec(
+    model=VerificacionProveedor,
+    resource=RESOURCE,
+    not_found=VERIFICATION_NOT_FOUND,
+    fields=(
+        crud.Field("proveedor_id", partial(fields.integer, required=True), required=True),
+        crud.Field("fecha", fields.required_date, required=True),
+        crud.Field("descripcion", partial(fields.text, required=True, strip=False),
+                   required=True),
+        crud.Field("metodo", partial(fields.enum_member, enum_cls=MetodoVerificacionProveedor),
+                   required=True),
+        crud.Field("resultado",
+                   partial(fields.enum_member, enum_cls=ResultadoVerificacionProveedor),
+                   required=True),
+        crud.Field("verificador_id", partial(fields.integer, required=True), required=True,
+                   check=people.check_reference),
+        crud.Field("no_conformidad_id", fields.integer, check=_check_nonconformity),
+        crud.Field("comentario", _TEXT),
+    ),
+    # The latest first.
+    order_by=(VerificacionProveedor.fecha.desc(), VerificacionProveedor.id.desc()),
+)
+
 _FIELDS = {spec.model: {f.name: f for f in spec.fields}
-           for spec in (PROVIDER_SPEC, EVALUATION_SPEC)}
+           for spec in (PROVIDER_SPEC, EVALUATION_SPEC, VERIFICATION_SPEC)}
 
 
 # -- scores and results (decision EP3) -------------------------------------------------
@@ -348,9 +406,15 @@ def _delete_provider(session: Session, actor: Actor, record_id: int) -> None:
     found = _locked(session, Proveedor, record_id, PROVIDER_NOT_FOUND)
     if _has_evaluations(session, found.id):
         raise Conflict(HAS_EVALUATIONS)
+    if _has_verifications(session, found.id):
+        raise Conflict(HAS_VERIFICATIONS)
     if _has_nonconformities(session, found.id):
         raise Conflict(HAS_NONCONFORMITIES)
-    audit.record(session, actor, "delete", found, before=_snapshot(found))
+    history = [audit.snapshot(line) for line in status_history(session, found.id)]
+    audit.record(session, actor, "delete", found, before=_snapshot(found) | (
+        {"historial_estados": history} if history else {}))
+    table = HistorialEstadoProveedor.__table__
+    session.execute(table.delete().where(table.c.proveedor_id == found.id))  # lines never change
     session.delete(found)  # its ``proveedor_procesos`` rows go with it
     try:
         session.flush()
@@ -512,6 +576,7 @@ def _decide(session: Session, actor: Actor, provider_id: int, estado: EstadoProv
         raise ValidationError(ALREADY_IN_STATE.format(estado=estado.value.lower()))
     decider = people.of_user(session, actor.user_id)  # queries: before any change
     before = _snapshot(found)
+    previous = found.estado
     found.estado = estado
     found.fecha_estado = today
     found.decidido_por_id = decider
@@ -519,7 +584,24 @@ def _decide(session: Session, actor: Actor, provider_id: int, estado: EstadoProv
     stamp_updated(found, actor)
     audit.record(session, actor, "update", found, before=before, after=_snapshot(found))
     _flush(session, DECISION_CONFLICT)
+    line = HistorialEstadoProveedor(
+        proveedor_id=found.id, fecha=today, persona_id=decider, autor=actor.label[:150],
+        estado_anterior=previous, estado_nuevo=estado, motivo=reason or None)
+    stamp_created(line, actor)
+    session.add(line)
+    audit.record(session, actor, "create", line)
     return found
+
+
+def status_history(session: Session, provider_id: int) -> list[HistorialEstadoProveedor]:
+    """The decisions on a provider's state, the newest first.
+
+    No policy check: for adapters that already read the provider.
+    """
+    return list(session.scalars(
+        select(HistorialEstadoProveedor)
+        .where(HistorialEstadoProveedor.proveedor_id == provider_id)
+        .order_by(HistorialEstadoProveedor.id.desc())))
 
 
 # -- evaluations -----------------------------------------------------------------------
@@ -645,6 +727,72 @@ def _evaluation_conditions(proveedor_id: int | None = None,
     return where
 
 
+# -- verifications (clause 8.4.2 d, decision D17) -----------------------------------------
+
+
+def _create_verification(session: Session, actor: Actor, data: Mapping[str, Any], *,
+                         today: date) -> VerificacionProveedor:
+    """Record a verification of an existing provider; the day is never after ``today``."""
+    policy.require(actor, Action.CREATE, RESOURCE)
+    today = _today(today)
+    _reject_unknown(VERIFICATION_SPEC.writable, data)
+    _require_nonconformity_grant(actor, data)
+    if _verification_well_formed(data):
+        if "proveedor_id" in data and _locked(
+                session, Proveedor, _final(data, None, "proveedor_id", VerificacionProveedor),
+                None) is None:
+            raise ValidationError(UNKNOWN_PROVIDER)
+        _check_verification(data, today)
+    return crud.create(VERIFICATION_SPEC, session, actor, data)
+
+
+def _update_verification(session: Session, actor: Actor, verification_id: int,
+                         data: Mapping[str, Any], *, today: date) -> VerificacionProveedor:
+    """Apply the given fields; the verification keeps its provider."""
+    policy.require(actor, Action.UPDATE, RESOURCE)
+    today = _today(today)
+    _reject_unknown(VERIFICATION_SPEC.writable, data)
+    found = _locked(session, VerificacionProveedor, verification_id, VERIFICATION_NOT_FOUND)
+    _require_nonconformity_grant(actor, data)
+    if _verification_well_formed(data):
+        if "proveedor_id" in data and _final(
+                data, found, "proveedor_id", VerificacionProveedor) != found.proveedor_id:
+            raise ValidationError(VERIFICATION_PROVIDER_FIXED)
+        _check_verification(data, today)
+    return crud.update(VERIFICATION_SPEC, session, actor, found.id, data)
+
+
+def _require_nonconformity_grant(actor: Actor, data: Any) -> None:
+    """Writing the link needs the read grant of what it cites, which the caller must see."""
+    if (isinstance(data, Mapping) and "no_conformidad_id" in data
+            and not policy.can(actor, Action.READ, Resource.NONCONFORMITIES)):
+        raise PermissionDenied(LINKS_NEED_READ)
+
+
+def _verification_well_formed(data: Any) -> bool:
+    return isinstance(data, Mapping) and set(data) <= VERIFICATION_SPEC.writable
+
+
+def _check_verification(data: Mapping[str, Any], today: date) -> None:
+    verified = _final(data, None, "fecha", VerificacionProveedor) if "fecha" in data else None
+    if verified is not None and verified > today:
+        raise ValidationError(VERIFIED_IN_FUTURE)
+
+
+def _verification_conditions(proveedor_id: int | None = None, verificador_id: int | None = None,
+                             resultado: Any = None) -> list[Any]:
+    """Verification filters (AND); an id that cannot be stored matches nothing."""
+    where: list[Any] = []
+    for column, value in ((VerificacionProveedor.proveedor_id, proveedor_id),
+                          (VerificacionProveedor.verificador_id, verificador_id)):
+        if value is not None:
+            where.append(column == value if people.is_db_id(value) else false())
+    if resultado:
+        where.append(VerificacionProveedor.resultado == _member(
+            resultado, ResultadoVerificacionProveedor, "resultado"))
+    return where
+
+
 # -- the registers ---------------------------------------------------------------------
 
 providers = Register(
@@ -661,6 +809,14 @@ evaluations = Register(
     create=_create_evaluation,
     update=_update_evaluation,
     delete=_delete_evaluation,
+)
+
+verifications = Register(
+    SPEC=VERIFICATION_SPEC,
+    conditions=_verification_conditions,
+    create=_create_verification,
+    update=_update_verification,
+    delete=partial(crud.delete, VERIFICATION_SPEC),
 )
 
 
@@ -773,10 +929,12 @@ def attention(session: Session, actor: Actor, *, today: date) -> dict[str, list[
 # -- helpers ---------------------------------------------------------------------------
 
 
-def _final(data: Mapping[str, Any], found: Any, key: str) -> Any:
-    """``key`` of an evaluation as the write leaves it: the clean given value, else the record's."""
+def _final(data: Mapping[str, Any], found: Any, key: str,
+           model: type = EvaluacionProveedor) -> Any:
+    """``key`` of an evaluation (or ``model``'s record) as the write leaves it: the clean given
+    value, else the record's."""
     if key in data:
-        return _FIELDS[EvaluacionProveedor][key].clean(data, key)
+        return _FIELDS[model][key].clean(data, key)
     return None if found is None else getattr(found, key)
 
 
@@ -791,6 +949,11 @@ def _changed(found: EvaluacionProveedor, data: Mapping[str, Any]) -> bool:
 def _has_evaluations(session: Session, provider_id: int) -> bool:
     return bool(session.scalar(select(exists().where(
         EvaluacionProveedor.proveedor_id == provider_id))))
+
+
+def _has_verifications(session: Session, provider_id: int) -> bool:
+    return bool(session.scalar(select(exists().where(
+        VerificacionProveedor.proveedor_id == provider_id))))
 
 
 def _has_nonconformities(session: Session, provider_id: int) -> bool:
@@ -865,4 +1028,5 @@ def _foreign_key(model: type) -> str:
 
 # The message for each foreign key whose violation means "still evaluated" or "still cited".
 _DELETE_MESSAGES = {_foreign_key(EvaluacionProveedor): HAS_EVALUATIONS,
+                    _foreign_key(VerificacionProveedor): HAS_VERIFICATIONS,
                     _foreign_key(NoConformidad): HAS_NONCONFORMITIES}

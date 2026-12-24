@@ -28,10 +28,13 @@ evaluations; administrators delete and decide the state (policy
   latest result with that evaluation's average, the next evaluation with an
   overdue badge and its open and total nonconformities.
 - A provider's page shows every field, its processes and nonconformities, each
-  linked, the current decision (date, decider and reason; the audit log keeps
-  the history), its performance and its evaluations. Administrators decide
+  linked, the current decision (date, decider and reason) with the history of every
+  decision (D17), its performance, its evaluations and its verifications (8.4.2 d). Administrators decide
   there: approve, condition or block, each with a reason (required to condition
   or block); the current state's decision is not offered.
+- Verifications of what the provider supplied live under it like the evaluations; the
+  nonconformity picker and the link follow the read grant of nonconformities, and without it
+  saving keeps the stored link. A provider with verifications offers no delete.
 - Evaluations live under their provider; one asked for under another provider
   is a 404. The evaluator picker offers active people, plus the stored one.
 - A provider with evaluations or nonconformities offers no delete; the service
@@ -59,17 +62,20 @@ from flask_login import login_required
 
 from ..audit_notifications import local_today
 from ..extensions import db
-from ..forms import CHOOSE_PERSON, EvaluacionProveedorForm, ProveedorForm, person_choices
+from ..forms import (
+    CHOOSE_PERSON, EvaluacionProveedorForm, ProveedorForm, VerificacionProveedorForm,
+    person_choices,
+)
 from ..models import (
     EstadoProveedor, EvaluacionProveedor, ProcesoOperacion, Proveedor, ResultadoEvaluacion,
-    TipoSuministro,
+    TipoSuministro, VerificacionProveedor,
 )
 from ..services import communication, nonconformities, people, process_operations
 from ..services import providers as pv
 from ..services.actor import Actor
 from ..services.errors import NotFound, PermissionDenied
 from ..utils.pdf import pdf_response, render_pdf
-from ..utils.permissions import require_permission
+from ..utils.permissions import can, require_permission
 from ..utils.web_actor import current_actor
 from .auditoria_routes import committed
 from .people_routes import form_data, saved
@@ -82,6 +88,8 @@ PROVIDER_FIELDS = ('nombre', 'nif', 'contacto', 'email', 'telefono', 'tipo_sumin
                    'fecha_proxima_evaluacion', 'notas')
 EVALUATION_FIELDS = ('fecha', 'evaluador_id', 'calidad', 'plazo', 'servicio', 'documentacion',
                      'comentario', 'fecha_proxima')
+VERIFICATION_FIELDS = ('fecha', 'verificador_id', 'descripcion', 'metodo', 'resultado',
+                       'no_conformidad_id', 'comentario')
 FLAGS = {'1': True, '0': False}
 YES_NO = [('1', 'Sí'), ('0', 'No')]
 # The PDF's two tables (EP-3): the list an auditor asks for, then the rest.
@@ -200,18 +208,21 @@ def show_provider(provider_id: int) -> ResponseReturnValue:
     evaluaciones = pv.evaluations.list_(db.session, actor, proveedor_id=provider_id)
     citadas = nonconformities.list_(db.session, actor, proveedor_id=provider_id)
     decisiones = [decision for decision in DECISIONS if decision[1] is not proveedor.estado]
+    verificaciones = pv.verifications.list_(db.session, actor, proveedor_id=provider_id)
+    historial = pv.status_history(db.session, provider_id)
     scored = [(found, pv.puntuacion(found)) for found in evaluaciones]
     return render_template(
         'proveedores/detail.html', proveedor=proveedor,
         evaluaciones=[(found, score, pv.resultado(score)) for found, score in scored],
-        no_conformidades=citadas,
+        no_conformidades=citadas, verificaciones=verificaciones, historial=historial,
         comunicaciones=communication.for_provider(db.session, actor, provider_id),
         desempeno=pv.performances(db.session, actor, [provider_id])[provider_id],
         vencida=pv.evaluacion_vencida(proveedor, today=local_today()),
         personas=people.names(db.session, actor, (
-            proveedor.decidido_por_id, *(e.evaluador_id for e in evaluaciones))),
+            proveedor.decidido_por_id, *(e.evaluador_id for e in evaluaciones),
+            *(v.verificador_id for v in verificaciones), *(h.persona_id for h in historial))),
         decisiones=decisiones if pv.may_decide(actor) else [],
-        eliminable=not evaluaciones and not citadas)
+        eliminable=not evaluaciones and not citadas and not verificaciones)
 
 
 def _provider_form(actor: Actor, proveedor: Proveedor | None = None) -> ProveedorForm:
@@ -353,4 +364,95 @@ def delete_evaluation(provider_id: int, evaluation_id: int) -> ResponseReturnVal
     _evaluation(actor, provider_id, evaluation_id)
     if committed(lambda: pv.evaluations.delete(db.session, actor, evaluation_id)):
         flash('Evaluación eliminada.', 'success')
+    return _page(provider_id)
+
+
+# -- verifications of what the provider supplied (8.4.2 d, D17) --------------------------
+
+
+def _verification(actor: Actor, provider_id: int, verification_id: int) -> VerificacionProveedor:
+    """A verification of the provider; one of another provider is a 404."""
+    found = pv.verifications.get(db.session, actor, verification_id)
+    if found.proveedor_id != provider_id:
+        raise NotFound(pv.VERIFICATION_NOT_FOUND)
+    return found
+
+
+def _verification_form(actor: Actor,
+                       verificacion: VerificacionProveedor | None = None) -> VerificacionProveedorForm:
+    """The verification form; the verifier picker offers active people and the stored one.
+
+    The nonconformity picker follows the read grant of nonconformities: without it the field is
+    left out, so saving keeps the stored link.
+    """
+    form = VerificacionProveedorForm(obj=verificacion)
+    form.verificador_id.choices = person_choices(people.choices(
+        db.session, actor, include=getattr(verificacion, 'verificador_id', None)),
+        empty=CHOOSE_PERSON)
+    if can('read', 'nonconformities'):
+        current = getattr(verificacion, 'no_conformidad_id', None)
+        listed = nonconformities.list_(db.session, actor)
+        choices = [('', '— Ninguna —'), *((nc.id, f'N.º {nc.id} · {nc.descripcion[:70]}')
+                                         for nc in listed)]
+        if current is not None and current not in {nc.id for nc in listed}:
+            choices.append((current, f'N.º {current}'))
+        form.no_conformidad_id.choices = choices
+    else:
+        del form.no_conformidad_id
+    return form
+
+
+def _verification_data(form: VerificacionProveedorForm) -> dict[str, Any]:
+    return form_data(form, [name for name in VERIFICATION_FIELDS if name in form])
+
+
+def _verification_page(proveedor: Proveedor, form: VerificacionProveedorForm,
+                       verificacion: VerificacionProveedor | None) -> str:
+    return render_template('proveedores/verification_form.html', proveedor=proveedor, form=form,
+                           verificacion=verificacion)
+
+
+@bp.route('/<int:provider_id>/verificaciones/nueva', methods=['GET', 'POST'])
+@login_required
+@require_permission('create', RESOURCE)
+def new_verification(provider_id: int) -> ResponseReturnValue:
+    """Record a verification; its date starts on today."""
+    actor = current_actor()
+    proveedor = pv.providers.get(db.session, actor, provider_id)
+    form = _verification_form(actor)
+    if request.method == 'GET':
+        form.fecha.data = local_today()
+    if form.validate_on_submit() and saved(lambda: pv.verifications.create(
+            db.session, actor, _verification_data(form) | {'proveedor_id': provider_id},
+            today=local_today())):
+        flash('Verificación registrada.', 'success')
+        return _page(provider_id)
+    return _verification_page(proveedor, form, None)
+
+
+@bp.route('/<int:provider_id>/verificaciones/<int:verification_id>/editar',
+          methods=['GET', 'POST'])
+@login_required
+@require_permission('update', RESOURCE)
+def edit_verification(provider_id: int, verification_id: int) -> ResponseReturnValue:
+    actor = current_actor()
+    verificacion = _verification(actor, provider_id, verification_id)
+    proveedor = pv.providers.get(db.session, actor, provider_id)
+    form = _verification_form(actor, verificacion)
+    if form.validate_on_submit() and saved(lambda: pv.verifications.update(
+            db.session, actor, verification_id, _verification_data(form), today=local_today())):
+        flash('Verificación actualizada.', 'success')
+        return _page(provider_id)
+    return _verification_page(proveedor, form, verificacion)
+
+
+@bp.route('/<int:provider_id>/verificaciones/<int:verification_id>/eliminar', methods=['POST'])
+@login_required
+@require_permission('delete', RESOURCE)
+def delete_verification(provider_id: int, verification_id: int) -> ResponseReturnValue:
+    """Delete a verification (administrators)."""
+    actor = current_actor()
+    _verification(actor, provider_id, verification_id)
+    if committed(lambda: pv.verifications.delete(db.session, actor, verification_id)):
+        flash('Verificación eliminada.', 'success')
     return _page(provider_id)

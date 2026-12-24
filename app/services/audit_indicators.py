@@ -15,9 +15,12 @@
 
 """Audit indicators (``AuditoriaIndicador``) on the generic CRUD helper.
 
-A legacy register: the web screens (``routes/register_routes.py``) list every
-record with ``list_``, the JSON register pages with ``list_page``, and new
-process indicators belong in quality objectives.
+A legacy register, read-only history since decision D19 of ``quality-hardening`` (9.1.1): the web
+screens (``routes/register_routes.py``) list every record with ``list_``, the JSON register pages
+with ``list_page``, and new indicators belong in quality objectives. The web, the JSON API and MCP
+refuse to create or edit entries (``READ_ONLY``, raised by ``refuse_create`` and ``refuse_update``); an administrator
+still deletes an entry, with a reason like any permanent delete. ``create`` and ``update`` stay as
+generic CRUD for the adapters that must not call them.
 
 ``fecha_auditoria`` accepts a ``datetime`` or an ISO 8601 string (an explicit
 ``null`` is a validation error); when absent the column default sets it on create.
@@ -26,12 +29,21 @@ process indicators belong in quality objectives.
 from __future__ import annotations
 
 from functools import partial
+from typing import Any
+
+from sqlalchemy.orm import Session
 
 from ..models import AuditoriaIndicador
-from . import crud, fields
-from .policy import Resource
+from . import crud, fields, policy
+from .actor import Actor
+from .errors import ValidationError
+from .policy import Action, Resource
 
 AREA_MAX = 50  # mirrors AuditoriaIndicador.area_auditoria
+READ_ONLY = (
+    "El registro de indicadores de auditoría es un histórico de solo lectura: registra los "
+    "indicadores nuevos como objetivos de calidad."
+)
 
 SPEC = crud.Spec(
     model=AuditoriaIndicador,
@@ -53,3 +65,19 @@ update = partial(crud.update, SPEC)
 delete = partial(crud.delete, SPEC)
 list_ = partial(crud.list_, SPEC)
 list_page = partial(crud.list_page, SPEC)
+
+
+def refuse_create(session: Session, actor: Actor, data: Any) -> None:
+    """Refuse creating an entry of the legacy register (``ValidationError``).
+
+    The permission check still comes first, so a caller who may not write is told so.
+    """
+    policy.require(actor, Action.CREATE, Resource.AUDIT_INDICATORS)
+    raise ValidationError(READ_ONLY)
+
+
+def refuse_update(session: Session, actor: Actor, record_id: int, data: Any) -> None:
+    """Refuse editing an entry (``ValidationError``); an unknown entry is still ``NotFound``."""
+    policy.require(actor, Action.UPDATE, Resource.AUDIT_INDICATORS)
+    get(session, actor, record_id)
+    raise ValidationError(READ_ONLY)

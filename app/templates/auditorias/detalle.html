@@ -18,6 +18,7 @@
 {% from "_partials/ui.html" import page_header, delete_form, empty_state %}
 {% from "auditorias/_macros.html" import estado_badge, tipo_badge %}
 {% from "cambios/_citing.html" import cambios_card %}
+{% from "mejoras/_proponer.html" import boton as proponer_boton with context %}
 {% block title %}Auditoría n.º {{ auditoria.id }}{% endblock %}
 {% block crumb %}Calidad · Auditorías{% endblock %}
 {% block content %}
@@ -109,6 +110,7 @@
                     <td>{% if hallazgo.no_conformidad_id %}<a href="{{ url_for('no_conformidad.ver_no_conformidad', id=hallazgo.no_conformidad_id) }}">N.º {{ hallazgo.no_conformidad_id }}</a>{% else %}—{% endif %}</td>
                     <td>
                         <div class="table__actions">
+                            {% if proponer_mejora and not cancelada %}{{ proponer_boton('hallazgo_id', hallazgo.id) }}{% endif %}
                             {% if not cancelada %}
                                 {% if can('update', 'audits') %}
                                 <a class="btn btn--sm" href="{{ url_for('auditoria.editar_hallazgo', id=auditoria.id, hallazgo_id=hallazgo.id) }}">Editar</a>

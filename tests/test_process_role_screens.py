@@ -33,7 +33,7 @@ PROCESS_FORM = {
     "proceso": "Producción", "tipo": "operativo", "responsable_id": "",
     "entradas": "Pedidos confirmados", "salidas": "Producto conforme",
     "recursos": "Línea de inyección", "criterio_calidad": "Plan de control PC-01",
-    "criterios_aceptacion": "Cero defectos críticos", "control_proveedor": "y",
+    "criterios_aceptacion": "Cero defectos críticos",
     "no_conformidad": "Revisar el molde 4",
 }
 ROLE_FORM = {
@@ -136,7 +136,9 @@ class ProcessFlowTestCase(RegisterScreensBase):
         self.assertIn(("success", "Proceso «Producción» creado."), self.flashes())
         page = self.html(f"{PROCESSES}/{new}")
         identification = self.block(page, "identificacion")
-        for marker in ("Operativo", f'href="/personas/{self.eva}">Eva Ruiz</a>', "Sí"):
+        # The supplier control is derived from the providers that cite the process (D17).
+        for marker in ("Operativo", f'href="/personas/{self.eva}">Eva Ruiz</a>',
+                       "Control de proveedores externos</span><span class=\"list__secondary\">No"):
             self.assertIn(marker, identification)
         for marker in ("Pedidos confirmados", "Producto conforme", "Línea de inyección",
                        "Criterios de operación", "Plan de control PC-01",

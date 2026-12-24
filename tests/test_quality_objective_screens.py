@@ -471,7 +471,8 @@ class CsrfTestCase(ObjectiveScreensBase):
         actions = {form["action"]: form for form in page.forms}
         self.assertEqual({f"{BASE}/{oid}/estado/{estado}" for estado in
                           ("alcanzado", "no_alcanzado", "cancelado")}
-                         | {f"{BASE}/{oid}/mediciones/{mid}/eliminar"}, set(actions))
+                         | {f"{BASE}/{oid}/mediciones/{mid}/eliminar",
+                            f"/mejoras/proponer/objetivo_id/{oid}"}, set(actions))
         for action, form in actions.items():
             with self.subTest(action=action):
                 self.assertTrue(form["fields"].get("csrf_token"))

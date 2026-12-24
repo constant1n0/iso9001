@@ -20,4 +20,16 @@ from .json_register import register_json_api
 
 bp = Blueprint('auditoria_indicador', __name__, url_prefix='/auditoria_indicador')
 
-register_json_api(bp, audit_indicators, AuditoriaIndicadorSchema, 'Auditoría e indicador eliminados correctamente')
+
+
+class _LegacyIndicators:
+    """Reads and deletes like the service; creating and editing are refused (D19)."""
+
+    get = staticmethod(audit_indicators.get)
+    list_page = staticmethod(audit_indicators.list_page)
+    delete = staticmethod(audit_indicators.delete)
+    create = staticmethod(audit_indicators.refuse_create)
+    update = staticmethod(audit_indicators.refuse_update)
+
+
+register_json_api(bp, _LegacyIndicators, AuditoriaIndicadorSchema, 'Auditoría e indicador eliminados correctamente')

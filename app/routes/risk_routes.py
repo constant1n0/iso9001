@@ -75,7 +75,7 @@ from ..models import (
     ESCALA_MAX, ESCALA_MIN, AccionRiesgo, EstadoAccionRiesgo, EstadoOportunidad, EstadoRiesgo,
     NivelRiesgo, OrigenRiesgo, PrioridadOportunidad, ProcesoOperacion, nivel,
 )
-from ..services import (context_issues, crud, nonconformities, people, process_operations,
+from ..services import (context_issues, crud, improvements, nonconformities, people, process_operations,
                         quality_objectives, stakeholders)
 from ..services import risks as ro
 from ..services.actor import Actor
@@ -362,6 +362,8 @@ def _show(kind: Kind, record_id: int) -> ResponseReturnValue:
         personas=people.names(db.session, actor, (
             registro.responsable_id, *(a.responsable_id for a in acciones))),
         cambios=citing_changes(actor, 'riesgo' if kind is RISKS else 'oportunidad', record_id),
+        proponer_mejora=kind is not RISKS and improvements.may_propose(
+            actor, 'oportunidad_id', registro),
         citantes=_citing_nonconformities(actor, kind, record_id),
         objetivos=_citing_objectives(actor, kind, record_id),
         borrado_bloqueado=ro.deletion_blocked(db.session, actor, kind.register, record_id),
