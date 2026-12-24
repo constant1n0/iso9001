@@ -63,6 +63,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import (
+    AccionObjetivo, HistorialFechaPrevista,
     AwarenessSession, AwarenessAttendee, LeadershipEvidence,
     DesignChange, DesignOutputVersion, DesignControlRecord, DesignPlannedControl,
     DesignProject, DesignStage, ProductionOrder, PRODUCTION_ASSOCIATIONS,
@@ -104,6 +105,7 @@ STILL_REFERENCED = (
 # Columns that cite a person. Their foreign keys are ``ON DELETE RESTRICT``,
 # which SQLite only enforces on request, so ``delete`` also checks them.
 REFERENCES = (
+    AccionObjetivo.responsable_id, HistorialFechaPrevista.persona_id,
     AwarenessSession.presenter_id, AwarenessAttendee.persona_id, LeadershipEvidence.person_id,
     ProductionOrder.owner_id, PRODUCTION_ASSOCIATIONS['person_ids'].c.target_id,
     ProductionControlRecord.responsible_id, ProductionPreservationRecord.responsible_id,

@@ -42,6 +42,15 @@ Changes:
   ``cambio_documentos``, ``cambio_roles``). Those tables have no audit rows of
   their own, so every audit row of a change carries the three lists next to the
   columns; the roles follow the rules of the processes and documents.
+- Decision D14 of ``quality-hardening``: each affected document may cite the revision that
+  implements the change (``cite_revision``; a vigente or obsolete revision of that document,
+  set once the change is ``implantado`` or ``eficacia_revisada``, by administrators and auditors,
+  never on ``mcp``; ``revisions_of`` reads them, and the audit rows carry them as
+  ``documentos_revisiones`` when any is set). Each change of ``fecha_prevista`` after the
+  proposal adds an immutable ``HistorialFechaPrevista`` line (``date_history``) with its previous
+  and new value, the day, the actor's person and the reason, ``motivo_fecha_prevista``, which a
+  change approved before needs (``MOTIVE_REQUIRED``) and which is refused without a change of
+  the date (``MOTIVE_WITHOUT_DATE``).
 - The state and the columns of each stage (approval, implementation,
   effectiveness review, cancellation) are never part of a write. ``approve``
   (administrators), ``implement`` and ``review_effectiveness`` (administrators
@@ -95,13 +104,14 @@ from typing import Any
 
 from sqlalchemy import and_, exists, false, func, not_, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from ..models import (
     CHANGE_LINKS, AccionRevision, Auditoria, CambioSGC, CuestionContexto, Document,
-    EficaciaCambio, EstadoCambio, EstadoCuestion, EstadoTareaCambio, NoConformidad,
-    Oportunidad, OrigenCambio, ProcesoOperacion, Riesgo, RolResponsabilidad, RoleEnum,
-    TareaCambio, TipoAccionRevision,
+    DocumentRevision, EficaciaCambio, EstadoCambio, EstadoCuestion, EstadoRevision,
+    EstadoTareaCambio, HistorialFechaPrevista, NoConformidad, Oportunidad, OrigenCambio,
+    ProcesoOperacion, Riesgo, RolResponsabilidad, RoleEnum, TareaCambio, TipoAccionRevision,
+    cambio_documentos,
 )
 from . import audit, crud, fields, people, policy
 from .actor import Actor
@@ -113,12 +123,17 @@ from .quality_objectives import Register
 RESOURCE = Resource.QMS_CHANGES
 TITLE_MAX = 200  # mirrors ``titulo``
 PROCESSES, DOCUMENTS, ROLES = "procesos", "documentos", "roles"
+MOTIVE = "motivo_fecha_prevista"  # why the planned date changes; not a column of the change
+MOTIVE_MAX = 500
+REVISIONS = "documentos_revisiones"  # in the audit snapshots: ``{document id: revision id}``
+CITABLE_STATES = (EstadoCambio.implantado, EstadoCambio.eficacia_revisada)
+CITABLE_REVISIONS = (EstadoRevision.vigente, EstadoRevision.obsoleto)
 OPEN_STATES = (EstadoCambio.propuesto, EstadoCambio.aprobado)  # tasks are written, cancellable
 OPEN_TASK_STATES = (EstadoTareaCambio.pendiente, EstadoTareaCambio.en_curso)
 APPROVE_ROLES = CANCEL_ROLES = frozenset({RoleEnum.ADMINISTRADOR})
 IMPLEMENT_ROLES = REVIEW_ROLES = frozenset({RoleEnum.ADMINISTRADOR, RoleEnum.AUDITOR})
 # CP3: what an approved change still takes; the rest, its plan, is fixed.
-APPROVED_WRITABLE = frozenset({"responsable_id", "fecha_prevista", "comunicacion",
+APPROVED_WRITABLE = frozenset({"responsable_id", "fecha_prevista", MOTIVE, "comunicacion",
                                PROCESSES, DOCUMENTS, ROLES})
 
 CHANGE_NOT_FOUND = "Cambio en el SGC no encontrado."
@@ -127,6 +142,16 @@ NOT_A_MAPPING = "Los datos deben ser un objeto con campos."
 PROPOSED_IN_FUTURE = "La fecha de propuesta no puede ser futura."
 PLANNED_BEFORE_PROPOSAL = (
     "La fecha prevista de implantación no puede ser anterior a la fecha de propuesta.")
+MOTIVE_REQUIRED = (
+    "Indica el motivo del cambio de la fecha prevista de implantación "
+    "(«motivo_fecha_prevista»): el cambio ya está aprobado.")
+MOTIVE_WITHOUT_DATE = (
+    "El motivo («motivo_fecha_prevista») solo se admite al cambiar la fecha prevista.")
+REVISION_NEEDS_IMPLEMENTATION = (
+    "La revisión que implanta el cambio se indica una vez el cambio está implantado.")
+DOCUMENT_NOT_AFFECTED = "El documento no está entre los que afecta el cambio."
+UNKNOWN_REVISION = (
+    "La revisión no es una revisión publicada (vigente u obsoleta) del documento.")
 PLANNED_DATE_KEPT = (
     "Un cambio aprobado necesita su fecha prevista de implantación: puedes cambiarla, pero no "
     "quitarla.")
@@ -255,8 +280,9 @@ SPEC = crud.Spec(
     # The latest proposed first.
     order_by=(CambioSGC.fecha_propuesta.desc(), CambioSGC.id.desc()),
 )
-# The columns plus ``procesos``, ``documentos`` and ``roles``; the MCP registry mirrors them.
-CHANGE_WRITABLE = SPEC.writable | {PROCESSES, DOCUMENTS, ROLES}
+# The columns plus ``procesos``, ``documentos``, ``roles`` and the reason of a new planned
+# date; the MCP registry mirrors them.
+CHANGE_WRITABLE = SPEC.writable | {PROCESSES, DOCUMENTS, ROLES, MOTIVE}
 CHANGE_REQUIRED = frozenset(f.name for f in SPEC.fields if f.required)
 
 TASK_SPEC = crud.Spec(
@@ -301,6 +327,8 @@ def _create(session: Session, actor: Actor, data: Mapping[str, Any], *,
     if not isinstance(data, Mapping):
         raise ValidationError(NOT_A_MAPPING)
     fields.require_keys(data, CHANGE_REQUIRED)
+    if _motive(data) is not None:
+        raise ValidationError(MOTIVE_WITHOUT_DATE)
     values, wanted = _clean(data), _wanted(data)
     _check(session, values, None, today)
     # Both lists are set, even empty: loading one later would autoflush the audit row.
@@ -331,17 +359,26 @@ def _update(session: Session, actor: Actor, change_id: int, data: Mapping[str, A
     changes = {key: value for key, value in _clean(data).items()
                if getattr(found, key) != value}
     wanted = {key: ids for key, ids in _wanted(data).items() if ids != set(_ids(found, key))}
+    motive = _motive(data)
+    moved = "fecha_prevista" in changes
+    if motive is not None and not moved:
+        raise ValidationError(MOTIVE_WITHOUT_DATE)
     touched = changes.keys() | wanted.keys()
     if not touched:
         return found
     _check_editable(found, touched)
     _check(session, changes, found, today)
+    if moved and motive is None and found.estado is EstadoCambio.aprobado:
+        raise ValidationError(MOTIVE_REQUIRED)
     linked = {key: _records(session, key, ids) for key, ids in wanted.items()}
     before = _snapshot(found)
+    previous = found.fecha_prevista
     for key, value in (changes | linked).items():
         setattr(found, key, value)
     stamp_updated(found, actor)
     _record_update(session, actor, found, before)
+    if moved:
+        _log_planned_date(session, actor, found, previous, motive, today)
     return found
 
 
@@ -358,7 +395,11 @@ def _delete(session: Session, actor: Actor, change_id: int) -> None:
         audit.record(session, actor, "delete", task)
         session.delete(task)
     _flush(session, DELETE_CONFLICT)  # first: the tasks' foreign key refuses the change
-    audit.record(session, actor, "delete", found, before=_snapshot(found))
+    history = [audit.snapshot(entry) for entry in date_history(session, found.id)]
+    audit.record(session, actor, "delete", found, before=_snapshot(found) | (
+        {"historial_fecha_prevista": history} if history else {}))
+    table = HistorialFechaPrevista.__table__
+    session.execute(table.delete().where(table.c.cambio_id == found.id))  # the lines never change
     session.delete(found)  # its ``cambio_procesos``, ``cambio_documentos`` and ``cambio_roles`` go with it
     _flush(session, DELETE_CONFLICT)
 
@@ -452,6 +493,11 @@ def may_review_effectiveness(actor: Actor, change: CambioSGC | None = None) -> b
 def may_cancel(actor: Actor, change: CambioSGC | None = None) -> bool:
     """Whether ``actor`` may cancel changes, and ``change`` when given."""
     return _may(actor, CANCEL_ROLES) and (change is None or change.estado in OPEN_STATES)
+
+
+def may_cite_revision(actor: Actor, change: CambioSGC | None = None) -> bool:
+    """Whether ``actor`` may say which revisions implement changes, and of ``change`` if given."""
+    return _may(actor, IMPLEMENT_ROLES) and (change is None or change.estado in CITABLE_STATES)
 
 
 def approve(session: Session, actor: Actor, change_id: int, *, today: date) -> CambioSGC:
@@ -613,6 +659,88 @@ def _record_update(session: Session, actor: Actor, found: CambioSGC,
     except IntegrityError as exc:
         raise Conflict(WRITE_CONFLICT) from exc
     _flush(session, WRITE_CONFLICT)
+
+
+# -- planned date history and implementing revisions (decision D14) ---------------------
+
+
+def date_history(session: Session, change_id: int) -> list[HistorialFechaPrevista]:
+    """The changes of a change's planned date, the newest first.
+
+    No policy check: for adapters that already read the change.
+    """
+    return list(session.scalars(
+        select(HistorialFechaPrevista).where(HistorialFechaPrevista.cambio_id == change_id)
+        .order_by(HistorialFechaPrevista.id.desc())))
+
+
+def revisions_of(session: Session, change_id: int) -> dict[int, int]:
+    """The revision each affected document cites as the one that implements the change.
+
+    ``{document id: revision id}``, only for the documents that cite one. No policy check:
+    for adapters that already read the change.
+    """
+    table = cambio_documentos.c
+    return dict(session.execute(select(table.documento_id, table.revision_id).where(
+        table.cambio_id == change_id, table.revision_id.is_not(None))).all())
+
+
+def cite_revision(session: Session, actor: Actor, change_id: int, document_id: int,
+                  revision_id: int | None) -> CambioSGC:
+    """Say which revision of an affected document implements an implemented change.
+
+    ``revision_id`` is a published (vigente or obsolete) revision of ``document_id``, which the
+    change must affect; ``None`` clears it. Administrators and auditors, never on ``mcp``, once
+    the change is ``implantado`` or ``eficacia_revisada``; the change is audited like any update.
+
+    Raises:
+        PermissionDenied: ``_may`` refuses the actor.
+        NotFound: Unknown change.
+        ValidationError: The change is not implemented, does not affect the document, or the
+            revision is not a published one of it.
+    """
+    if not may_cite_revision(actor):
+        raise PermissionDenied()
+    found = _locked(session, change_id)
+    if not may_cite_revision(actor, found):
+        raise ValidationError(REVISION_NEEDS_IMPLEMENTATION)
+    if document_id not in found.documento_ids:
+        raise ValidationError(DOCUMENT_NOT_AFFECTED)
+    if revision_id is not None:
+        revision = session.get(DocumentRevision, revision_id) if people.is_db_id(
+            revision_id) else None
+        if (revision is None or revision.document_id != document_id
+                or revision.estado not in CITABLE_REVISIONS):
+            raise ValidationError(UNKNOWN_REVISION)
+    if revisions_of(session, found.id).get(document_id) == revision_id:
+        return found
+    before = _snapshot(found)
+    table = cambio_documentos
+    session.execute(table.update().where(table.c.cambio_id == found.id,
+                                         table.c.documento_id == document_id)
+                    .values(revision_id=revision_id))
+    stamp_updated(found, actor)
+    _record_update(session, actor, found, before)
+    return found
+
+
+def _motive(data: Mapping[str, Any]) -> str | None:
+    """The reason given for a new planned date, trimmed; ``None`` when absent or blank."""
+    if MOTIVE not in data:
+        return None
+    return fields.text(data, MOTIVE, max_length=MOTIVE_MAX)
+
+
+def _log_planned_date(session: Session, actor: Actor, change: CambioSGC,
+                      previous: date | None, motive: str | None, today: date) -> None:
+    """Add the immutable history line of a change of the planned date, audited like any record."""
+    entry = HistorialFechaPrevista(
+        cambio_id=change.id, fecha=today, persona_id=people.of_user(session, actor.user_id),
+        autor=actor.label[:150], fecha_anterior=previous, fecha_nueva=change.fecha_prevista,
+        motivo=motive)
+    stamp_created(entry, actor)
+    session.add(entry)
+    audit.record(session, actor, "create", entry)
 
 
 # -- tasks (decision CP4) --------------------------------------------------------------
@@ -962,9 +1090,15 @@ def _ids(found: CambioSGC, key: str) -> list[int]:
 
 def _snapshot(found: CambioSGC) -> dict[str, Any]:
     """Column values plus ``procesos``, ``documentos`` and ``roles``, as stored on the audit rows."""
-    return audit.snapshot(found) | {PROCESSES: found.proceso_ids,
-                                    DOCUMENTS: found.documento_ids,
-                                    ROLES: found.rol_ids}
+    snapshot = audit.snapshot(found) | {PROCESSES: found.proceso_ids,
+                                        DOCUMENTS: found.documento_ids,
+                                        ROLES: found.rol_ids}
+    session = object_session(found)
+    with session.no_autoflush:  # a pending audit row must not be flushed before it is complete
+        revisions = revisions_of(session, found.id) if found.id is not None else {}
+    if revisions:
+        snapshot[REVISIONS] = {str(document): revision for document, revision in revisions.items()}
+    return snapshot
 
 
 def _final(data: Mapping[str, Any], found: Any, key: str) -> Any:

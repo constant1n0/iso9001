@@ -66,7 +66,7 @@ nunca puede eliminar.
 `roles_responsabilidades`, `recursos_capacitacion`, `procesos`,
 `indicadores_auditoria`, `personas`, `competencias_requeridas`,
 `competencias_acreditadas`, `acciones_correctivas`, `objetivos_calidad`,
-`mediciones_objetivo`, `revisiones_direccion`, `acciones_revision`,
+`mediciones_objetivo`, `acciones_objetivo`, `revisiones_direccion`, `acciones_revision`,
 `riesgos`, `oportunidades`, `acciones_riesgo`, `proveedores`,
 `evaluaciones_proveedor`, `cuestiones_contexto`, `alcances_sgc`,
 `cambios_sgc`, `tareas_cambio`, `clientes`, `reclamaciones`, `confirmaciones_lectura`, `sensibilizacion`, `leadership_evidence` y `registro_auditoria`. Cada campo tiene un `type`, un indicador
@@ -1111,14 +1111,28 @@ leen ambos módulos, y solo los tokens de ADMIN o AUDITOR (con el ámbito
     secuencia o con documentos citados no se elimina.
   - Filtros: `tipo` y `responsable_id`.
 - `roles_responsabilidades`: `rol` (único) es obligatorio;
-  `responsabilidades`, `autoridades`, `compromiso_calidad` y
-  `descripcion_politica_calidad` son opcionales. `reporta_a_id` es el rol al
-  que reporta: nunca él mismo ni un rol que le reporta, directa o
-  indirectamente (`null` lo deja sin línea de reporte).
+  `compromiso_calidad` y `descripcion_politica_calidad` son opcionales.
+  `reporta_a_id` es el rol al que reporta: nunca él mismo ni un rol que le
+  reporta, directa o indirectamente (`null` lo deja sin línea de reporte).
+  - `lista_responsabilidades` y `lista_autoridades` son listas de textos
+    (hasta 50 elementos de 500 caracteres como máximo; un elemento en blanco
+    se rechaza) que sustituyen a las actuales y conservan el orden. Los
+    campos de texto libre `responsabilidades` y `autoridades` siguen
+    existiendo para los roles anteriores, y los registros los devuelven, pero
+    son de solo lectura y ya no figuran como escribibles: la web los muestra
+    como «texto anterior» y enviar un valor distinto del guardado se rechaza
+    («Las responsabilidades y las autoridades en texto libre son un campo
+    heredado y ya no se modifican: escríbelas como elementos.»); repetir el
+    guardado u omitirlo se acepta.
+  - `procesos` es la lista de ids de `procesos` de los que el rol es
+    responsable y sustituye a la actual. Un proceso que cita un rol no se
+    elimina, ni un rol que cita procesos.
+  - Los registros devuelven `procesos`, `lista_responsabilidades` y
+    `lista_autoridades`.
 - Solo en la web: las eliminaciones, que rechazan un proceso relacionado con
   otros, citado por objetivos, riesgos u oportunidades o vinculado a
-  proveedores o con condiciones de ambiente, y un rol con
-  requisitos de competencia o con roles que le reportan. Las páginas
+  proveedores, con condiciones de ambiente o del que son responsables roles, y un rol con
+  requisitos de competencia, con procesos o con roles que le reportan. Las páginas
   `/procesos/` y `/roles/` muestran además los registros que citan un proceso,
   y la línea de reporte, las personas y los requisitos de competencia de un
   rol.
@@ -1140,6 +1154,11 @@ AUDITOR (con el ámbito `write`) crean y actualizan. Ningún token elimina.
   - Opcionales: `descripcion`, `proceso_id` (un registro de `procesos`),
     `unidad`, `valor_inicial`, `anio` (2000-2100; por defecto, el año de
     `fecha_inicio`), `recursos` y `evaluacion`.
+  - `politica_revision_id` es la revisión publicada (vigente u obsoleta) de un
+    documento de la categoría `POLITICA_CALIDAD` que el objetivo apoya;
+    `riesgos` y `oportunidades` son listas de ids de `riesgos` y
+    `oportunidades` que el objetivo aborda y sustituyen a las actuales. Un
+    riesgo o una oportunidad que cita un objetivo no se elimina.
   - `estado` empieza en `activo`; `alcanzado`, `no_alcanzado` y `cancelado`
     cierran el objetivo, y `activo` lo reabre.
   - `fecha_limite` nunca es anterior a `fecha_inicio`, y el periodo siempre
@@ -1151,7 +1170,9 @@ AUDITOR (con el ámbito `write`) crean y actualizan. Ningún token elimina.
     `medicion_vencida`. La siguiente medición vence un periodo de la
     frecuencia después de la última, o después de `fecha_inicio` si no hay
     ninguna, y nunca después de `fecha_limite`; es `null` cuando el objetivo
-    no está `activo` o se midió en su fecha límite.
+    no está `activo` o se midió en su fecha límite. También devuelven
+    `riesgos`, `oportunidades`, `acciones` (cuántas acciones tiene) y
+    `acciones_vencidas`.
   - Filtros: `anio`, `estado`, `responsable_id` y `proceso_id`.
 - `mediciones_objetivo`: `objetivo_id`, `fecha` y `valor` son obligatorios;
   `comentario` y `registrado_por_id` (una persona) son opcionales.
@@ -1161,7 +1182,20 @@ AUDITOR (con el ámbito `write`) crean y actualizan. Ningún token elimina.
     fecha local del servidor (`APP_TIMEZONE`); hay una medición por objetivo y
     fecha.
   - Los registros añaden `cumple`. Filtro: `objetivo_id`.
-- Solo en la web: todas las eliminaciones y el PDF anual de objetivos.
+- `acciones_objetivo` (las acciones planificadas, 6.2.2 a a d): `objetivo_id`,
+  `descripcion` (qué se va a hacer), `responsable_id` (una persona) y
+  `fecha_limite` son obligatorios; `estado` (`pendiente` al empezar,
+  `en_curso`, `completada`, `cancelada`), `fecha_completada` y `resultado`.
+  - Una acción `completada` necesita `fecha_completada` (nunca futura) y
+    `resultado`; las demás no tienen fecha de finalización.
+  - Solo se añaden acciones a un objetivo `activo`; una acción nunca pasa a
+    otro objetivo y se puede seguir actualizando cuando el objetivo se cierra.
+    Un objetivo con acciones no se elimina.
+  - Los registros añaden `vencida` (`pendiente` o `en_curso` después de
+    `fecha_limite`). Filtros: `objetivo_id`, `estado`, `responsable_id` y
+    `vencida`.
+- Solo en la web: todas las eliminaciones y el PDF anual de objetivos (que
+  incluye las acciones).
 
 Revisiones por la dirección (cláusula 9.3 de ISO 9001). Ambos módulos
 comparten un mismo permiso: solo los tokens de ADMIN o AUDITOR los leen, y
@@ -1472,6 +1506,11 @@ token elimina ni cambia el estado de un cambio.
     `comunicacion` (a quién y cómo). Aprobar el cambio exige las cuatro
     últimas, `fecha_prevista` (la implantación prevista, nunca anterior a la
     propuesta) y al menos una tarea que no esté cancelada.
+  - Cada cambio de `fecha_prevista` después de la propuesta se guarda en un
+    historial que no se modifica (fecha del cambio, persona, fecha anterior,
+    fecha nueva y motivo). `motivo_fecha_prevista` es el motivo: solo se admite
+    junto con una nueva `fecha_prevista` y es obligatorio una vez el cambio
+    está `aprobado`; no es una columna del cambio.
   - `procesos`, `documentos` y `roles` son listas de ids (`procesos`,
     `documentos`, `roles_responsabilidades`; también documentos retirados) que
     sustituyen a las anteriores. Un rol desconocido se rechaza (`Roles
@@ -1479,13 +1518,16 @@ token elimina ni cambia el estado de un cambio.
     estados que los procesos y los documentos.
   - Lo que se puede escribir depende del estado: un cambio `propuesto` admite
     todos los campos; uno `aprobado`, solo `responsable_id`, `fecha_prevista`
-    (que se puede mover pero no quitar), `comunicacion`, `procesos`,
+    (que se puede mover, con su motivo, pero no quitar), `comunicacion`, `procesos`,
     `documentos` y `roles`; uno `implantado`, `eficacia_revisada` o `cancelado`, nada.
   - `estado` (`propuesto` al empezar) y los campos de cada etapa
     (`aprobado_por_id`, `fecha_aprobacion`, `fecha_implantacion`, `eficacia`,
     `fecha_eficacia`, `revisor_eficacia_id`, `comentario_eficacia`,
     `motivo_cancelacion`, `fecha_cancelacion`) nunca se escriben. Los
-    registros añaden `procesos`, `documentos`, `roles` y `fuera_de_plazo` (`aprobado`,
+    registros añaden `procesos`, `documentos`, `roles`, `documentos_revisiones`
+    (por cada documento afectado, la revisión que implanta el cambio: se indica
+    en la web una vez implantado), `historial_fecha_prevista` (el historial de
+    la fecha prevista, el más reciente primero) y `fuera_de_plazo` (`aprobado`,
     con `fecha_prevista` anterior a hoy).
   - Filtros: `estado`, `origen`, `responsable_id`, `proceso_id`,
     `documento_id`, `fuera_de_plazo` y `texto` (en el título o la
@@ -1500,7 +1542,8 @@ token elimina ni cambia el estado de un cambio.
   `aprobado`). Filtros: `cambio_id`, `estado`, `responsable_id` y `vencida`.
 - «Hoy» es la fecha local del servidor (`APP_TIMEZONE`).
 - Solo en la web: aprobar y cancelar un cambio (administradores), registrar
-  su implantación y revisar su eficacia (administradores y auditores),
+  su implantación, indicar la revisión de cada documento que lo implanta y revisar su eficacia
+  (administradores y auditores),
   eliminar un cambio propuesto o una tarea, y los dos PDF (el registro de
   cambios y el plan de cada cambio).
 

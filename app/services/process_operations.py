@@ -75,7 +75,7 @@ from ..models import (
     AlcanceSGC, Auditoria, CondicionAmbiente, ControlOperacional, Document, NoConformidad, ObjetivoCalidad,
     Oportunidad, ProcesoOperacion, ProgramaAuditoria, ProgramaProceso, Riesgo, TipoProceso,
     alcance_procesos, auditoria_procesos, cambio_procesos, proceso_documentos,
-    proceso_relaciones, proceso_secuencia, proveedor_procesos,
+    proceso_relaciones, proceso_secuencia, proveedor_procesos, rol_procesos,
 )
 from . import audit, crud, fields, nonconformities, people, policy, quality_objectives, risks
 from .actor import Actor
@@ -167,6 +167,9 @@ HAS_SEQUENCE = (
 )
 HAS_DOCUMENTS = (
     "No se puede eliminar un proceso que cita documentos; quita antes esas citas."
+)
+CITED_BY_ROLES = (
+    "No se puede eliminar un proceso del que son responsables roles; quítalo antes de esos roles."
 )
 
 get = partial(crud.get, SPEC)
@@ -434,6 +437,8 @@ def delete(session: Session, actor: Actor, record_id: int) -> None:
     if session.scalar(select(exists().where(
             proceso_documentos.c.proceso_id == found.id_proceso))):
         raise Conflict(HAS_DOCUMENTS)
+    if session.scalar(select(exists().where(rol_procesos.c.proceso_id == found.id_proceso))):
+        raise Conflict(CITED_BY_ROLES)
     try:
         crud.delete(SPEC, session, actor, found.id_proceso)
     except Conflict as exc:
@@ -659,7 +664,10 @@ _CITED_BY = {OBJECTIVES_FK: CITED_BY_OBJECTIVES, **dict.fromkeys(RISKS_FKS, CITE
                               if fk.column.table is ProcesoOperacion.__table__), HAS_DOCUMENTS),
              **dict.fromkeys((fk.constraint.name for fk in alcance_procesos.foreign_keys
                               if fk.column.table is ProcesoOperacion.__table__),
-                             CITED_BY_SCOPES)}
+                             CITED_BY_SCOPES),
+             **dict.fromkeys((fk.constraint.name for fk in rol_procesos.foreign_keys
+                              if fk.column.table is ProcesoOperacion.__table__),
+                             CITED_BY_ROLES)}
 
 
 def _violated_constraint(exc: BaseException | None) -> str | None:

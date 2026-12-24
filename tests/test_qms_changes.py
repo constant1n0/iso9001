@@ -498,6 +498,7 @@ class EditingByStateTestCase(Helpers, ServiceBase):
         edited = self.edit(change.id, {"titulo": change.titulo, "consecuencias":
                                        PLAN["consecuencias"], "responsable_id": other,
                                        "fecha_prevista": date(2027, 1, 31),
+                                       "motivo_fecha_prevista": "Retraso",
                                        "comunicacion": "Correo", "procesos": [sales],
                                        "documentos": [manual]}, actor(AUDITOR))
         self.assertEqual((other, date(2027, 1, 31), "Correo", [sales], [manual]),
@@ -511,7 +512,8 @@ class EditingByStateTestCase(Helpers, ServiceBase):
                                {"fecha_prevista": None, "comunicacion": "Correo"}, today=TODAY)
         self.assertEqual(qc().PLANNED_DATE_KEPT, message)
         self.assertEqual(date(2027, 2, 1),
-                         self.edit(change.id, {"fecha_prevista": date(2027, 2, 1)}).fecha_prevista)
+                         self.edit(change.id, {"fecha_prevista": date(2027, 2, 1),
+                                               "motivo_fecha_prevista": "Retraso"}).fecha_prevista)
         proposed = self.change(fecha_prevista=date(2026, 12, 1))
         self.assertIsNone(self.edit(proposed.id, {"fecha_prevista": None}).fecha_prevista)
 

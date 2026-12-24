@@ -73,9 +73,9 @@ PROCESS_FIELDS = ('proceso', 'tipo', 'responsable_id', 'relacionados', 'anterior
                   'documentos', 'entradas', 'salidas',
                   'recursos', 'criterio_calidad', 'criterios_aceptacion', 'control_proveedor',
                   'no_conformidad')
-ROLE_FIELDS = ('rol', 'reporta_a_id', 'responsabilidades', 'autoridades', 'compromiso_calidad',
-               'alta_direccion',
+ROLE_FIELDS = ('rol', 'reporta_a_id', 'procesos', 'compromiso_calidad', 'alta_direccion',
                'descripcion_politica_calidad')
+ROLE_LISTS = (roles_responsibilities.RESPONSIBILITIES, roles_responsibilities.AUTHORITIES)
 TYPES = [(member.name, member.value) for member in TipoProceso]
 
 
@@ -139,6 +139,8 @@ def show_process(process_id: int) -> ResponseReturnValue:
     citas = process_operations.cited_by(db.session, actor, process_id)
     alcances = (process_operations.cited_by_scopes(db.session, actor, process_id)
                 if can('read', 'organization_context') else None)
+    responsables = (roles_responsibilities.for_process(db.session, actor, process_id)
+                    if can('read', ROLES) else None)
     environment = process_environment.items.list_(db.session, actor, proceso_id=process_id)
     controls = operational_controls.items.list_(db.session, actor, proceso_id=process_id)
     changes = (qms_changes.changes.list_(db.session, actor, proceso_id=process_id)
@@ -149,14 +151,15 @@ def show_process(process_id: int) -> ResponseReturnValue:
         'procesos/detail.html', proceso=proceso, relacionados=relacionados, citas=citas,
         anteriores=secuencia.anteriores, siguientes=secuencia.siguientes,
         documentos=[document for document in proceso.documentos if document.id in visibles],
-        alcances=alcances, environment=environment, controls=controls, changes=changes,
+        alcances=alcances, roles=responsables, environment=environment, controls=controls, changes=changes,
         responsable=people.names(db.session, actor, [proceso.responsable_id]).get(
             proceso.responsable_id),
         # Unknown change or scope citations are not proof that deletion is safe.
         eliminable=(not relacionados and not cited and changes is not None and not changes
                     and citas.auditorias is not None and alcances is not None and not alcances
                     and not secuencia.anteriores and not secuencia.siguientes
-                    and not proceso.documentos))
+                    and not proceso.documentos and responsables is not None
+                    and not responsables))
 
 
 def _process_form(actor: Actor, proceso: ProcesoOperacion | None = None) -> ProcesoForm:
@@ -290,7 +293,8 @@ def show_role(rol_id: int) -> ResponseReturnValue:
     cambios = (qms_changes.citing_role(db.session, actor, rol_id)
                if can('read', 'qms_changes') else None)
     return render_template(
-        'roles/detail.html', rol=rol, linea=_line(rol, {role.id_rol: role for role in every}),
+        'roles/detail.html', rol=rol, items=roles_responsibilities.items_of(db.session, rol_id),
+        linea=_line(rol, {role.id_rol: role for role in every}),
         subordinados=subordinados, personas=holders.personas, requisitos=holders.requisitos,
         comunicacion=comunicacion, cambios=cambios,
         eliminable=(not subordinados and not holders.requisitos
@@ -298,12 +302,31 @@ def show_role(rol_id: int) -> ResponseReturnValue:
 
 
 def _role_form(actor: Actor, rol: RolResponsabilidad | None = None) -> RolForm:
-    """The role form; the "reports to" picker leaves out the role itself."""
+    """The role form; the "reports to" picker leaves out the role itself.
+
+    The processes picker offers every process; the item lists show one item per line.
+    """
     form = RolForm(obj=rol)
     own = getattr(rol, 'id_rol', None)
     form.reporta_a_id.choices = [NO_MANAGER, *((role.id_rol, role.rol)
                                                for role in all_roles(actor) if role.id_rol != own)]
+    form.procesos.choices = [(p.id_proceso, p.proceso)
+                             for p in _by_name(process_operations.list_(db.session, actor))]
+    if rol is not None and request.method == 'GET':
+        form.procesos.data = rol.proceso_ids
+        items = roles_responsibilities.items_of(db.session, own)
+        for key in ROLE_LISTS:
+            getattr(form, key).data = '\n'.join(items[key])
     return form
+
+
+def _role_payload(form: RolForm) -> dict[str, Any]:
+    """The service payload: the form's fields and each item list, one item per non-blank line."""
+    data = form_data(form, ROLE_FIELDS)
+    for key in ROLE_LISTS:
+        data[key] = [line.strip() for line in (getattr(form, key).data or '').splitlines()
+                     if line.strip()]
+    return data
 
 
 @roles_bp.route('/nuevo', methods=['GET', 'POST'])
@@ -313,7 +336,7 @@ def new_role() -> ResponseReturnValue:
     actor = current_actor()
     form = _role_form(actor)
     if form.validate_on_submit() and (created := saved(lambda: roles_responsibilities.create(
-            db.session, actor, form_data(form, ROLE_FIELDS)))):
+            db.session, actor, _role_payload(form)))):
         flash(f'Rol «{created.rol}» creado.', 'success')
         return _role_page(created.id_rol)
     return render_template('roles/form.html', form=form, rol=None)
@@ -328,7 +351,7 @@ def edit_role(rol_id: int) -> ResponseReturnValue:
     rol = roles_responsibilities.get(db.session, actor, rol_id)
     form = _role_form(actor, rol)
     if form.validate_on_submit() and saved(lambda: roles_responsibilities.update(
-            db.session, actor, rol_id, form_data(form, ROLE_FIELDS))):
+            db.session, actor, rol_id, _role_payload(form))):
         flash('Rol actualizado.', 'success')
         return _role_page(rol_id)
     return render_template('roles/form.html', form=form, rol=rol)

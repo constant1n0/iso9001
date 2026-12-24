@@ -338,6 +338,17 @@ Decisions PR1-PR3 and PR5 of `process-role-registers` (ISO 9001:2026 clauses
 - **Roles** (`roles_responsibilities`, `RolResponsabilidad`): a unique name,
   responsibilities, authorities, the quality commitment flag and policy text,
   and the role it reports to (`reporta_a_id`).
+  - Decisions D12-D14 of `quality-hardening`: a role cites the processes it is
+    responsible for (`procesos`, replaced as a list; `rol_procesos`) and keeps
+    its responsibilities and authorities as ordered items
+    (`lista_responsabilidades`, `lista_autoridades`; `rol_elementos`, each up to
+    `ITEM_MAX` characters). `items_of(session, rol_id)` returns the two lists
+    and `for_process(session, actor, process_id)` the roles responsible for a
+    process. A role with processes is refused on delete (`HAS_PROCESSES`).
+    The free text `responsabilidades` and `autoridades` is read-only, as
+    `accion_correctiva` (D3): a write sending another value is refused
+    (`LEGACY_TEXT`), repeating the stored one or omitting it is accepted, and
+    the MCP module no longer lists them as writable.
   - A role never reports to itself (`REPORTS_TO_ITSELF`, also a CHECK) nor to
     a role below it in its line (`REPORTING_CYCLE`): the write walks the line
     upwards. The walk takes no locks, so two concurrent updates could still
@@ -351,6 +362,9 @@ Decisions PR1-PR3 and PR5 of `process-role-registers` (ISO 9001:2026 clauses
     foreign key that fires late maps to the same message when the database
     names it. A new citation reads the role through `lock_existing`
     (`FOR KEY SHARE`), so it never races a delete into a raw foreign-key error.
+- `process_operations` also refuses to delete a process that roles cite
+  (`rol_procesos`) and `risks` a risk or opportunity that quality objectives
+  cite.
 - Writes flush and never commit, and an update that changes nothing writes
   nothing.
 - Adapters: the web screens `/procesos/` and `/roles/`
@@ -378,6 +392,17 @@ Decisions QO1-QO4 of `quality-objectives` (ISO 9001:2026 clause 6.2).
   - Its date lies in the objective's period and never after `today`, a
     `date` from the adapter (`local_today()`); a `datetime` is a
     `ValueError`.
+- **Actions, policy and risks (D13)**: the `actions` register
+  (`AccionObjetivo`) plans what is to be done, with a person, a deadline, a
+  state and a result. A completed action needs its completion date (never in
+  the future) and result; only an `activo` objective takes new actions
+  and one with actions is not deleted; deleting an action takes a reason.
+  `action_counts` counts them per objective and `is_action_overdue` is the
+  pure overdue rule. `policy_revisions` lists the published quality-policy
+  revisions an objective may cite (`politica_revision_id`), and `riesgos` and
+  `oportunidades` replace the risks and opportunities it addresses;
+  `risks.citing_risk` and `citing_opportunity` give the objectives citing
+  each, and a risk or opportunity so cited is refused on delete.
 - **Locked target**: once an objective has measurements, `objectives.update`
   refuses a change of `meta` or `sentido` (`TARGET_FIXED`) and `delete`
   refuses the objective (`HAS_MEASUREMENTS`).
@@ -754,6 +779,13 @@ the lists filtered by lateness, take `today` from the adapter
   period, uncapped: the management review caps them. `for_origin(session,
   actor, origen, record_id)` gives the origin pages the changes a record
   gives rise to.
+- **Revisions and date history (D14)**: `cite_revision` records, once a change
+  is implemented, the revision of each affected document that implements it
+  (`cambio_documentos.revision_id`; `may_cite_revision` is the permission rule,
+  administrators and auditors) and `revisions_of` lists them. Each change of
+  `fecha_prevista` is kept in the immutable `HistorialFechaPrevista`
+  (`date_history`: date, person, previous and new date and reason); once the
+  change is approved the reason (`motivo_fecha_prevista`) is mandatory.
 - Like every service it flushes and never commits and writes an audit row
   next to each change. An integrity failure while a change is created,
   updated or moved, inside its audit row included, is

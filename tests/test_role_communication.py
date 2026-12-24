@@ -487,11 +487,13 @@ class WebTestCase(ChangeScreensBase):
         approved = self.approved("Aprobado")
         self.login(ADMIN)
         form = self.html(f"{CHANGES}/{approved}/editar")
-        self.assertEqual(["comunicacion", "responsable_id", "fecha_prevista", "procesos",
-                          "documentos", "roles"], self.names(form))
+        self.assertEqual(["comunicacion", "responsable_id", "fecha_prevista",
+                          "motivo_fecha_prevista", "procesos", "documentos", "roles"],
+                         self.names(form))
         self.post(f"{CHANGES}/{approved}/editar", {
             "comunicacion": "Correo", "responsable_id": str(self.ines),
-            "fecha_prevista": "2027-01-31", "roles": [str(calidad)]},
+            "fecha_prevista": "2027-01-31", "motivo_fecha_prevista": "Nueva fecha",
+            "roles": [str(calidad)]},
             expect=f"{CHANGES}/{approved}")
         with self.app.app_context():
             self.assertEqual([calidad], self.stored(approved).rol_ids)

@@ -62,17 +62,19 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from functools import partial
 from typing import Any
 
-from sqlalchemy import exists, false, func, select
+from sqlalchemy import and_, exists, false, func, not_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import (
-    EstadoObjetivo, FrecuenciaMedicion, MedicionObjetivo, ObjetivoCalidad, ProcesoOperacion,
-    SentidoObjetivo,
+    AccionObjetivo, Document, DocumentCategory, DocumentRevision, EstadoAccionObjetivo, EstadoObjetivo,
+    EstadoRevision, FrecuenciaMedicion, MedicionObjetivo, ObjetivoCalidad, Oportunidad,
+    ProcesoOperacion, Riesgo, SentidoObjetivo,
 )
-from . import crud, fields, people, policy
+from . import audit, crud, fields, people, policy
 from .actor import Actor
-from .errors import Conflict, NotFound, ValidationError
+from .attribution import stamp_created, stamp_updated
+from .errors import Conflict, NotFound, PermissionDenied, ValidationError
 from .policy import Action, Resource
 
 TEXT_MAX = 200  # mirrors ``titulo`` and ``indicador``
@@ -97,6 +99,31 @@ TARGET_FIXED = "La meta y su sentido no pueden cambiar porque el objetivo ya tie
 HAS_MEASUREMENTS = (
     "No se puede eliminar un objetivo que tiene mediciones; elimina antes sus mediciones."
 )
+HAS_ACTIONS = (
+    "No se puede eliminar un objetivo que tiene acciones; elimina antes sus acciones."
+)
+RISKS, OPPORTUNITIES = "riesgos", "oportunidades"
+LINK_KEYS = (RISKS, OPPORTUNITIES)
+NOT_A_MAPPING = "Los datos deben ser un objeto con campos."
+RISK_IDS = "El campo «riesgos» debe ser una lista de identificadores de riesgo."
+OPPORTUNITY_IDS = "El campo «oportunidades» debe ser una lista de identificadores de oportunidad."
+UNKNOWN_RISKS = "Riesgos desconocidos en «riesgos»: {ids}."
+UNKNOWN_OPPORTUNITIES = "Oportunidades desconocidas en «oportunidades»: {ids}."
+LINKS_NEED_READ = ("Sin permiso para leer riesgos y oportunidades no se pueden indicar los campos "
+                   "«riesgos» y «oportunidades»; omítelos para conservar los vínculos actuales.")
+UNKNOWN_POLICY = (
+    "El campo «politica_revision_id» no corresponde a ninguna revisión publicada de la "
+    "política de calidad."
+)
+ACTION_NOT_FOUND = "Acción del objetivo no encontrada."
+ACTION_OBJECTIVE_FIXED = "Una acción no puede cambiar de objetivo."
+ACTIONS_NEED_ACTIVE = "Solo se pueden añadir acciones a un objetivo activo."
+ACTION_COMPLETION_REQUIRED = "Indica la fecha de finalización de una acción completada."
+ACTION_COMPLETION_ONLY_WHEN_DONE = "Solo una acción completada tiene fecha de finalización."
+ACTION_COMPLETION_IN_FUTURE = "La fecha de finalización no puede ser futura."
+ACTION_RESULT_REQUIRED = "Indica el resultado de una acción completada."
+BAD_FILTER = "El filtro «{key}» no admite ese valor."
+BAD_FLAG = "El filtro «{key}» debe ser verdadero o falso."
 DELETE_CONFLICT = (
     "No se ha podido eliminar el objetivo porque sus datos han cambiado entretanto; "
     "vuelve a intentarlo."
@@ -149,6 +176,19 @@ def _process_exists(session: Session, key: str, value: int | None, current: int 
         raise ValidationError(f"El campo «{key}» no corresponde a ningún proceso.")
 
 
+def _policy_revision(session: Session, key: str, value: int | None, current: int | None) -> None:
+    """A ``crud.Field.check`` refusing a revision that is not a published one of the policy."""
+    if value is None or value == current:
+        return
+    revision = session.get(DocumentRevision, value) if people.is_db_id(value) else None
+    if (revision is None or revision.estado not in PUBLISHED
+            or revision.document.category is not DocumentCategory.POLITICA_CALIDAD):
+        raise ValidationError(UNKNOWN_POLICY)
+
+
+PUBLISHED = (EstadoRevision.vigente, EstadoRevision.obsoleto)
+
+
 def _default_year(session: Session, data: Any, found: ObjetivoCalidad | None) -> Any:
     """On create without ``anio``, the year of a valid ``fecha_inicio``."""
     if found is not None or not isinstance(data, Mapping) or "anio" in data:
@@ -186,6 +226,7 @@ OBJECTIVE_SPEC = crud.Spec(
         crud.Field("recursos", partial(fields.text, strip=False)),
         crud.Field("evaluacion", partial(fields.text, strip=False)),
         crud.Field("estado", partial(fields.enum_member, enum_cls=EstadoObjetivo)),
+        crud.Field("politica_revision_id", fields.integer, check=_policy_revision),
     ),
     # Newest year first, then the soonest deadline.
     order_by=(ObjetivoCalidad.anio.desc(), ObjetivoCalidad.fecha_limite, ObjetivoCalidad.id),
@@ -208,8 +249,41 @@ MEASUREMENT_SPEC = crud.Spec(
     conflict=DUPLICATE_DATE,
 )
 
+
+
+def _optional_date(data: Mapping[str, Any], key: str) -> date | None:
+    """A ``date`` (not a ``datetime`` or text), or ``None``."""
+    value = data[key]
+    if value is None or (isinstance(value, date) and not isinstance(value, datetime)):
+        return value
+    raise ValidationError(f"El campo «{key}» debe ser una fecha.")
+
+
+ACTION_SPEC = crud.Spec(
+    model=AccionObjetivo,
+    resource=Resource.QUALITY_OBJECTIVES,
+    not_found=ACTION_NOT_FOUND,
+    fields=(
+        crud.Field("objetivo_id", partial(fields.integer, required=True), required=True),
+        crud.Field("descripcion", partial(fields.text, required=True, strip=False),
+                   required=True),
+        crud.Field("responsable_id", partial(fields.integer, required=True), required=True,
+                   check=people.check_reference),
+        crud.Field("fecha_limite", fields.required_date, required=True),
+        crud.Field("estado", partial(fields.enum_member, enum_cls=EstadoAccionObjetivo)),
+        crud.Field("fecha_completada", _optional_date),
+        crud.Field("resultado", partial(fields.text, strip=False)),
+    ),
+    # The soonest deadline first.
+    order_by=(AccionObjetivo.fecha_limite, AccionObjetivo.id),
+)
+
 _OBJECTIVE_FIELDS = {f.name: f for f in OBJECTIVE_SPEC.fields}
 _MEASUREMENT_FIELDS = {f.name: f for f in MEASUREMENT_SPEC.fields}
+_ACTION_FIELDS = {f.name: f for f in ACTION_SPEC.fields}
+# The columns plus the link lists; the MCP registry mirrors both.
+OBJECTIVE_WRITABLE = OBJECTIVE_SPEC.writable | set(LINK_KEYS)
+OPEN_ACTION_STATES = (EstadoAccionObjetivo.pendiente, EstadoAccionObjetivo.en_curso)
 
 
 def _measurements_foreign_key() -> str:
@@ -220,6 +294,8 @@ def _measurements_foreign_key() -> str:
 
 
 MEASUREMENTS_FK = _measurements_foreign_key()
+(ACTIONS_FK,) = {fk.constraint.name for fk in AccionObjetivo.__table__.foreign_keys
+                 if fk.column.table is ObjetivoCalidad.__table__}
 
 
 # -- objectives ------------------------------------------------------------------------
@@ -228,39 +304,127 @@ MEASUREMENTS_FK = _measurements_foreign_key()
 def _create_objective(session: Session, actor: Actor, data: Mapping[str, Any]) -> ObjetivoCalidad:
     """Create an objective; it starts ``activo`` unless ``estado`` is given."""
     policy.require(actor, Action.CREATE, Resource.QUALITY_OBJECTIVES)
-    _check_period(session, data, None)
-    return crud.create(OBJECTIVE_SPEC, session, actor, data)
+    columns, links = _split(session, actor, data)
+    _check_period(session, columns, None)
+    columns = _default_year(session, columns, None)
+    fields.require_keys(columns, frozenset(f.name for f in OBJECTIVE_SPEC.fields if f.required))
+    created = ObjetivoCalidad(**_clean_columns(session, columns, None),
+                              riesgos=links.get(RISKS, []), oportunidades=links.get(OPPORTUNITIES, []))
+    stamp_created(created, actor)
+    session.add(created)
+    try:
+        row = audit.record(session, actor, "create", created)  # flushes to obtain the id
+    except IntegrityError as exc:
+        raise Conflict() from exc
+    row.after = _snapshot(created)  # still pending: add the lists
+    return created
 
 
 def _update_objective(session: Session, actor: Actor, objective_id: int,
                       data: Mapping[str, Any]) -> ObjetivoCalidad:
-    """Apply the given fields; the target and its direction stay once measured."""
+    """Apply the given fields; the target and its direction stay once measured.
+
+    Each link list given replaces the current one.
+    """
     policy.require(actor, Action.UPDATE, Resource.QUALITY_OBJECTIVES)
     found = _lock_objective(session, objective_id)
-    _check_period(session, data, found)
-    if _well_formed(OBJECTIVE_SPEC, data):
-        changed = [key for key in ("meta", "sentido") if key in data
-                   and _OBJECTIVE_FIELDS[key].clean(data, key) != getattr(found, key)]
-        if changed and _has_measurements(session, found.id):
-            raise ValidationError(TARGET_FIXED)
-    return crud.update(OBJECTIVE_SPEC, session, actor, found.id, data)
+    columns, links = _split(session, actor, data)
+    _check_period(session, columns, found)
+    values = _clean_columns(session, columns, found)
+    changes = {key: value for key, value in values.items() if getattr(found, key) != value}
+    if {"meta", "sentido"} & changes.keys() and _has_measurements(session, found.id):
+        raise ValidationError(TARGET_FIXED)
+    current = {RISKS: found.riesgo_ids, OPPORTUNITIES: found.oportunidad_ids}
+    linked = {key: records for key, records in links.items()
+              if [record.id for record in records] != current[key]}
+    if not changes and not linked:
+        return found
+    before = _snapshot(found)
+    for key, value in changes.items():
+        setattr(found, key, value)
+    for key, records in linked.items():
+        setattr(found, key, records)
+    stamp_updated(found, actor)
+    try:
+        audit.record(session, actor, "update", found, before=before, after=_snapshot(found))
+        session.flush()
+    except IntegrityError as exc:
+        raise Conflict() from exc
+    return found
 
 
 def _delete_objective(session: Session, actor: Actor, objective_id: int) -> None:
-    """Hard-delete an objective without measurements; one with them raises ``Conflict``.
+    """Hard-delete an objective without measurements or actions; one with them raises ``Conflict``.
 
-    A measurement recorded after the check meets the foreign key at the flush.
+    Its risk and opportunity links go with it. A measurement or an action recorded after the
+    check meets the foreign key at the flush.
     """
     policy.require(actor, Action.DELETE, Resource.QUALITY_OBJECTIVES)
     found = _lock_objective(session, objective_id)
     if _has_measurements(session, found.id):
         raise Conflict(HAS_MEASUREMENTS)
+    if _has_actions(session, found.id):
+        raise Conflict(HAS_ACTIONS)
+    audit.record(session, actor, "delete", found, before=_snapshot(found))
+    session.delete(found)
     try:
-        crud.delete(OBJECTIVE_SPEC, session, actor, found.id)
-    except Conflict as exc:
-        cause = exc.__cause__
-        mine = _violated_constraint(cause) == MEASUREMENTS_FK
-        raise Conflict(HAS_MEASUREMENTS if mine else DELETE_CONFLICT) from cause
+        session.flush()
+    except IntegrityError as exc:
+        violated = _violated_constraint(exc)
+        message = (HAS_MEASUREMENTS if violated == MEASUREMENTS_FK
+                   else HAS_ACTIONS if violated == ACTIONS_FK else DELETE_CONFLICT)
+        raise Conflict(message) from exc
+
+
+def _split(session: Session, actor: Actor, data: Any) -> tuple[dict[str, Any], dict[str, list[Any]]]:
+    """The column keys of ``data`` and the risks and opportunities it names, as records."""
+    if not isinstance(data, Mapping):
+        raise ValidationError(NOT_A_MAPPING)
+    fields.reject_unknown(data, OBJECTIVE_WRITABLE)
+    if any(key in data for key in LINK_KEYS) and not policy.can(
+            actor, Action.READ, Resource.RISKS_OPPORTUNITIES):
+        raise PermissionDenied(LINKS_NEED_READ)  # the caller cannot see what it would replace
+    columns = {key: value for key, value in data.items() if key not in LINK_KEYS}
+    links: dict[str, list[Any]] = {}
+    if RISKS in data:
+        links[RISKS] = _records(session, Riesgo, data[RISKS], RISK_IDS, UNKNOWN_RISKS)
+    if OPPORTUNITIES in data:
+        links[OPPORTUNITIES] = _records(session, Oportunidad, data[OPPORTUNITIES],
+                                        OPPORTUNITY_IDS, UNKNOWN_OPPORTUNITIES)
+    return columns, links
+
+
+def _records(session: Session, model: type, value: Any, malformed: str, unknown: str) -> list[Any]:
+    """The records named by ``value`` (``None`` means none), by id; each must exist."""
+    if value is None:
+        return []
+    if not isinstance(value, (list, tuple)) or not all(
+            isinstance(item, int) and not isinstance(item, bool) for item in value):
+        raise ValidationError(malformed)
+    wanted = set(value)
+    searchable = [item for item in wanted if people.is_db_id(item)]
+    found = list(session.scalars(select(model).where(model.id.in_(searchable)).order_by(model.id))
+                 ) if searchable else []
+    missing = sorted(wanted - {record.id for record in found})
+    if missing:
+        raise ValidationError(unknown.format(ids=", ".join(map(str, missing))))
+    return found
+
+
+def _clean_columns(session: Session, columns: Mapping[str, Any],
+                   found: ObjetivoCalidad | None) -> dict[str, Any]:
+    """The validated column values (the spec's validators, then their database checks)."""
+    values = {f.name: f.clean(columns, f.name) for f in OBJECTIVE_SPEC.fields if f.name in columns}
+    for f in OBJECTIVE_SPEC.fields:
+        if f.check is not None and f.name in values:
+            f.check(session, f.name, values[f.name], None if found is None
+                    else getattr(found, f.name))
+    return values
+
+
+def _snapshot(found: ObjetivoCalidad) -> dict[str, Any]:
+    """Column values plus the cited risks and opportunities, as stored on the audit rows."""
+    return audit.snapshot(found) | {RISKS: found.riesgo_ids, OPPORTUNITIES: found.oportunidad_ids}
 
 
 def _check_period(session: Session, data: Any, found: ObjetivoCalidad | None) -> None:
@@ -365,13 +529,14 @@ def _delete_measurement(session: Session, actor: Actor, measurement_id: int) -> 
     crud.delete(MEASUREMENT_SPEC, session, actor, found.id)
 
 
-def _active_objective(session: Session, objective_id: int) -> ObjetivoCalidad:
-    """The objective, read with a shared lock (``FOR SHARE``), that takes measurements."""
+def _active_objective(session: Session, objective_id: int,
+                      not_active: str = OBJECTIVE_NOT_ACTIVE) -> ObjetivoCalidad:
+    """The objective, read with a shared lock (``FOR SHARE``), that takes measurements or actions."""
     found = _locked(session, objective_id, read=True)
     if found is None:
         raise ValidationError(UNKNOWN_OBJECTIVE)
     if found.estado is not EstadoObjetivo.activo:
-        raise ValidationError(OBJECTIVE_NOT_ACTIVE)
+        raise ValidationError(not_active)
     return found
 
 
@@ -390,6 +555,154 @@ def _measurement_conditions(objetivo_id: int | None = None) -> list[Any]:
         return []
     return [MedicionObjetivo.objetivo_id == objetivo_id
             if people.is_db_id(objetivo_id) else false()]
+
+
+# -- actions (decision D13) -------------------------------------------------------------
+
+
+def _create_action(session: Session, actor: Actor, data: Mapping[str, Any], *,
+                   today: date) -> AccionObjetivo:
+    """Add an action to an active objective; it starts ``pendiente``."""
+    policy.require(actor, Action.CREATE, Resource.QUALITY_OBJECTIVES)
+    today = _today(today)
+    _reject_unknown(ACTION_SPEC, data)
+    if _well_formed(ACTION_SPEC, data):
+        if "objetivo_id" in data:
+            _active_objective(session, _ACTION_FIELDS["objetivo_id"].clean(data, "objetivo_id"),
+                              ACTIONS_NEED_ACTIVE)
+        _check_action(data, None, today)
+    return crud.create(ACTION_SPEC, session, actor, data)
+
+
+def _update_action(session: Session, actor: Actor, action_id: int, data: Mapping[str, Any], *,
+                   today: date) -> AccionObjetivo:
+    """Apply the given fields; the action keeps its objective, which may have closed since."""
+    policy.require(actor, Action.UPDATE, Resource.QUALITY_OBJECTIVES)
+    today = _today(today)
+    _reject_unknown(ACTION_SPEC, data)
+    found = session.get(AccionObjetivo, action_id) if people.is_db_id(action_id) else None
+    if found is None:
+        raise NotFound(ACTION_NOT_FOUND)
+    if _well_formed(ACTION_SPEC, data):
+        if ("objetivo_id" in data and _ACTION_FIELDS["objetivo_id"].clean(
+                data, "objetivo_id") != found.objetivo_id):
+            raise ValidationError(ACTION_OBJECTIVE_FIXED)
+        if _action_changed(found, data):  # a no-op is left to ``crud``, which writes nothing
+            _check_action(data, found, today)
+    return crud.update(ACTION_SPEC, session, actor, found.id, data)
+
+
+def _delete_action(session: Session, actor: Actor, action_id: int) -> None:
+    """Hard-delete an action, keeping its snapshot and the reason in the audit log."""
+    crud.delete(ACTION_SPEC, session, actor, action_id)
+
+
+def _action_final(data: Mapping[str, Any], found: AccionObjetivo | None, key: str) -> Any:
+    """``key`` of an action as the write leaves it: the clean given value, else the record's."""
+    if key in data:
+        return _ACTION_FIELDS[key].clean(data, key)
+    return None if found is None else getattr(found, key)
+
+
+def _action_changed(found: AccionObjetivo, data: Mapping[str, Any]) -> bool:
+    """Whether ``data`` changes ``found``; invalid data counts as a change."""
+    try:
+        return any(_action_final(data, None, key) != getattr(found, key) for key in data)
+    except ValidationError:
+        return True
+
+
+def _check_action(data: Mapping[str, Any], found: AccionObjetivo | None, today: date) -> None:
+    """Completion rules (6.2.2) on the values the write leaves."""
+    final = partial(_action_final, data, found)
+    done = (final("estado") or EstadoAccionObjetivo.pendiente) is EstadoAccionObjetivo.completada
+    completed = final("fecha_completada")
+    if done and completed is None:
+        raise ValidationError(ACTION_COMPLETION_REQUIRED)
+    if not done and completed is not None:
+        raise ValidationError(ACTION_COMPLETION_ONLY_WHEN_DONE)
+    if "fecha_completada" in data and completed is not None and completed > today:
+        raise ValidationError(ACTION_COMPLETION_IN_FUTURE)
+    if done and final("resultado") is None:
+        raise ValidationError(ACTION_RESULT_REQUIRED)
+
+
+def _overdue_actions(today: date) -> Any:
+    """SQL: pending or in progress past the deadline; never NULL."""
+    return and_(AccionObjetivo.estado.in_(OPEN_ACTION_STATES), AccionObjetivo.fecha_limite < today)
+
+
+def is_action_overdue(action: AccionObjetivo, *, today: date) -> bool:
+    """Whether ``action`` is pending or in progress after its deadline."""
+    return action.estado in OPEN_ACTION_STATES and action.fecha_limite < today
+
+
+def _action_conditions(objetivo_id: int | None = None, estado: Any = None,
+                       responsable_id: int | None = None, vencida: bool | None = None,
+                       today: date | None = None) -> list[Any]:
+    """Action filters (AND); ``vencida`` needs ``today``, the adapter's date."""
+    where: list[Any] = []
+    for column, value in ((AccionObjetivo.objetivo_id, objetivo_id),
+                          (AccionObjetivo.responsable_id, responsable_id)):
+        if value is not None:
+            where.append(column == value if people.is_db_id(value) else false())
+    if estado:
+        try:
+            member = fields.enum_member({"estado": estado}, "estado", EstadoAccionObjetivo)
+        except ValidationError:
+            raise ValidationError(BAD_FILTER.format(key="estado")) from None
+        where.append(AccionObjetivo.estado == member)
+    if vencida is not None:
+        if not isinstance(vencida, bool):
+            raise ValidationError(BAD_FLAG.format(key="vencida"))
+        late = _overdue_actions(_today(today))
+        where.append(late if vencida else not_(late))
+    return where
+
+
+def action_counts(session: Session, objective: ObjetivoCalidad, *, today: date) -> tuple[int, int]:
+    """How many actions the objective has and how many are overdue on ``today``.
+
+    No policy check: for adapters that already read the objective.
+    """
+    today = _today(today)
+    total, late = session.execute(
+        select(func.count(), func.count().filter(_overdue_actions(today)))
+        .where(AccionObjetivo.objetivo_id == objective.id)).one()
+    return total, late
+
+
+def policy_revisions(session: Session) -> list[DocumentRevision]:
+    """The published revisions of the quality policy documents an objective may cite.
+
+    By document code then revision number, the newest first. No policy check: for the objective
+    form, whose writers read the documents.
+    """
+    return list(session.scalars(
+        select(DocumentRevision).join(DocumentRevision.document)
+        .where(DocumentRevision.estado.in_(PUBLISHED),
+               Document.category == DocumentCategory.POLITICA_CALIDAD)
+        .order_by(Document.code, DocumentRevision.numero.desc())))
+
+
+def citing_risk(session: Session, actor: Actor, risk_id: Any) -> list[ObjetivoCalidad]:
+    """The objectives that address the risk, in the register's order; read grant."""
+    return _citing(session, actor, ObjetivoCalidad.riesgos.any(Riesgo.id == risk_id), risk_id)
+
+
+def citing_opportunity(session: Session, actor: Actor,
+                       opportunity_id: Any) -> list[ObjetivoCalidad]:
+    """The objectives that address the opportunity, in the register's order; read grant."""
+    return _citing(session, actor, ObjetivoCalidad.oportunidades.any(
+        Oportunidad.id == opportunity_id), opportunity_id)
+
+
+def _citing(session: Session, actor: Actor, condition: Any, record_id: Any) -> list[ObjetivoCalidad]:
+    policy.require(actor, Action.READ, Resource.QUALITY_OBJECTIVES)
+    if not people.is_db_id(record_id):
+        return []
+    return list(session.scalars(select(ObjetivoCalidad).where(condition)
+                                .order_by(*OBJECTIVE_SPEC.order_by)))
 
 
 @dataclass(frozen=True)
@@ -444,6 +757,14 @@ objectives = Register(
     create=_create_objective,
     update=_update_objective,
     delete=_delete_objective,
+)
+
+actions = Register(
+    SPEC=ACTION_SPEC,
+    conditions=_action_conditions,
+    create=_create_action,
+    update=_update_action,
+    delete=_delete_action,
 )
 
 measurements = MeasurementRegister(
@@ -563,6 +884,10 @@ def _by_objective(session: Session,
 def _has_measurements(session: Session, objective_id: int) -> bool:
     return bool(session.scalar(
         select(exists().where(MedicionObjetivo.objetivo_id == objective_id))))
+
+
+def _has_actions(session: Session, objective_id: int) -> bool:
+    return bool(session.scalar(select(exists().where(AccionObjetivo.objetivo_id == objective_id))))
 
 
 def _locked(session: Session, objective_id: Any, *, read: bool) -> ObjetivoCalidad | None:

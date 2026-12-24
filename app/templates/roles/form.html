@@ -22,5 +22,16 @@
 {% block content %}
 {{ page_header('Cláusula 5.3 · Roles y responsabilidades', titulo) }}
 <p class="muted">Un rol no puede reportar a sí mismo ni a un rol que ya le reporta, directa o indirectamente. Las personas que lo desempeñan se asignan desde su ficha.</p>
+{% if rol and (rol.responsabilidades or rol.autoridades) %}
+<article class="card">
+    <header class="card__header"><h2 class="card__title">Texto anterior</h2></header>
+    <div class="card__body">
+        <p class="muted">Texto libre escrito antes de que existieran los elementos por línea; ya no se edita. Pásalo, si quieres, a las listas del formulario.</p>
+        {% for titulo, texto in [('Responsabilidades', rol.responsabilidades), ('Autoridades', rol.autoridades)] if texto %}
+        <p class="card__text"><strong>{{ titulo }}</strong><br>{{ texto }}</p>
+        {% endfor %}
+    </div>
+</article>
+{% endif %}
 {{ form_card(form, url_for('rol.show_role', rol_id=rol.id_rol) if rol else url_for('rol.list_roles'), 'Guardar cambios' if rol else 'Crear') }}
 {% endblock %}

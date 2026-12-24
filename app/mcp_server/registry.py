@@ -23,7 +23,7 @@ from ..models import (
     ConclusionAuditoria, EstadoReclamacion, TipoConfirmacion, TipoEncuesta, IndicadorSatisfaccion, SentidoMetaSatisfaccion,
     DecisionOportunidad, DocumentCategory, EfectoCuestion, EficaciaAccion, EstadoAccionCorrectiva,
     EstadoAccionRevision, EstadoAccionRiesgo, EstadoAlcance, EstadoAuditoriaEnum, EstadoCambio,
-    EstadoCuestion, EstadoMejora, OrigenMejora, EstadoNoConformidad, EstadoObjetivo, EstadoOportunidad,
+    EstadoAccionObjetivo, EstadoCuestion, EstadoMejora, OrigenMejora, EstadoNoConformidad, EstadoObjetivo, EstadoOportunidad,
     EstadoProgramaAuditoria, EstadoProveedor, EstadoRevision, EstadoRevisionDireccion, EstadoRiesgo,
     EstadoTareaCambio, FrecuenciaMedicion, GravedadNoConformidad, NivelRiesgo, OrigenCambio,
     OrigenNoConformidad, OrigenRiesgo, PrioridadOportunidad, ResultadoEvaluacion, SentidoObjetivo,
@@ -55,7 +55,8 @@ class FieldDef:
     """One writable field or list filter, as described to an agent.
 
     ``type`` is ``string``, ``date`` (YYYY-MM-DD), ``datetime`` (ISO 8601),
-    ``integer``, ``integer_list`` (a JSON array of integers), ``number`` (a
+    ``integer``, ``integer_list`` (a JSON array of integers), ``string_list`` (a JSON array of
+    texts), ``number`` (a
     JSON number or decimal text; records return it as decimal text with the
     decimals of its column, e.g. ``"95.0000"`` or ``"12.500"``), ``boolean``, ``enum`` (one of ``allowed``) or
     ``object`` (a JSON object, shaped as ``note`` says) or ``object_list`` (a JSON array of
@@ -126,6 +127,13 @@ def _process_extras(process: Any) -> dict[str, Any]:
             "documentos": _readable_document_ids(session, process.documento_ids)}
 
 
+def _role_extras(role: Any) -> dict[str, Any]:
+    """The processes the role is responsible for and its responsibilities and authorities as
+    list items (the old free text stays in its own columns)."""
+    return {"procesos": role.proceso_ids,
+            **roles_responsibilities.items_of(object_session(role), role.id_rol)}
+
+
 def _audit_extras(found: Any) -> dict[str, Any]:
     return {"equipo_ids": found.equipo_ids, "proceso_ids": found.proceso_ids}
 
@@ -175,8 +183,22 @@ def _document_extras(document: Any) -> dict[str, Any]:
 def _objective_extras(objective: Any) -> dict[str, Any]:
     """The objective's latest value, target met, trend and next measurement (QO2, QO3)."""
     session = object_session(objective)
-    return quality_objectives.summary(
-        objective, quality_objectives.measurements_of(session, objective.id), today=local_today())
+    today = local_today()
+    actions, late = quality_objectives.action_counts(session, objective, today=today)
+    extras = quality_objectives.summary(
+        objective, quality_objectives.measurements_of(session, objective.id), today=today) | {
+        "acciones": actions, "acciones_vencidas": late}
+    try:
+        readable = can(current_actor(), Action.READ, Resource.RISKS_OPPORTUNITIES)
+    except ToolError:  # serialised outside a tool call: the caller is not privileged
+        readable = False
+    if readable:
+        extras |= {"riesgos": objective.riesgo_ids, "oportunidades": objective.oportunidad_ids}
+    return extras
+
+
+def _objective_action_extras(action: Any) -> dict[str, Any]:
+    return {"vencida": quality_objectives.is_action_overdue(action, today=local_today())}
 
 
 def _measurement_extras(measurement: Any) -> dict[str, Any]:
@@ -249,9 +271,18 @@ def _scope_extras(scope: Any) -> dict[str, Any]:
 
 
 def _change_extras(change: Any) -> dict[str, Any]:
-    """The processes, documents and roles the change affects and whether it is past its plan."""
+    """The processes, documents and roles the change affects, the revision that implements it in
+    each document, the history of its planned date and whether it is past its plan."""
+    session = object_session(change)
     return {"procesos": change.proceso_ids, "documentos": change.documento_ids,
             "roles": change.rol_ids,
+            "documentos_revisiones": {str(document): revision for document, revision
+                                      in qms_changes.revisions_of(session, change.id).items()},
+            "historial_fecha_prevista": [
+                {"fecha": entry.fecha, "persona_id": entry.persona_id, "autor": entry.autor,
+                 "fecha_anterior": entry.fecha_anterior, "fecha_nueva": entry.fecha_nueva,
+                 "motivo": entry.motivo}
+                for entry in qms_changes.date_history(session, change.id)],
             "fuera_de_plazo": qms_changes.fuera_de_plazo(change, today=local_today())}
 
 
@@ -651,7 +682,11 @@ def _change_modules() -> tuple[Module, ...]:
                 "Person (personas) who owns the change; never its effectiveness reviewer.")),
             _f("fecha_propuesta", "date", True, note="Never in the future."),
             _f("fecha_prevista", "date", note=(
-                "Planned implementation; not before fecha_propuesta. Needed to approve.")),
+                "Planned implementation; not before fecha_propuesta. Needed to approve. Each "
+                "change of it is kept in historial_fecha_prevista.")),
+            _f("motivo_fecha_prevista", note=(
+                "Why fecha_prevista changes; only together with a new fecha_prevista, and "
+                "required once the change is aprobado. Not stored on the change itself.")),
             _f("procesos", "integer_list", note="Processes (procesos) it affects; replaces them."),
             _f("documentos", "integer_list", note=(
                 "Documents (documentos) it affects, withdrawn ones too; replaces them.")),
@@ -1149,11 +1184,20 @@ _MODULES = (
            Resource.ROLES_RESPONSIBILITIES, roles_responsibilities, (
         _f("rol", required=True), _f("compromiso_calidad", "boolean"),
         _f("alta_direccion", "boolean", note="Top-management role; defaults to false."),
-        _f("descripcion_politica_calidad"), _f("responsabilidades"), _f("autoridades"),
+        _f("descripcion_politica_calidad"),
+        # ``responsabilidades`` and ``autoridades`` (legacy free text) are returned in records
+        # but not writable: use the item lists.
+        _f("lista_responsabilidades", "string_list", note=(
+            "Responsibilities as ordered items (each up to 500 characters); replaces them.")),
+        _f("lista_autoridades", "string_list", note=(
+            "Authorities as ordered items (each up to 500 characters); replaces them.")),
+        _f("procesos", "integer_list", note=(
+            "Processes (procesos) the role is responsible for; replaces them. A process a role "
+            "cites cannot be deleted, nor a role that cites processes.")),
         _f("reporta_a_id", "integer", note=(
             "Role (roles_responsabilidades) it reports to; never itself nor a role that "
             "reports to it, directly or not. A role others report to cannot be deleted.")),
-    )),
+    ), extras=_role_extras),
     Module("recursos_capacitacion", "Training resources", Resource.TRAINING_RESOURCES,
            training_resources, (
         _f("recurso_necesario", required=True), _f("capacitacion_personal", "boolean"),
@@ -1368,9 +1412,34 @@ _MODULES = (
         _f("evaluacion", note="How the results are evaluated."),
         _f("estado", "enum", members=EstadoObjetivo,
            note="Starts activo; measurements are recorded only while activo."),
+        _f("politica_revision_id", "integer", note=(
+            "Revision (a published, vigente or obsolete, one of a document of category "
+            "POLITICA_CALIDAD) of the quality policy the objective supports.")),
+        _f("riesgos", "integer_list", note=(
+            "Risks (riesgos) it addresses; replaces them. A risk an objective cites cannot be "
+            "deleted.")),
+        _f("oportunidades", "integer_list", note=(
+            "Opportunities (oportunidades) it addresses; replaces them.")),
     ), (_f("anio", "integer"), _f("estado", "enum", members=EstadoObjetivo),
         _f("responsable_id", "integer"), _f("proceso_id", "integer")),
         extras=_objective_extras),
+    Module("acciones_objetivo", "Quality objective actions", Resource.QUALITY_OBJECTIVES,
+           _DatedRegister(quality_objectives.actions), (
+        _f("objetivo_id", "integer", True, note=(
+            "Objective (objetivos_calidad) the action belongs to; it must be activo to add "
+            "actions and the action cannot move later. An objective with actions cannot be "
+            "deleted.")),
+        _f("descripcion", required=True, note="What will be done (6.2.2 a)."),
+        _f("responsable_id", "integer", True, note="Person (personas) who owns the action."),
+        _f("fecha_limite", "date", True),
+        _f("estado", "enum", members=EstadoAccionObjetivo, note="Starts pendiente."),
+        _f("fecha_completada", "date", note=(
+            "Given exactly when estado is completada; not in the future.")),
+        _f("resultado", note="Required when estado is completada."),
+    ), (_f("objetivo_id", "integer"), _f("estado", "enum", members=EstadoAccionObjetivo),
+        _f("responsable_id", "integer"),
+        _f("vencida", "boolean", note="Pendiente or en_curso past fecha_limite.")),
+        extras=_objective_action_extras),
     Module("mediciones_objetivo", "Quality objective measurements",
            Resource.QUALITY_OBJECTIVES, _DatedWrites(quality_objectives.measurements), (
         _f("objetivo_id", "integer", True, note=(

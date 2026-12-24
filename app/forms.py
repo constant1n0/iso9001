@@ -23,7 +23,8 @@ from .models import (
     IndicadorSatisfaccion, SentidoMetaSatisfaccion,
     CATEGORIAS_POR_TIPO, CHANGE_LINKS, ESCALA_MAX, ESCALA_MIN, CanalContacto, CompetenceEvaluation,
     CompetenceType, DecisionOportunidad, DocumentCategory, EfectoCuestion, EficaciaAccion,
-    EficaciaCambio, EstadoAccionRevision, EstadoAccionRiesgo, EstadoAuditoriaEnum,
+    EficaciaCambio, EstadoAccionObjetivo, EstadoAccionRevision, EstadoAccionRiesgo,
+    EstadoAuditoriaEnum,
     EstadoCuestion, EstadoOportunidad, EstadoRiesgo, EstadoTareaCambio, FrecuenciaMedicion,
     GravedadNoConformidad, OrigenCambio, OrigenMejora, EficaciaMejora, OrigenNoConformidad, OrigenRiesgo,
     ResultadoVerificacion, RoleEnum, SentidoObjetivo, TipoAccionRevision, TipoContexto,
@@ -985,6 +986,23 @@ class ObjetivoCalidadForm(BaseForm):
                         validators=[Optional(), NumberRange(min=2000, max=2100)])
     recursos = TextAreaField('Recursos necesarios')
     evaluacion = TextAreaField('Cómo se evalúan los resultados')
+    politica_revision_id = SelectField('Versión de la política de calidad que apoya',
+                                       coerce=optional_id, choices=[('', '— Ninguna —')])
+    riesgos = SelectMultipleField('Riesgos que aborda', coerce=int, choices=[])
+    oportunidades = SelectMultipleField('Oportunidades que aborda', coerce=int, choices=[])
+
+
+class AccionObjetivoForm(BaseForm):
+    """A planned action of a quality objective (6.2.2): its owner, deadline and follow-up."""
+
+    descripcion = TextAreaField('Qué se va a hacer', validators=[DataRequired()])
+    responsable_id = required_person_field('Responsable')
+    fecha_limite = DateField('Fecha límite', validators=[DataRequired()])
+    estado = SelectField('Estado', coerce=member_name, validators=[DataRequired()],
+                         choices=[(m.name, m.value) for m in EstadoAccionObjetivo])
+    fecha_completada = DateField('Fecha de finalización (solo si está completada)',
+                                 validators=[Optional()])
+    resultado = TextAreaField('Resultado (obligatorio si está completada)')
 
 
 class MedicionObjetivoForm(BaseForm):
@@ -1268,8 +1286,10 @@ class LeadershipAnnulmentForm(BaseForm):
 class RolForm(BaseForm):
     rol = StringField('Nombre', validators=[DataRequired(), Length(max=50)])
     reporta_a_id = SelectField('Reporta a', coerce=optional_id, choices=[NO_MANAGER])
-    responsabilidades = TextAreaField('Responsabilidades')
-    autoridades = TextAreaField('Autoridades')
+    procesos = SelectMultipleField('Procesos de los que es responsable', coerce=int, choices=[])
+    # One item per line; the old free text is shown read-only by the page, never edited.
+    lista_responsabilidades = TextAreaField('Responsabilidades (una por línea)')
+    lista_autoridades = TextAreaField('Autoridades (una por línea)')
     compromiso_calidad = BooleanField('Compromiso con la calidad')
     alta_direccion = BooleanField('Alta dirección')
     descripcion_politica_calidad = TextAreaField('Política de calidad')
@@ -1562,6 +1582,9 @@ class CambioSGCForm(BaseForm):
     responsable_id = required_person_field('Responsable')
     fecha_propuesta = DateField('Fecha de propuesta', validators=[DataRequired()])
     fecha_prevista = DateField('Fecha prevista de implantación', validators=[Optional()])
+    motivo_fecha_prevista = StringField(
+        'Motivo del cambio de la fecha prevista (obligatorio si el cambio está aprobado)',
+        validators=[Length(max=500)])
     procesos = SelectMultipleField('Procesos afectados', coerce=int, choices=[])
     documentos = SelectMultipleField('Documentos afectados', coerce=int, choices=[])
     roles = SelectMultipleField('Roles afectados', coerce=int, choices=[])

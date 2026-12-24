@@ -30,6 +30,12 @@ change their state and add and edit measurements; administrators delete
   measurement forms live under their objective; one asked for under another
   objective is a 404, and while the objective is not ``activo`` they return to
   its page with the reason, so its measurements stay read-only.
+- An objective's page also lists its planned actions (6.2.2, decision D13 of
+  ``quality-hardening``) with an overdue badge, the quality policy revision it supports and the
+  risks and opportunities it addresses (the last two only to readers of risks and
+  opportunities). Actions are added and edited by administrators and auditors under their
+  objective (a new one only while it is ``activo``) and deleted, with the reason, by
+  administrators; an objective with actions is not offered for deletion.
 - Once measured, the target and its direction are shown locked on the edit form
   and left out of the update (the service refuses changing them).
 - The yearly PDF (``/pdf?anio=``, task QO-3) has the list's access. Without
@@ -59,16 +65,18 @@ from flask_login import login_required
 from ..audit_notifications import local_today
 from ..extensions import db
 from ..forms import (
-    CHOOSE_PERSON, MedicionObjetivoForm, ObjetivoCalidadForm, number_text, person_choices,
-    process_choices,
+    CHOOSE_PERSON, AccionObjetivoForm, MedicionObjetivoForm, ObjetivoCalidadForm, number_text,
+    person_choices, process_choices,
 )
-from ..models import EstadoObjetivo, MedicionObjetivo, ObjetivoCalidad, ProcesoOperacion
-from ..services import crud, people, process_operations
+from ..models import (
+    AccionObjetivo, EstadoObjetivo, MedicionObjetivo, ObjetivoCalidad, ProcesoOperacion,
+)
+from ..services import crud, people, process_operations, risks
 from ..services import quality_objectives as qo
 from ..services.actor import Actor
 from ..services.errors import NotFound
 from ..utils.pdf import pdf_response, render_pdf
-from ..utils.permissions import require_permission
+from ..utils.permissions import can, require_permission
 from ..utils.web_actor import current_actor
 from .auditoria_routes import committed
 from .people_routes import form_data, saved
@@ -77,7 +85,10 @@ bp = Blueprint('objetivo_calidad', __name__, url_prefix='/objetivos-calidad')
 
 OBJECTIVE_FIELDS = ('titulo', 'descripcion', 'proceso_id', 'responsable_id', 'indicador',
                     'unidad', 'meta', 'sentido', 'valor_inicial', 'frecuencia', 'fecha_inicio',
-                    'fecha_limite', 'anio', 'recursos', 'evaluacion')
+                    'fecha_limite', 'anio', 'recursos', 'evaluacion', 'politica_revision_id',
+                    'riesgos', 'oportunidades')
+ACTION_FIELDS = ('descripcion', 'responsable_id', 'fecha_limite', 'estado', 'fecha_completada',
+                 'resultado')
 TARGET_FIELDS = ('target', 'sentido')  # form attributes (``target`` posts ``meta``)
 MEASUREMENT_FIELDS = ('fecha', 'valor', 'registrado_por_id', 'comentario')
 STATES = frozenset(state.name for state in EstadoObjetivo)
@@ -164,9 +175,17 @@ def show_objective(objective_id: int) -> ResponseReturnValue:
     mediciones = _measurements(actor, objective_id)
     cumple = {m.id: qo.meets(m.valor, objetivo.meta, objetivo.sentido) for m in mediciones}
     activo = objetivo.estado is EstadoObjetivo.activo
+    today = local_today()
+    acciones = qo.actions.list_(db.session, actor, objetivo_id=objective_id, today=today)
+    readable = can('read', 'risks_opportunities')
     return render_template(
         'objetivos_calidad/detail.html',
         objetivo=objetivo,
+        acciones=acciones,
+        vencidas={a.id for a in acciones if qo.is_action_overdue(a, today=today)},
+        politica=objetivo.politica_revision,
+        riesgos=objetivo.riesgos if readable else None,
+        oportunidades=objetivo.oportunidades if readable else None,
         mediciones=mediciones,
         cumple=cumple,
         resumen=qo.summary(objetivo, mediciones, today=local_today()),
@@ -174,7 +193,8 @@ def show_objective(objective_id: int) -> ResponseReturnValue:
         transiciones=CLOSE_STATES if activo else REOPEN,
         proceso=_process_name(actor, objetivo.proceso_id),
         personas=people.names(db.session, actor, (
-            objetivo.responsable_id, *(m.registrado_por_id for m in mediciones))),
+            objetivo.responsable_id, *(m.registrado_por_id for m in mediciones),
+            *(a.responsable_id for a in acciones))),
         grafica={
             'fechas': [m.fecha.isoformat() for m in mediciones],
             'valores': [float(m.valor) for m in mediciones],
@@ -211,12 +231,17 @@ def _year_context(actor: Actor, year: int, today: date) -> dict[str, Any]:
                    key=lambda o: (o.fecha_limite, o.titulo.casefold(), o.id))
     measured = qo.measurements.by_objective(db.session, actor, [o.id for o in found])
     resumenes = {o.id: qo.summary(o, measured[o.id], today=today) for o in found}
+    acciones = {o.id: qo.actions.list_(db.session, actor, objetivo_id=o.id, today=today)
+                for o in found}
     active = [resumenes[o.id] for o in found if o.estado is EstadoObjetivo.activo]
     states = Counter(o.estado for o in found)
     return dict(
         anio=year,
         objetivos=found,
         mediciones=measured,
+        acciones=acciones,
+        acciones_vencidas={a.id for found_actions in acciones.values() for a in found_actions
+                           if qo.is_action_overdue(a, today=today)},
         resumenes=resumenes,
         cumple={m.id: qo.meets(m.valor, o.meta, o.sentido)
                 for o in found for m in measured[o.id]},
@@ -224,7 +249,9 @@ def _year_context(actor: Actor, year: int, today: date) -> dict[str, Any]:
         en_meta=sum(resumen['cumple'] is True for resumen in active),
         vencidas=sum(resumen['medicion_vencida'] for resumen in active),
         procesos={p.id_proceso: p.proceso for p in _processes(actor)},
-        personas=people.names(db.session, actor, (o.responsable_id for o in found)),
+        personas=people.names(db.session, actor, (
+            *(o.responsable_id for o in found),
+            *(a.responsable_id for found_actions in acciones.values() for a in found_actions))),
     )
 
 
@@ -268,6 +295,18 @@ def _objective_form(actor: Actor, objetivo: ObjetivoCalidad | None = None, *,
     form.responsable_id.choices = person_choices(
         people.choices(db.session, actor, include=getattr(objetivo, 'responsable_id', None)),
         empty=CHOOSE_PERSON)
+    form.politica_revision_id.choices = [
+        ('', '— Ninguna —'),
+        *((revision.id, f'{revision.document.code} · {revision.document.title} · '
+                        f'revisión {revision.numero} ({revision.estado.value})')
+          for revision in qo.policy_revisions(db.session))]
+    readable = can('read', 'risks_opportunities')
+    form.riesgos.choices = [(r.id, r.titulo) for r in risks.risks.list_(
+        db.session, actor)] if readable else []
+    form.oportunidades.choices = [(o.id, o.titulo) for o in risks.opportunities.list_(
+        db.session, actor)] if readable else []
+    if objetivo is not None and request.method == 'GET':
+        form.riesgos.data, form.oportunidades.data = objetivo.riesgo_ids, objetivo.oportunidad_ids
     if locked:
         for name in TARGET_FIELDS:
             delattr(form, name)
@@ -276,8 +315,10 @@ def _objective_form(actor: Actor, objetivo: ObjetivoCalidad | None = None, *,
 
 def _objective_data(form: ObjetivoCalidadForm) -> dict[str, Any]:
     """The service payload by posted name; a blank year is left out (the service keeps
-    or derives it)."""
-    data = {f.name: f.data for f in form if f.name in OBJECTIVE_FIELDS}
+    or derives it). Without the read grant on risks and opportunities their pickers were
+    empty, so their links are left out and the service keeps the current ones."""
+    hidden = () if can('read', 'risks_opportunities') else ('riesgos', 'oportunidades')
+    data = {f.name: f.data for f in form if f.name in OBJECTIVE_FIELDS and f.name not in hidden}
     if data.get('anio') is None:
         data.pop('anio', None)
     return data
@@ -422,4 +463,76 @@ def delete_measurement(objective_id: int, measurement_id: int) -> ResponseReturn
     if _active(actor, objective_id) is not None and committed(
             lambda: qo.measurements.delete(db.session, actor, measurement_id)):
         flash('Medición eliminada.', 'success')
+    return _objective_page(objective_id)
+
+
+# -- actions (decision D13) ------------------------------------------------------------
+
+
+def _action(actor: Actor, objective_id: int, action_id: int) -> AccionObjetivo:
+    """An action of the objective; one of another objective is a 404."""
+    found = qo.actions.get(db.session, actor, action_id)
+    if found.objetivo_id != objective_id:
+        raise NotFound(qo.ACTION_NOT_FOUND)
+    return found
+
+
+def _action_form(actor: Actor, accion: AccionObjetivo | None = None) -> AccionObjetivoForm:
+    """The action form; the owner picker keeps the stored one even when inactive."""
+    form = AccionObjetivoForm(obj=accion)
+    form.responsable_id.choices = person_choices(
+        people.choices(db.session, actor, include=getattr(accion, 'responsable_id', None)),
+        empty=CHOOSE_PERSON)
+    return form
+
+
+@bp.route('/<int:objective_id>/acciones/nueva', methods=['GET', 'POST'])
+@login_required
+@require_permission('create', 'quality_objectives')
+def new_action(objective_id: int) -> ResponseReturnValue:
+    """Plan an action; it takes the objective while it is active."""
+    actor = current_actor()
+    objetivo = qo.objectives.get(db.session, actor, objective_id)
+    if objetivo.estado is not EstadoObjetivo.activo:
+        flash(qo.ACTIONS_NEED_ACTIVE, 'danger')
+        return _objective_page(objective_id)
+    form = _action_form(actor)
+    if request.method == 'GET':
+        form.responsable_id.data = objetivo.responsable_id
+    if form.validate_on_submit() and saved(lambda: qo.actions.create(
+        db.session, actor, form_data(form, ACTION_FIELDS) | {'objetivo_id': objective_id},
+        today=local_today(),
+    )):
+        flash('Acción registrada.', 'success')
+        return _objective_page(objective_id)
+    return render_template('objetivos_calidad/action_form.html', form=form, objetivo=objetivo,
+                           accion=None)
+
+
+@bp.route('/<int:objective_id>/acciones/<int:action_id>/editar', methods=['GET', 'POST'])
+@login_required
+@require_permission('update', 'quality_objectives')
+def edit_action(objective_id: int, action_id: int) -> ResponseReturnValue:
+    actor = current_actor()
+    accion = _action(actor, objective_id, action_id)
+    objetivo = qo.objectives.get(db.session, actor, objective_id)
+    form = _action_form(actor, accion)
+    if form.validate_on_submit() and saved(lambda: qo.actions.update(
+        db.session, actor, action_id, form_data(form, ACTION_FIELDS), today=local_today(),
+    )):
+        flash('Acción actualizada.', 'success')
+        return _objective_page(objective_id)
+    return render_template('objetivos_calidad/action_form.html', form=form, objetivo=objetivo,
+                           accion=accion)
+
+
+@bp.route('/<int:objective_id>/acciones/<int:action_id>/eliminar', methods=['POST'])
+@login_required
+@require_permission('delete', 'quality_objectives')
+def delete_action(objective_id: int, action_id: int) -> ResponseReturnValue:
+    """Delete an action with the reason typed on the form (administrators)."""
+    actor = current_actor()
+    _action(actor, objective_id, action_id)
+    if committed(lambda: qo.actions.delete(db.session, actor, action_id)):
+        flash('Acción eliminada.', 'success')
     return _objective_page(objective_id)

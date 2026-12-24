@@ -78,12 +78,41 @@
         {% if documentos %}
         <ul class="list">
             {% for documento in documentos %}
-            <li class="list__item"><a class="list__primary" href="{{ url_for('document.view_document', document_id=documento.id) }}">{{ documento.code }} · {{ documento.title }}</a><span class="list__secondary">{% if documento.withdrawn_at %}<span class="badge">Retirado</span>{% endif %}</span></li>
+            <li class="list__item"><a class="list__primary" href="{{ url_for('document.view_document', document_id=documento.id) }}">{{ documento.code }} · {{ documento.title }}</a><span class="list__secondary">{% if documento.withdrawn_at %}<span class="badge">Retirado</span>{% endif %}{% if revisiones.get(documento.id) %} Revisión {{ revisiones[documento.id].numero }} · implanta el cambio{% endif %}</span>
+            {% if puede.citar %}
+            <form class="inline-form" action="{{ url_for('changes.cite_revision', change_id=c.id, document_id=documento.id) }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label class="visually-hidden" for="revision-{{ documento.id }}">Revisión que implanta el cambio</label>
+                <select id="revision-{{ documento.id }}" name="revision_id">
+                    <option value="">— Ninguna —</option>
+                    {% for revision in citables.get(documento.id, []) %}<option value="{{ revision.id }}"{{ ' selected' if revisiones.get(documento.id) and revisiones[documento.id].id == revision.id }}>Revisión {{ revision.numero }} ({{ revision.estado.value }})</option>{% endfor %}
+                </select>
+                <button type="submit" class="btn btn--sm">Guardar revisión</button>
+            </form>
+            {% endif %}</li>
             {% endfor %}
         </ul>
         {% else %}<p class="empty">No afecta a ningún documento que puedas consultar.</p>{% endif %}
     </article>
 </section>
+
+{% if historial %}
+<section aria-label="Historial de la fecha prevista">
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="historial-fecha">Historial de la fecha prevista</h2><span class="badge">{{ historial | length }}</span></header>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th scope="col">Cambio registrado</th><th scope="col">Fecha anterior</th><th scope="col">Fecha nueva</th><th scope="col">Persona</th><th scope="col">Motivo</th></tr></thead>
+                <tbody>
+                    {% for entrada in historial %}
+                    <tr><td class="date">{{ dia(entrada.fecha) }}</td><td class="date">{{ dia(entrada.fecha_anterior) }}</td><td class="date">{{ dia(entrada.fecha_nueva) }}</td><td>{{ entrada.autor }}</td><td>{{ entrada.motivo or '—' }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+</section>
+{% endif %}
 
 <section class="grid grid--2" aria-label="Roles afectados">
     <article class="card">

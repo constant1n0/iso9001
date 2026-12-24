@@ -136,4 +136,18 @@
 
 {{ cambios_card(cambios) }}
 {{ citantes_card(citantes, 'Ninguna no conformidad cita ' ~ ('este riesgo.' if riesgo else 'esta oportunidad.')) }}
+{% if objetivos is not none %}
+<article class="card">
+    <header class="card__header"><h2 class="card__title" id="objetivos">Objetivos de calidad que lo abordan</h2><span class="card__meta">6.2</span></header>
+    {% if objetivos %}
+    <ul class="list">
+        {% for objetivo in objetivos %}
+        <li class="list__item"><a class="list__primary" href="{{ url_for('objetivo_calidad.show_objective', objective_id=objetivo.id) }}">{{ objetivo.titulo }}</a><span class="list__secondary">{{ objetivo.estado.value }}</span></li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Ningún objetivo de calidad aborda {{ 'este riesgo.' if riesgo else 'esta oportunidad.' }}</p>
+    {% endif %}
+</article>
+{% endif %}
 {% endblock %}

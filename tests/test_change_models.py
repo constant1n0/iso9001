@@ -222,18 +222,22 @@ class SchemaTestCase(unittest.TestCase):
 
     def test_the_link_tables_are_plain_tables_with_composite_keys(self) -> None:
         m = models()
-        for table, second, target in ((m.cambio_procesos, "proceso_id",
-                                       "procesos_operacion.id_proceso"),
-                                      (m.cambio_documentos, "documento_id", "documents.id")):
+        # ``cambio_documentos`` also cites the revision that implements the change (D14).
+        for table, second, target, extra in (
+                (m.cambio_procesos, "proceso_id", "procesos_operacion.id_proceso", []),
+                (m.cambio_documentos, "documento_id", "documents.id",
+                 [("revision_id", "document_revisions.id")])):
             with self.subTest(table=table.name):
                 self.assertEqual(["cambio_id", second],
                                  [c.name for c in table.primary_key.columns])
                 self.assertEqual(f"pk_{table.name}", table.primary_key.name)
-                self.assertEqual({("cambios_sgc.id", "RESTRICT"), (target, "RESTRICT")},
+                self.assertEqual({("cambios_sgc.id", "RESTRICT"), (target, "RESTRICT"),
+                                  *((on, "RESTRICT") for _, on in extra)},
                                  {(fk.target_fullname, fk.ondelete)
                                   for fk in table.foreign_keys})
-                self.assertEqual([[second]], [[c.name for c in index.columns]
-                                              for index in table.indexes])
+                self.assertEqual(sorted([[second], *([name] for name, _ in extra)]),
+                                 sorted([c.name for c in index.columns]
+                                        for index in table.indexes))
                 self.assertNotIn(table.name, {cls.__tablename__ for cls in
                                               (mapper.class_ for mapper in
                                                db.Model.registry.mappers)})

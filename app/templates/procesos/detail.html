@@ -99,6 +99,18 @@
         {% else %}<p class="empty">Ninguna versión del alcance lo cubre.</p>{% endif %}
     </article>
     {% endif %}
+    {% if roles is not none %}
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="roles">Roles responsables</h2><span class="badge">{{ roles | length }}</span></header>
+        {% if roles %}
+        <ul class="list">
+            {% for rol in roles %}
+            <li class="list__item"><a class="list__primary" href="{{ url_for('rol.show_role', rol_id=rol.id_rol) }}">{{ rol.rol }}</a></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="empty">Ningún rol es responsable de este proceso.</p>{% endif %}
+    </article>
+    {% endif %}
 </section>
 
 <section class="grid grid--2" aria-label="Entradas, salidas, recursos y criterios">

@@ -51,7 +51,7 @@
 {% endif %}
 <h2 class="grupo" id="documentos">Documentos afectados</h2>
 {% if documentos %}
-<p>{% for d in documentos %}{{ d.code }} · {{ d.title }}{% if d.withdrawn_at %} (retirado){% endif %}{{ '; ' if not loop.last }}{% endfor %}</p>
+<p>{% for d in documentos %}{{ d.code }} · {{ d.title }}{% if d.withdrawn_at %} (retirado){% endif %}{% if revisiones.get(d.id) %} (revisión {{ revisiones[d.id].numero }}){% endif %}{{ '; ' if not loop.last }}{% endfor %}</p>
 {% else %}
 <p class="muted">No afecta a ningún documento que puedas consultar.</p>
 {% endif %}

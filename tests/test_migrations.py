@@ -34,7 +34,7 @@ LATER_AUDITED_TABLES = frozenset(
      "acciones_correctivas", "document_revisions", "programas_auditoria",
      "hallazgos_auditoria", "objetivos_calidad", "mediciones_objetivo",
      "revisiones_direccion", "acciones_revision", "riesgos", "oportunidades",
-     "acciones_riesgo", "proveedores", "evaluaciones_proveedor", "cuestiones_contexto", "historial_pertinencia",
+     "acciones_riesgo", "proveedores", "evaluaciones_proveedor", "cuestiones_contexto", "historial_pertinencia", "acciones_objetivo", "historial_fecha_prevista",
      'infraestructura', 'mantenimientos_infraestructura',
      'condiciones_ambiente', 'comprobaciones_ambiente',
      'controles_operacionales', 'ejecuciones_control', 'metas_satisfaccion',
@@ -2841,8 +2841,11 @@ class MigrationsTestCase(unittest.TestCase):
                 with self.subTest(link_table=table):
                     self.assertEqual(["cambio_id", second],
                                      inspector.get_pk_constraint(table)["constrained_columns"])
-                    self.assertEqual([f"ix_{table}_{second}"],
-                                     [index["name"] for index in inspector.get_indexes(table)])
+                    # ``cambio_documentos`` gained the index of its revision key later (D14).
+                    later = ["ix_cambio_documentos_revision_id"] if table == documents else []
+                    self.assertEqual(sorted([f"ix_{table}_{second}", *later]),
+                                     sorted(index["name"]
+                                            for index in inspector.get_indexes(table)))
             self.assertLessEqual(
                 {f"ck_{changes}_{name}" for name in checks}
                 | {f"ck_{tasks}_estado", f"ck_{tasks}_completada"},
@@ -3039,6 +3042,185 @@ class MigrationsTestCase(unittest.TestCase):
             self.assertNotIn('superada_en', {
                 c['name'] for c in inspect(db.engine).get_columns('cuestiones_contexto')})
             self.assertEqual([(1,)], self._rows('SELECT count(*) FROM cuestiones_contexto'))
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
+
+    def test_roles_objectives_and_changes_upgrade_keeps_data_guards_it_and_downgrade_drops_it(self):
+        from alembic.script import ScriptDirectory
+        scripts = ScriptDirectory(MIGRATIONS_DIR)
+        self.assertEqual(1, len(scripts.get_heads()))  # later revisions move the head on
+        self.assertEqual('d9f1b3a5c7e8', scripts.get_revision('e2a4c6b8d0f3').down_revision)
+        tables = {'rol_procesos', 'rol_elementos', 'objetivo_riesgos', 'objetivo_oportunidades',
+                  'acciones_objetivo', 'historial_fecha_prevista'}
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='d9f1b3a5c7e8')
+            self.assertFalse(tables & set(inspect(db.engine).get_table_names()))
+            with db.engine.begin() as connection:
+                for statement in (
+                    "INSERT INTO personas (nombre) VALUES ('Ana')",
+                    "INSERT INTO procesos_operacion (proceso) VALUES ('Compras')",
+                    "INSERT INTO roles_responsabilidades (rol, responsabilidades, autoridades) "
+                    "VALUES ('Calidad', 'Mantener el SGC', 'Detener envios')",
+                    "INSERT INTO documents (title, code, category) "
+                    "VALUES ('Politica', 'POL-1', 'POLITICA_CALIDAD')",
+                    "INSERT INTO document_revisions (document_id, numero, estado, content) "
+                    "VALUES (1, 1, 'vigente', 'c')",
+                    "INSERT INTO riesgos (titulo, descripcion, origen, fecha_identificacion, "
+                    "responsable_id) VALUES ('R', 'd', 'interno', '2026-01-01', 1)",
+                    "INSERT INTO oportunidades (titulo, descripcion, origen, "
+                    "fecha_identificacion, responsable_id) VALUES ('O', 'd', 'interno', "
+                    "'2026-01-01', 1)",
+                    "INSERT INTO objetivos_calidad (titulo, indicador, meta, sentido, "
+                    "responsable_id, anio, fecha_inicio, fecha_limite, frecuencia, estado) "
+                    "VALUES ('Entregas', '%', 95, 'mayor_igual', 1, 2026, '2026-01-01', "
+                    "'2026-12-31', 'mensual', 'activo')",
+                    "INSERT INTO cambios_sgc (titulo, descripcion, origen, proposito, "
+                    "responsable_id, fecha_propuesta, fecha_prevista, estado) VALUES ('ERP', "
+                    "'d', 'otro', 'p', 1, '2026-01-01', '2026-12-31', 'propuesto')",
+                    "INSERT INTO cambio_documentos (cambio_id, documento_id) VALUES (1, 1)",
+                ):
+                    connection.execute(text(statement))
+            before = {name: self._named_rows(f'SELECT * FROM {name}') for name in (
+                'roles_responsabilidades', 'objetivos_calidad', 'cambios_sgc',
+                'cambio_documentos')}
+            upgrade(directory=MIGRATIONS_DIR)
+            for name, rows in before.items():  # nothing is touched or backfilled
+                with self.subTest(table=name):
+                    self._assert_rows_kept(rows, f'SELECT * FROM {name}')
+            self.assertEqual([('Mantener el SGC', 'Detener envios')], self._rows(
+                'SELECT responsabilidades, autoridades FROM roles_responsabilidades'))
+            self.assertEqual([(None,)], self._rows(
+                'SELECT politica_revision_id FROM objetivos_calidad'))
+            self.assertEqual([(None,)], self._rows('SELECT revision_id FROM cambio_documentos'))
+            inspector = inspect(db.engine)
+            self.assertLessEqual(tables, set(inspector.get_table_names()))
+            expected = {
+                'rol_procesos': {
+                    'fk_rol_procesos_rol_id_roles_responsabilidades':
+                        ('roles_responsabilidades', 'RESTRICT'),
+                    'fk_rol_procesos_proceso_id_procesos_operacion':
+                        ('procesos_operacion', 'RESTRICT')},
+                'rol_elementos': {
+                    'fk_rol_elementos_rol_id_roles_responsabilidades':
+                        ('roles_responsabilidades', 'CASCADE')},
+                'objetivo_riesgos': {
+                    'fk_objetivo_riesgos_objetivo_id_objetivos_calidad':
+                        ('objetivos_calidad', 'RESTRICT'),
+                    'fk_objetivo_riesgos_riesgo_id_riesgos': ('riesgos', 'RESTRICT')},
+                'objetivo_oportunidades': {
+                    'fk_objetivo_oportunidades_objetivo_id_objetivos_calidad':
+                        ('objetivos_calidad', 'RESTRICT'),
+                    'fk_objetivo_oportunidades_oportunidad_id_oportunidades':
+                        ('oportunidades', 'RESTRICT')},
+                'acciones_objetivo': {
+                    'fk_acciones_objetivo_objetivo_id_objetivos_calidad':
+                        ('objetivos_calidad', 'RESTRICT'),
+                    'fk_acciones_objetivo_responsable_id_personas': ('personas', 'RESTRICT'),
+                    'fk_acciones_objetivo_created_by_id_users': ('users', 'SET NULL'),
+                    'fk_acciones_objetivo_updated_by_id_users': ('users', 'SET NULL')},
+                'historial_fecha_prevista': {
+                    'fk_historial_fecha_prevista_cambio_id_cambios_sgc':
+                        ('cambios_sgc', 'RESTRICT'),
+                    'fk_historial_fecha_prevista_persona_id_personas': ('personas', 'RESTRICT'),
+                    'fk_historial_fecha_prevista_created_by_id_users': ('users', 'SET NULL'),
+                    'fk_historial_fecha_prevista_updated_by_id_users': ('users', 'SET NULL')},
+            }
+            for table, keys in expected.items():
+                with self.subTest(table=table):
+                    self.assertEqual(keys, {
+                        f['name']: (f['referred_table'], f['options'].get('ondelete'))
+                        for f in inspector.get_foreign_keys(table)})
+            for table, name in (
+                    ('objetivos_calidad', 'fk_objetivos_calidad_politica_revision_id_document_revisions'),
+                    ('cambio_documentos', 'fk_cambio_documentos_revision_id_document_revisions')):
+                with self.subTest(table=table):
+                    self.assertIn(name, {f['name'] for f in inspector.get_foreign_keys(table)})
+            self.assertLessEqual(
+                {'ck_rol_elementos_tipo', 'ck_rol_elementos_posicion', 'ck_rol_elementos_texto'},
+                {c['name'] for c in inspector.get_check_constraints('rol_elementos')})
+            self.assertLessEqual(
+                {'ck_acciones_objetivo_completada', 'ck_acciones_objetivo_estado'},
+                {c['name'] for c in inspector.get_check_constraints('acciones_objetivo')})
+            self.assertEqual([], self._schema_differences())
+            with db.engine.begin() as connection:
+                for statement in (
+                    "INSERT INTO rol_procesos (rol_id, proceso_id) VALUES (1, 1)",
+                    "INSERT INTO rol_elementos (rol_id, tipo, posicion, texto) "
+                    "VALUES (1, 'responsabilidad', 1, 'Auditar')",
+                    "UPDATE objetivos_calidad SET politica_revision_id = 1",
+                    "INSERT INTO objetivo_riesgos (objetivo_id, riesgo_id) VALUES (1, 1)",
+                    "INSERT INTO objetivo_oportunidades (objetivo_id, oportunidad_id) VALUES (1, 1)",
+                    "INSERT INTO acciones_objetivo (objetivo_id, descripcion, responsable_id, "
+                    "fecha_limite, estado, fecha_completada, resultado) VALUES (1, 'Contratar', "
+                    "1, '2026-11-30', 'completada', '2026-10-01', 'Hecho')",
+                    "UPDATE cambio_documentos SET revision_id = 1",
+                    "INSERT INTO historial_fecha_prevista (cambio_id, fecha, persona_id, autor, "
+                    "fecha_anterior, fecha_nueva, motivo) VALUES (1, '2026-02-01', 1, 'ana', "
+                    "'2026-12-31', '2027-01-31', 'Retraso')",
+                ):
+                    connection.execute(text(statement))
+            for refused in (
+                "INSERT INTO rol_procesos (rol_id, proceso_id) VALUES (1, 1)",  # once
+                "INSERT INTO rol_procesos (rol_id, proceso_id) VALUES (1, 99)",
+                "INSERT INTO rol_elementos (rol_id, tipo, posicion, texto) "
+                "VALUES (1, 'responsabilidad', 1, 'Otra')",  # the position is taken
+                "INSERT INTO rol_elementos (rol_id, tipo, posicion, texto) "
+                "VALUES (1, 'otro', 2, 'Otra')",
+                "INSERT INTO rol_elementos (rol_id, tipo, posicion, texto) "
+                "VALUES (1, 'autoridad', 0, 'Otra')",
+                "INSERT INTO rol_elementos (rol_id, tipo, posicion, texto) "
+                "VALUES (1, 'autoridad', 1, '   ')",
+                "UPDATE objetivos_calidad SET politica_revision_id = 99",
+                "INSERT INTO objetivo_riesgos (objetivo_id, riesgo_id) VALUES (1, 1)",  # once
+                "INSERT INTO objetivo_riesgos (objetivo_id, riesgo_id) VALUES (1, 99)",
+                "INSERT INTO objetivo_oportunidades (objetivo_id, oportunidad_id) VALUES (1, 99)",
+                "INSERT INTO acciones_objetivo (objetivo_id, descripcion, responsable_id, "
+                "fecha_limite) VALUES (99, 'x', 1, '2026-11-30')",
+                "INSERT INTO acciones_objetivo (objetivo_id, descripcion, responsable_id, "
+                "fecha_limite, estado) VALUES (1, 'x', 99, '2026-11-30', 'pendiente')",
+                "INSERT INTO acciones_objetivo (objetivo_id, descripcion, responsable_id, "
+                "fecha_limite, estado) VALUES (1, 'x', 1, '2026-11-30', 'cerrada')",
+                # completed without a date, or without a result; a date without completion
+                "INSERT INTO acciones_objetivo (objetivo_id, descripcion, responsable_id, "
+                "fecha_limite, estado, resultado) VALUES (1, 'x', 1, '2026-11-30', 'completada', "
+                "'Hecho')",
+                "INSERT INTO acciones_objetivo (objetivo_id, descripcion, responsable_id, "
+                "fecha_limite, estado, fecha_completada) VALUES (1, 'x', 1, '2026-11-30', "
+                "'completada', '2026-10-01')",
+                "INSERT INTO acciones_objetivo (objetivo_id, descripcion, responsable_id, "
+                "fecha_limite, estado, fecha_completada) VALUES (1, 'x', 1, '2026-11-30', "
+                "'pendiente', '2026-10-01')",
+                "UPDATE cambio_documentos SET revision_id = 99",
+                "INSERT INTO historial_fecha_prevista (cambio_id, fecha, autor) "
+                "VALUES (99, '2026-02-01', 'x')",
+                "INSERT INTO historial_fecha_prevista (cambio_id, fecha, persona_id, autor) "
+                "VALUES (1, '2026-02-01', 99, 'x')",
+                "DELETE FROM roles_responsabilidades",  # cites a process
+                "DELETE FROM procesos_operacion",  # cited by a role
+                "DELETE FROM riesgos",  # addressed by an objective
+                "DELETE FROM oportunidades",
+                "DELETE FROM objetivos_calidad",  # has links and actions
+                "DELETE FROM document_revisions",  # cited by an objective and a change
+                "DELETE FROM cambios_sgc",  # has a date history
+                "DELETE FROM personas",
+            ):
+                with self.subTest(refused=refused), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(refused))
+            with db.engine.begin() as connection:  # the items go with their role
+                connection.execute(text("DELETE FROM rol_procesos"))
+                connection.execute(text("DELETE FROM roles_responsabilidades"))
+            self.assertEqual([(0,)], self._rows('SELECT count(*) FROM rol_elementos'))
+            downgrade(directory=MIGRATIONS_DIR, revision='d9f1b3a5c7e8')
+            self.assertFalse(tables & set(inspect(db.engine).get_table_names()))
+            inspector = inspect(db.engine)
+            self.assertNotIn('politica_revision_id', {
+                c['name'] for c in inspector.get_columns('objetivos_calidad')})
+            self.assertNotIn('revision_id', {
+                c['name'] for c in inspector.get_columns('cambio_documentos')})
+            self.assertEqual([(1,)], self._rows('SELECT count(*) FROM objetivos_calidad'))
+            self.assertEqual([(1,)], self._rows('SELECT count(*) FROM cambio_documentos'))
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 

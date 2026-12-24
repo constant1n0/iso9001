@@ -77,12 +77,12 @@ from ..forms import (
     ImplantacionCambioForm, TareaCambioForm, person_choices,
 )
 from ..models import (
-    CHANGE_LINKS, CambioSGC, EstadoCambio, EstadoCuestion, EstadoTareaCambio, OrigenCambio,
+    CHANGE_LINKS, CambioSGC, DocumentRevision, EstadoCambio, EstadoCuestion, EstadoTareaCambio, OrigenCambio,
     ProcesoOperacion, TareaCambio,
 )
 from ..services import (
-    audits, context_issues, crud, documents, nonconformities, people, process_operations,
-    risks,
+    audits, context_issues, crud, document_revisions, documents, nonconformities, people,
+    process_operations, risks,
 )
 from ..services import management_reviews as mr
 from ..services import qms_changes as qc
@@ -101,7 +101,8 @@ PER_PAGE = 20
 T = TypeVar('T')
 CHANGE_FIELDS = ('titulo', 'descripcion', 'origen', 'proposito', 'consecuencias', 'integridad',
                  'recursos', 'responsabilidades', 'comunicacion', 'responsable_id',
-                 'fecha_propuesta', 'fecha_prevista', 'procesos', 'documentos', 'roles')
+                 'fecha_propuesta', 'fecha_prevista', 'motivo_fecha_prevista', 'procesos',
+                 'documentos', 'roles')
 TASK_FIELDS = ('descripcion', 'responsable_id', 'fecha_limite', 'estado', 'fecha_completada',
                'resultado')
 LINK_FIELD = 'registro_origen'  # ``<link column>:<id>``, or empty
@@ -115,6 +116,8 @@ CHANGE_FIELD_ERRORS = {
     qc.PROPOSED_IN_FUTURE: 'fecha_propuesta',
     qc.PLANNED_BEFORE_PROPOSAL: 'fecha_prevista',
     qc.PLANNED_DATE_KEPT: 'fecha_prevista',
+    qc.MOTIVE_REQUIRED: 'motivo_fecha_prevista',
+    qc.MOTIVE_WITHOUT_DATE: 'motivo_fecha_prevista',
     qc.REVIEW_ACTION_NOT_A_CHANGE: LINK_FIELD,
     qc.ISSUE_SUPERSEDED: LINK_FIELD,
 }
@@ -352,9 +355,13 @@ def _change_context(actor: Actor, change_id: int) -> dict[str, Any]:
     today = local_today()
     cambio = qc.changes.get(db.session, actor, change_id)
     visible = _visible_documents(actor)
+    cited = qc.revisions_of(db.session, change_id)
     return dict(
         cambio=cambio, origen=origin_of(cambio),
         documentos=[document for document in cambio.documentos if document.id in visible],
+        revisiones={document: db.session.get(DocumentRevision, revision)
+                    for document, revision in cited.items() if document in visible},
+        historial=qc.date_history(db.session, change_id),
         tareas=cambio.tareas,
         vencidas={task.id for task in cambio.tareas if qc.is_overdue(task, cambio, today=today)},
         fuera_de_plazo=qc.fuera_de_plazo(cambio, today=today),
@@ -374,11 +381,15 @@ def show_change(change_id: int) -> ResponseReturnValue:
     cambio = context['cambio']
     may = {name: guard(actor, cambio) for name, guard in (
         ('aprobar', qc.may_approve), ('implantar', qc.may_implement),
-        ('eficacia', qc.may_review_effectiveness), ('cancelar', qc.may_cancel))}
+        ('eficacia', qc.may_review_effectiveness), ('cancelar', qc.may_cancel),
+        ('citar', qc.may_cite_revision))}
+    citables = {document.id: [revision for revision in document_revisions.list_(
+        db.session, actor, document.id) if revision.estado in qc.CITABLE_REVISIONS]
+        for document in context['documentos']} if may['citar'] else {}
     return render_template(
         'cambios/detail.html', **context,
         abierto=cambio.estado in qc.OPEN_STATES,
-        puede=may,
+        puede=may, citables=citables,
         implantacion=ImplantacionCambioForm(fecha_implantacion=today),
         eficacia=EficaciaCambioForm(fecha_eficacia=today),
         cancelacion=CancelacionCambioForm())
@@ -599,6 +610,22 @@ def review_change(change_id: int) -> ResponseReturnValue:
             fecha=form.fecha_eficacia.data, comentario=form.comentario_eficacia.data,
             today=local_today())):
         flash('Eficacia del cambio revisada.', 'success')
+    return _page(change_id)
+
+
+@bp.route('/<int:change_id>/documentos/<int:document_id>/revision', methods=['POST'])
+@login_required
+@require_permission('update', RESOURCE)
+def cite_revision(change_id: int, document_id: int) -> ResponseReturnValue:
+    """Say which revision of an affected document implements the change (administrators and
+    auditors, once it is implemented); an empty choice clears it."""
+    actor = _guarded(qc.may_cite_revision)
+    text = request.form.get('revision_id', '').strip()
+    if text and not text.isdigit():
+        flash(qc.UNKNOWN_REVISION, 'danger')
+    elif committed(lambda: qc.cite_revision(db.session, actor, change_id, document_id,
+                                            int(text) if text else None)):
+        flash('Revisión que implanta el cambio actualizada.', 'success')
     return _page(change_id)
 
 
