@@ -52,13 +52,18 @@ INVALID_RESET_MESSAGE = 'El enlace de recuperación es inválido o ha expirado.'
 
 
 def _stamp_last_login(user: User) -> None:
-    """Record the login on the account; a failure to write it never blocks the login."""
+    """Record the login on the account; a failure to write it never blocks the login.
+
+    The id is read before the attempt: after a rollback the instance is expired, and reading it
+    then would query the database that may just have failed.
+    """
+    user_id = user.id
     try:
         users_service.record_login(db.session, user)
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()
-        logger.warning('The last login of user %s could not be recorded', user.id, exc_info=True)
+        logger.warning('The last login of user %s could not be recorded', user_id, exc_info=True)
 
 
 @bp.route('/login', methods=['GET', 'POST'])

@@ -89,6 +89,21 @@ class LastLoginTestCase(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual(0, AuditLog.query.count())
 
+    def test_a_failure_to_stamp_never_blocks_the_login(self) -> None:
+        from unittest.mock import patch
+
+        from sqlalchemy.exc import OperationalError
+
+        failure = OperationalError("UPDATE users", {}, Exception("database down"))
+        with patch("app.routes.auth_routes.users_service.record_login", side_effect=failure), \
+                self.assertLogs("app.routes.auth_routes", level="WARNING") as logged:
+            response = self.post_login("operativo")
+        self.assertEqual(302, response.status_code)
+        self.assertTrue(response.headers["Location"].endswith("/dashboard/"))
+        self.assertEqual(200, self.client.get("/dashboard/").status_code)
+        self.assertIn(f"user {self.ids[RoleEnum.OPERATIVO]} ", logged.output[0])
+        self.assertIsNone(self.last_login())
+
     def test_a_failed_login_never_touches_it(self) -> None:
         self.set_last_login(RoleEnum.OPERATIVO, WHEN)
         for username, password in (("operativo", "wrong-password-1"),
