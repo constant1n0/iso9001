@@ -73,7 +73,8 @@ Each gap is quoted from the row of `docs/analisis-brechas-iso-9001.md` named in 
 | T7 | S7 | delegated writer, migration | pending | |
 | T8 | S8 | delegated writer, migration | pending | |
 | T9 | S9 | delegated writer, migration | pending | |
-| T10 | S10 | parent inline (docs, ops advisories) | pending | |
+| T10 | S10 | parent inline (docs, ops advisories) | partial: MCP shutdown traceback `36e18e2`; ops R2-001, R2-002, R2-004 already fixed on main (PR #250) | RED: 2 filter tests + end-to-end shutdown test fails without the filter; GREEN: test_mcp_entrypoints 20 OK |
+| T11 | S1, S2 | delegated writer: verifier probes as regression tests, plus the pre-existing `qms_get` overflow on ids above 2^63 | in progress | |
 
 Migrations run one task at a time so the Alembic chain stays linear. Shared documents (user guides, `docs/architecture/services.md`, the gap analysis) are edited by the parent at the end of each slice from the writers' notes.
 
@@ -85,3 +86,4 @@ Migrations run one task at a time so the Alembic chain stays linear. Shared docu
 - L4 Forecast: about 6,000 authored changed lines over ten tasks; eight migrations. Delivery: one PR per task, stacked to main.
 - L5 T2: implementing the picker guard showed a data loss: without the risk read grant the form posted empty pickers and cleared links the viewer could not see. `_form_data` now leaves those keys out, so the service keeps them (pinned by a test). The delete button of risks and opportunities follows `risks.deletion_blocked`, which also covers a citation by a QMS change.
 - L6 T1: the writer also bumped the module count in `tests/test_mcp_http.py` (66 to 67), outside its surface; accepted as necessary. Over MCP the policy never grants `API_TOKENS`, so token rows are hidden from every MCP reader, administrators included; the guides say so. MCP date filters of the audit log are in UTC, the screen's in the application time zone.
+- L7 Verifier for T1 and T2 (range b3f72d8..03570cd, scratch copies): no blockers; every S1 and S2 bullet passes; `qms_modules` of the 66 other modules is byte-identical to the baseline for every role. Advisories: `qms_get` with an id above 2^63 fails with a bare error on every module (pre-existing; fixed in T11); `actors()` orders by id, the list by `occurred_at` (only differs for backdated rows); a cited risk gives no reason for the missing delete button (design). Probes A to F kept as tests in T11. The MCP shutdown fix also showed uvicorn's own one-line «Cancel N running task(s)» error, which stays.
