@@ -92,7 +92,8 @@ class NonconformityProductServiceTestCase(ServiceBase):
                          (created.producto_servicio, created.lote, created.cantidad))
 
     def test_a_quantity_that_is_not_positive_is_refused(self) -> None:
-        for bad in (0, "0", -1, "-0.5", "abc", True, "nan", "0.0004", 10 ** 9):
+        for bad in (0, "0", -1, "-0.5", "abc", True, "nan", "0.0004", 10 ** 9, "-1e30",
+                    -(10 ** 30), "1e-40"):
             with self.subTest(bad=bad), self.assertRaises(errors.ValidationError) as caught:
                 self.create(cantidad=bad)
             self.assertIn("cantidad", caught.exception.message)
@@ -100,6 +101,14 @@ class NonconformityProductServiceTestCase(ServiceBase):
         with self.assertRaises(errors.ValidationError) as caught:
             self.create(cantidad=0)
         self.assertEqual(nonconformities.QUANTITY_NOT_POSITIVE, caught.exception.message)
+
+    def test_a_quantity_that_rounds_past_the_column_is_refused(self) -> None:
+        # 999999999.9995 is below the limit but rounds to 1000000000.000, beyond Numeric(12,3).
+        with self.assertRaises(errors.ValidationError) as caught:
+            self.create(cantidad="999999999.9995")
+        self.assertIn("nueve cifras", caught.exception.message)
+        self.assertEqual(0, db.session.query(NoConformidad).count())
+        self.assertEqual(Decimal("999999999.999"), self.create(cantidad="999999999.999").cantidad)
 
     def test_the_texts_are_limited_to_their_columns(self) -> None:
         with self.assertRaises(errors.ValidationError):
@@ -334,6 +343,21 @@ class McpTestCase(McpDbCase):
             "data": {"accion_correctiva": "Texto heredado", "lote": "L-1"}})
         self.assertFalse(same.is_error, same.content)
         self.assertEqual("L-1", same.structured_content["lote"])
+
+    async def test_the_legacy_text_echoed_with_other_line_breaks_counts_as_unchanged(self) -> None:
+        actor_ = mcp_actor(RoleEnum.ADMINISTRADOR)
+        record_id = self.seed("no_conformidades")
+        db.session.execute(NoConformidad.__table__.update().where(
+            NoConformidad.id == record_id).values(accion_correctiva="a\r\nb"))
+        db.session.commit()
+        same = await self.call(actor_, "qms_update", {
+            "module": "no_conformidades", "id": record_id, "data": {"accion_correctiva": "a\nb"}})
+        self.assertFalse(same.is_error, same.content)
+        cleared = await self.call(actor_, "qms_update", {
+            "module": "no_conformidades", "id": record_id, "data": {"accion_correctiva": ""}})
+        self.assertTrue(cleared.is_error)
+        db.session.expire_all()
+        self.assertEqual("a\r\nb", db.session.get(NoConformidad, record_id).accion_correctiva)
 
     async def test_product_lot_and_quantity_round_trip_and_filter(self) -> None:
         actor_ = mcp_actor(RoleEnum.ADMINISTRADOR)
