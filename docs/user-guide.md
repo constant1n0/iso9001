@@ -303,6 +303,10 @@ and auditors), **+ No conformidad**, **+ Capacitación** (training) and
 that sign in (ISO 9001:2026 clause 5.3). Administrators manage them; auditors
 see the list read-only; operativo users cannot open it.
 
+**Último acceso** (last access): the list and the edit page show each
+account's last successful login, in the application time zone, or **Nunca**
+(never). Failed attempts and API token use do not change it.
+
 The list shows each account's **Usuario**, **Correo electrónico** (e-mail),
 **Rol** and **Estado** (**Activo** or **Inactivo**).
 
@@ -630,6 +634,10 @@ puede verificar una acción correctiva realizada; indica antes su fecha de
 realización.**
 
 ### Closing, cancelling and reopening
+
+Closing a nonconformity records who closed it and when (**Cerrada por** and
+**Cerrada el** on the page and the PDF); reopening clears both. Closings made
+before this version, and cancelled records, have no closer.
 
 - **To close**, an administrator or auditor presses **Cerrar no conformidad**.
   It needs at least one action, every action done and verified, and the latest

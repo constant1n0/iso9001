@@ -52,7 +52,7 @@ the lock; production runs on PostgreSQL.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy import func, select
@@ -218,6 +218,16 @@ def change_own_password(
     user.password = generate_password_hash(password, method=HASH_METHOD)
     _record_update(session, actor, user, {}, after={"credential_changed": True})
     return user
+
+
+def record_login(session: Session, user: User, *, at: datetime | None = None) -> None:
+    """Stamp ``last_login`` after a successful web login (D20); the caller commits.
+
+    Only the column changes: a login writes no audit row, so the audit log is not flooded.
+    A failed login, an inactive account and an API token use never call this.
+    """
+    user.last_login = at if at is not None else datetime.now(timezone.utc)
+    session.flush()
 
 
 def _load(session: Session, user_id: int) -> User:

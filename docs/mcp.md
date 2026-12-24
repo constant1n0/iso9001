@@ -930,7 +930,11 @@ No conformidades y acciones correctivas (cláusulas 8.7 y 10.2 de ISO 9001):
   `estado` nunca se escribe:
   un registro empieza en `abierta` y después sigue a sus acciones correctivas.
   Los registros muestran las etiquetas en español (`"Acción planificada"`,
-  `"Cliente"`) además de `fecha_cierre` y `motivo_cancelacion`. Filtros:
+  `"Cliente"`) además de `fecha_cierre` y `motivo_cancelacion`. También
+  devuelven, solo de lectura, `closed_by_id` (el usuario que la cerró) y
+  `closed_at` (el momento del cierre, con zona horaria); las fija el servicio al
+  cerrar, se borran al reabrir y quedan vacías en los cierres anteriores a estas
+  columnas y en las canceladas; ninguna herramienta las escribe. Filtros:
   `descripcion` (contiene), `estado`, `origen`, `gravedad` (nombres de miembro
   como `accion_planificada`, `cliente`, `mayor`), `fecha_detectada` y
   `proveedor_id` y `producto_lote` (el texto está contenido en el producto o

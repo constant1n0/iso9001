@@ -933,6 +933,11 @@ inician sesión (apartado 5.3 de ISO 9001:2026). Los administradores las
 gestionan; los auditores ven la lista en modo de solo lectura; los usuarios
 con rol Operativo no pueden abrirla.
 
+**Último acceso**: la lista y la página de edición muestran el último inicio
+de sesión correcto de cada cuenta, en la zona horaria de la aplicación, o
+**Nunca** si no ha entrado. No cambia con intentos fallidos ni con el uso de
+tokens de la API.
+
 La lista muestra el **Usuario**, el **Correo electrónico**, el **Rol** y el
 **Estado** (**Activo** o **Inactivo**) de cada cuenta.
 
@@ -1279,6 +1284,10 @@ realizada: **Solo se puede verificar una acción correctiva realizada; indica
 antes su fecha de realización.**
 
 ### Cierre, cancelación y reapertura
+
+Al cerrar una no conformidad se guardan quién la cerró y cuándo; la página y
+el PDF lo muestran como **Cerrada por** y **Cerrada el**. Al reabrirla se
+borran. Las cerradas antes de esta versión y las canceladas no tienen cerrador.
 
 - **Para cerrarla**, un administrador o un auditor pulsa **Cerrar no
   conformidad**. Requiere al menos una acción, todas las acciones realizadas y
