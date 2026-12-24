@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Session
 
-from ..services import audit, crud
+from ..services import audit, crud, people
 from ..services.actor import Actor
 from ..services.errors import PermissionDenied, ValidationError
 from .registry import MODULES, FieldDef, Module
@@ -85,8 +85,14 @@ def list_records(session: Session, actor: Actor, module: Module,
     }
 
 
+def _row_id(record_id: Any) -> Any:
+    """An id no stored row can have becomes 0, so the service answers its own «no encontrado/a»
+    (after its permission check) instead of the database failing on an out-of-range integer."""
+    return record_id if people.is_db_id(record_id) else 0
+
+
 def get_record(session: Session, actor: Actor, module: Module, record_id: int) -> dict[str, Any]:
-    return serialise(module.service.get(session, actor, record_id), module)
+    return serialise(module.service.get(session, actor, _row_id(record_id)), module)
 
 
 def _clean_data(module: Module, data: dict[str, Any]) -> dict[str, Any]:
@@ -117,5 +123,5 @@ def create_record(session: Session, actor: Actor, module: Module, data: dict[str
 def update_record(session: Session, actor: Actor, module: Module, record_id: int,
                   data: dict[str, Any]) -> dict[str, Any]:
     _require_writable(module)
-    record = module.service.update(session, actor, record_id, _clean_data(module, data))
+    record = module.service.update(session, actor, _row_id(record_id), _clean_data(module, data))
     return serialise(record, module)

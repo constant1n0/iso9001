@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from mcp_support import ADMIN, AUDITOR, OPERATIVO, SEEDS, McpDbCase, mcp_actor
 
 from app.extensions import db
-from app.models import AuditLog
+from app.models import AuditLog, RoleEnum
 
 SLUG = "registro_auditoria"
 
@@ -106,6 +106,86 @@ class ReadTestCase(AuditLogMcpBase):
                 filtered = await self.call(actor, "qms_list",
                                            {"module": SLUG, "filters": {"entity_type": "api_tokens"}})
                 self.assertEqual(0, filtered.structured_content["total"])
+
+
+class ProbeTestCase(AuditLogMcpBase):
+    async def test_every_role_and_scope_combination(self) -> None:
+        entry = self.add()
+        for role in RoleEnum:
+            for scopes in (("read", "write"), ("read",), ("write",)):
+                allowed = role in (RoleEnum.ADMINISTRADOR, RoleEnum.AUDITOR) and "read" in scopes
+                for tool, args in (("qms_list", {"module": SLUG}),
+                                   ("qms_get", {"module": SLUG, "id": entry})):
+                    with self.subTest(role=role.name, scopes=scopes, tool=tool):
+                        result = await self.call(mcp_actor(role, scopes=scopes), tool, args)
+                        self.assertEqual(not allowed, result.is_error, text(result))
+
+    async def test_secret_like_keys_never_reach_the_output(self) -> None:
+        self.add("risks", 1, "update",
+                 before={"a": 1, "Password": "x", "n": [{"secretKey": "s", "ok": 1}],
+                         "csrf_token": "t"},
+                 after={"a": 2, "API_SECRET": "x", "n": [{"secretKey": "s", "ok": 2}]})
+        self.add("risks", 2, "create",
+                 after={"x": {"y": {"user_password": "p"}}, "k": [[{"token": "z"}]]})
+        token_row = self.add("api_tokens", 3, "create", after={"prefix": "abc"})
+        null_row = self.add("risks", 4, "update", before=None, after=None)
+        odd_row = self.add("risks", 5, "update", before="weird", after=[1, 2])
+        actor = mcp_actor(ADMIN)
+        listed = await self.call(actor, "qms_list", {"module": SLUG, "per_page": 100})
+        self.assertFalse(listed.is_error, text(listed))
+        self.assertEqual(4, listed.structured_content["total"])  # the api_tokens row is hidden
+        dumped = json.dumps(listed.structured_content).lower()
+        for bad in ("password", "secret", "token"):
+            self.assertNotIn(bad, dumped)
+        for item in listed.structured_content["items"]:
+            self.assertNotIn("before", item)
+            self.assertNotIn("after", item)
+        by_id = {i["id"]: i for i in listed.structured_content["items"]}
+        for row in (null_row, odd_row):
+            self.assertEqual([], by_id[row]["changes"])
+            got = await self.call(actor, "qms_get", {"module": SLUG, "id": row})
+            self.assertFalse(got.is_error, text(got))
+            self.assertEqual([], got.structured_content["changes"])
+        hidden = await self.call(actor, "qms_get", {"module": SLUG, "id": token_row})
+        self.assertTrue(hidden.is_error)
+        self.assertIn("no encontrada", text(hidden))
+
+    async def test_out_of_range_filters_match_nothing_and_a_malformed_date_is_a_validation_error(
+            self) -> None:
+        self.add()
+        for filters in ({"entity_id": -1}, {"entity_id": 10**40}, {"actor_user_id": 10**20},
+                        {"date_to": "0001-01-01"}):
+            with self.subTest(filters=filters):
+                result = await self.call(mcp_actor(ADMIN), "qms_list",
+                                         {"module": SLUG, "filters": filters})
+                self.assertFalse(result.is_error, text(result))
+                self.assertEqual(0, result.structured_content["total"])
+        result = await self.call(mcp_actor(ADMIN), "qms_list",
+                                 {"module": SLUG, "filters": {"date_from": "2026-13-45"}})
+        self.assertTrue(result.is_error)
+        self.assertIn("AAAA-MM-DD", text(result))
+        self.assertNotIn("unexpected", text(result))
+
+    async def test_refused_writes_leave_every_row_identical(self) -> None:
+        entry = self.add(before={"a": 1}, after={"a": 2})
+
+        def snapshot():
+            db.session.expire_all()
+            return [(r.id, r.actor_label, r.action, json.dumps(r.before), json.dumps(r.after))
+                    for r in db.session.query(AuditLog).order_by(AuditLog.id)]
+
+        before = snapshot()
+        for role in RoleEnum:
+            for tool, args in (
+                ("qms_create", {"module": SLUG, "data": {"action": "create", "entity_type": "x"}}),
+                ("qms_create", {"module": SLUG, "data": {}}),
+                ("qms_update", {"module": SLUG, "id": entry, "data": {"actor_label": "M"}}),
+                ("qms_update", {"module": SLUG, "id": 999, "data": {}}),
+            ):
+                with self.subTest(role=role.name, tool=tool):
+                    result = await self.call(mcp_actor(role), tool, args)
+                    self.assertTrue(result.is_error)
+        self.assertEqual(before, snapshot())
 
 
 class ReadOnlyTestCase(AuditLogMcpBase):
