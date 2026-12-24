@@ -155,6 +155,12 @@ class ListTestCase(AuditLogBase):
         self.add(user=3, label="Bea", at=datetime(2026, 10, 2, tzinfo=timezone.utc))
         self.assertEqual([(2, "Ana New"), (3, "Bea")], service().actors(db.session, actor(ADMIN)))
 
+    def test_actors_label_comes_from_the_latest_moment_not_the_greatest_id(self):
+        # A row added later can carry an earlier moment (an import): the latest moment wins.
+        self.add(user=4, label="Nueva", at=datetime(2026, 10, 2, tzinfo=timezone.utc))
+        self.add(user=4, label="Antigua", at=datetime(2026, 9, 1, tzinfo=timezone.utc))
+        self.assertEqual([(4, "Nueva")], service().actors(db.session, actor(ADMIN)))
+
     def test_actors_latest_label_ignores_rows_hidden_from_the_viewer(self):
         self.add("risks", user=2, label="Visible")
         self.add("api_tokens", user=2, label="Token Row")  # latest, but hidden from the auditor

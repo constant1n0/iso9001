@@ -226,14 +226,14 @@ class EntryTestCase(AuditLogScreenBase):
         self.assertNotIn("<i>Eve</i>", listing)
         self.assertIn("&lt;i&gt;Eve&lt;/i&gt;", listing)
 
-    def test_a_none_value_never_fails_the_page_for_create_or_delete(self):
+    def test_a_none_value_never_fails_the_page_whatever_the_action(self):
         # The service gives text for every key of the shown side, so ``None`` is not
         # reachable through the stored data; the template stays safe if it ever is.
         from unittest.mock import patch
 
         from app.services.audit_log import Change
 
-        for action in ("create", "delete"):
+        for action in ("create", "delete", "update"):
             with self.subTest(action=action):
                 entry_id = self.add(action=action, before={"a": 1}, after={"a": 1})
                 with patch("app.services.audit_log.changes", return_value=[Change("a", None, None)]):
