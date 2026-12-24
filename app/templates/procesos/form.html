@@ -21,6 +21,6 @@
 {% block crumb %}Calidad · Procesos{% endblock %}
 {% block content %}
 {{ page_header('Cláusulas 4.4 y 8.1 · Procesos', titulo) }}
-<p class="muted">Un proceso relacionado lo está en ambos sentidos: su página también muestra este. Para elegir varios, mantén pulsada la tecla Ctrl (⌘ en Mac).</p>
+<p class="muted">Un proceso relacionado lo está en ambos sentidos: su página también muestra este. Los procesos anteriores entregan sus salidas a este y los siguientes reciben las suyas; un proceso no puede ser anterior ni siguiente de sí mismo. Para elegir varios, mantén pulsada la tecla Ctrl (⌘ en Mac).</p>
 {{ form_card(form, url_for('proceso.show_process', process_id=proceso.id_proceso) if proceso else url_for('proceso.list_processes'), 'Guardar cambios' if proceso else 'Crear') }}
 {% endblock %}

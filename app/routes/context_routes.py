@@ -29,7 +29,9 @@ Context issues live under ``/contexto`` (blueprint ``contexto``):
   opportunities it gives rise to.
 - An issue's page shows every field and links its risks and opportunities, and
   the risk and opportunity lists filtered by the issue, and the changes to the
-  QMS it gives rise to (CP6 of ``change-planning``).
+  QMS it gives rise to (CP6 of ``change-planning``), the day it was superseded and the history of
+  its relevance (D9 of ``quality-hardening``): each change with its day, who made it and the
+  previous and new values.
 - The form offers both groups of categories whatever the type: the service
   decides, and its refusals (category, justification, dates) show on their
   field with the input kept. An issue a risk, an opportunity or a change cites
@@ -159,8 +161,11 @@ def show_issue(issue_id: int) -> ResponseReturnValue:
     cuestion = ci.issues.get(db.session, actor, issue_id)
     vinculos = ci.linked(db.session, actor, issue_id)
     cambios = citing_changes(actor, 'cuestion_contexto', issue_id)
+    historial = ci.relevance_history(db.session, actor, issue_id)
     return render_template(
         'contexto/detail.html', cuestion=cuestion, vinculos=vinculos, cambios=cambios,
+        historial=historial,
+        autores=people.names(db.session, actor, (entry.persona_id for entry in historial)),
         vencida=ci.revision_vencida(cuestion, today=local_today()),
         personas=people.names(db.session, actor, (cuestion.responsable_id,)),
         eliminable=not vinculos['riesgos'] and not vinculos['oportunidades'] and not cambios)

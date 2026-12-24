@@ -644,7 +644,9 @@ def inputs(session: Session, actor: Actor, desde: date, hasta: date, *, today: d
       ``cuestiones`` (OC5 of ``organization-context``, ``context_issues.changes``)
       counts the context issues created (``nuevas``) or else updated
       (``modificadas``) in the period, listed in ``lista`` with ``cambio``
-      (``nueva`` or ``modificada``), and those superseded in it (``superadas``);
+      (``nueva`` or ``modificada``), and those superseded in it (``superadas``, by the day
+      they were superseded, ``superada_en``; an issue superseded before that day was recorded
+      counts by its last change);
       ``vigentes``, ``pertinentes``, ``cambio_climatico`` and
       ``cambio_climatico_pertinentes`` count the issues in force now. ``alcance``
       gives the ``version`` of the QMS scope in force now and its

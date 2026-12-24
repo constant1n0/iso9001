@@ -58,7 +58,8 @@ class FieldDef:
     ``integer``, ``integer_list`` (a JSON array of integers), ``number`` (a
     JSON number or decimal text; records return it as decimal text with the
     decimals of its column, e.g. ``"95.0000"`` or ``"12.500"``), ``boolean``, ``enum`` (one of ``allowed``) or
-    ``object`` (a JSON object, shaped as ``note`` says).
+    ``object`` (a JSON object, shaped as ``note`` says) or ``object_list`` (a JSON array of
+    objects, shaped as ``note`` says).
     ``members`` names the Python enum a filter must be turned into before the
     service sees it; without it an enum filter is passed on as the plain string.
     ``note`` is a short hint shown to the agent when the type and flags do not
@@ -104,8 +105,12 @@ def _person_extras(person: Any) -> dict[str, Any]:
 
 
 def _process_extras(process: Any) -> dict[str, Any]:
-    return {"relacionados": process_operations.related_ids(object_session(process),
-                                                           process.id_proceso)}
+    """The ids of the related processes (mutual), the previous and next ones and the documents."""
+    session = object_session(process)
+    previous, following = process_operations.sequence_ids(session, process.id_proceso)
+    return {"relacionados": process_operations.related_ids(session, process.id_proceso),
+            "anteriores": previous, "siguientes": following,
+            "documentos": process.documento_ids}
 
 
 def _audit_extras(found: Any) -> dict[str, Any]:
@@ -210,13 +215,23 @@ def _evaluation_extras(evaluation: Any) -> dict[str, Any]:
 
 def _issue_extras(issue: Any) -> dict[str, Any]:
     """Whether the review is overdue and the ids of the risks and opportunities citing it."""
+    session = object_session(issue)
     return {"revision_vencida": context_issues.revision_vencida(issue, today=local_today()),
-            **context_issues.linked_ids(object_session(issue), issue.id)}
+            **context_issues.linked_ids(session, issue.id),
+            "historial_pertinencia": [
+                {"fecha": entry.fecha.isoformat(), "persona_id": entry.persona_id,
+                 "autor": entry.autor, "pertinente_anterior": entry.pertinente_anterior,
+                 "pertinente_nueva": entry.pertinente_nueva,
+                 "justificacion_anterior": entry.justificacion_anterior,
+                 "justificacion_nueva": entry.justificacion_nueva}
+                for entry in context_issues.history_of(session, issue.id)]}
 
 
 def _scope_extras(scope: Any) -> dict[str, Any]:
     """Whether each requirement of the catalogue applies to the version, and why not."""
-    return {"aplicabilidad": qms_scope.applicability_of(object_session(scope), scope.id)}
+    return {"aplicabilidad": qms_scope.applicability_of(object_session(scope), scope.id),
+            "procesos": scope.proceso_ids, "documentos": scope.documento_ids,
+            **qms_scope.lines_of(object_session(scope), scope.id)}
 
 
 def _change_extras(change: Any) -> dict[str, Any]:
@@ -543,9 +558,25 @@ def _context_modules() -> tuple[Module, ...]:
             _f("declaracion", note=(
                 "Scope statement. Required for the first version; a new draft starts as a "
                 "copy of the current version, so only the changes are needed.")),
-            _f("productos_servicios", note="Products and services covered."),
-            _f("centros", note="Sites covered."),
+            _f("productos_servicios", note=(
+                "Products and services covered, as free text (kept for old versions); prefer "
+                "lineas_productos_servicios.")),
+            _f("centros", note=(
+                "Sites covered, as free text (kept for old versions); prefer lineas_centros.")),
             _f("notas"),
+            _f("procesos", "integer_list", note=(
+                "Processes (procesos) the version covers; replaces them. Drafts only: an approved "
+                "version keeps them.")),
+            _f("documentos", "integer_list", note=(
+                "Documents (documentos) the version cites; replaces them. Drafts only.")),
+            _f("lineas_productos_servicios", "object_list", note=(
+                'Products and services as lines: [{"nombre": "Latas", "descripcion": "..."}]; '
+                "the name is required, the description optional and a name appears once; "
+                "replaces the lines. Drafts only; a new draft copies them from the current "
+                "version.")),
+            _f("lineas_centros", "object_list", note=(
+                'Sites as lines, like lineas_productos_servicios: [{"nombre": "Planta de '
+                'Burgos"}]. Drafts only.')),
             _f("aplicabilidad", "object", note=(
                 'Changes to the applicability, by requirement: {"8.3": {"aplica": false, '
                 '"justificacion": "..."}}; give only the requirements and keys that change. '
@@ -1127,6 +1158,15 @@ _MODULES = (
         _f("relacionados", "integer_list", note=(
             "Processes (procesos) it interacts with; replaces them. The relation is mutual: "
             "each related process lists this one too.")),
+        _f("anteriores", "integer_list", note=(
+            "Processes (procesos) that deliver their outputs to this one; replaces them. "
+            "Directed, unlike relacionados; never the process itself.")),
+        _f("siguientes", "integer_list", note=(
+            "Processes (procesos) this one delivers its outputs to; replaces them. Never the "
+            "process itself.")),
+        _f("documentos", "integer_list", note=(
+            "Documents (documentos) the process cites as documented information; replaces "
+            "them.")),
     ), (_f("tipo", "enum", members=TipoProceso), _f("responsable_id", "integer")),
         extras=_process_extras),
     Module('controles_operacionales', 'Operational control plans (8.1)',

@@ -233,6 +233,45 @@ proceso_relaciones = db.Table(
 )
 
 
+# The documented information a process cites (decision D11 of ``quality-hardening``) and the
+# sequence between processes: ``proceso_id`` delivers its outputs to ``siguiente_id``. Plain
+# tables like ``nc_riesgos``, not audited themselves: changes are recorded on the process's own
+# rows (``documentos``, ``anteriores``, ``siguientes``). Every key is ``ON DELETE RESTRICT``: a
+# cited document and a process in a sequence cannot be deleted, and a process's links go first.
+proceso_documentos = db.Table(
+    'proceso_documentos',
+    db.Column('proceso_id', db.Integer, nullable=False),
+    db.Column('documento_id', db.Integer, nullable=False),
+    db.PrimaryKeyConstraint('proceso_id', 'documento_id', name='pk_proceso_documentos'),
+    db.ForeignKeyConstraint(
+        ['proceso_id'], ['procesos_operacion.id_proceso'],
+        name='fk_proceso_documentos_proceso_id_procesos_operacion', ondelete='RESTRICT',
+    ),
+    db.ForeignKeyConstraint(
+        ['documento_id'], ['documents.id'],
+        name='fk_proceso_documentos_documento_id_documents', ondelete='RESTRICT',
+    ),
+    db.Index('ix_proceso_documentos_documento_id', 'documento_id'),
+)
+
+proceso_secuencia = db.Table(
+    'proceso_secuencia',
+    db.Column('proceso_id', db.Integer, nullable=False),
+    db.Column('siguiente_id', db.Integer, nullable=False),
+    db.PrimaryKeyConstraint('proceso_id', 'siguiente_id', name='pk_proceso_secuencia'),
+    db.CheckConstraint('proceso_id <> siguiente_id', name='ck_proceso_secuencia_distintos'),
+    db.ForeignKeyConstraint(
+        ['proceso_id'], ['procesos_operacion.id_proceso'],
+        name='fk_proceso_secuencia_proceso_id_procesos_operacion', ondelete='RESTRICT',
+    ),
+    db.ForeignKeyConstraint(
+        ['siguiente_id'], ['procesos_operacion.id_proceso'],
+        name='fk_proceso_secuencia_siguiente_id_procesos_operacion', ondelete='RESTRICT',
+    ),
+    db.Index('ix_proceso_secuencia_siguiente_id', 'siguiente_id'),
+)
+
+
 class ProcesoOperacion(RecordMetadataMixin, db.Model):
     """A QMS process (ISO 9001 clauses 4.4 and 8.1, decision PR1 of ``process-role-registers``).
 
@@ -261,6 +300,15 @@ class ProcesoOperacion(RecordMetadataMixin, db.Model):
     criterios_aceptacion = db.Column(db.Text)
     control_proveedor = db.Column(db.Boolean, default=False)
     no_conformidad = db.Column(db.Text)
+
+    documentos = db.relationship(
+        'Document', secondary=proceso_documentos, order_by='Document.code', lazy='selectin',
+    )
+
+    @property
+    def documento_ids(self) -> list[int]:
+        """Ids of the documents the process cites, ascending."""
+        return sorted(document.id for document in self.documentos)
 
 # Modelo para Auditorías e Indicadores
 class AuditoriaIndicador(RecordMetadataMixin, db.Model):
@@ -1633,6 +1681,7 @@ _ISSUE_CATEGORY = ' OR '.join(
 )
 _ISSUE_RELEVANCE = 'pertinente OR justificacion_pertinencia IS NOT NULL'
 _ISSUE_REVIEW = 'fecha_revision IS NULL OR fecha_revision >= fecha_identificacion'
+_ISSUE_SUPERSEDED = "superada_en IS NULL OR estado = 'superada'"
 
 
 class CuestionContexto(RecordMetadataMixin, db.Model):
@@ -1651,6 +1700,7 @@ class CuestionContexto(RecordMetadataMixin, db.Model):
         db.CheckConstraint(_ISSUE_CATEGORY, name='ck_cuestiones_contexto_categoria_tipo'),
         db.CheckConstraint(_ISSUE_RELEVANCE, name='ck_cuestiones_contexto_justificacion'),
         db.CheckConstraint(_ISSUE_REVIEW, name='ck_cuestiones_contexto_fecha_revision'),
+        db.CheckConstraint(_ISSUE_SUPERSEDED, name='ck_cuestiones_contexto_superada_en'),
         db.ForeignKeyConstraint(
             ['responsable_id'], ['personas.id'],
             name='fk_cuestiones_contexto_responsable_id_personas', ondelete='RESTRICT',
@@ -1682,9 +1732,56 @@ class CuestionContexto(RecordMetadataMixin, db.Model):
         server_default=EstadoCuestion.vigente.name,
     )
     notas = db.Column(db.Text)
+    # The day the issue was superseded: set by ``services.context_issues`` when ``estado``
+    # becomes ``superada`` and cleared when it is current again; never typed. NULL on an issue
+    # superseded before the column existed (its last change stands in).
+    superada_en = db.Column(db.Date)
 
     def __repr__(self):
         return f'<CuestionContexto {self.id} {self.titulo}>'
+
+
+class HistorialPertinencia(RecordMetadataMixin, db.Model):
+    """One change of the relevance of a context issue (4.1, decision D9 of ``quality-hardening``).
+
+    Written by ``services.context_issues`` whenever ``pertinente`` or its justification changes,
+    with the day, the acting person (when the user is linked to one; ``autor`` is the actor's
+    label anyway), the previous and the new values. Never changed; it goes only with its issue.
+    """
+
+    __tablename__ = 'historial_pertinencia'
+    __table_args__ = (
+        db.ForeignKeyConstraint(
+            ['cuestion_id'], ['cuestiones_contexto.id'],
+            name='fk_historial_pertinencia_cuestion_id_cuestiones_contexto',
+            ondelete='RESTRICT',
+        ),
+        db.ForeignKeyConstraint(
+            ['persona_id'], ['personas.id'],
+            name='fk_historial_pertinencia_persona_id_personas', ondelete='RESTRICT',
+        ),
+        db.Index('ix_historial_pertinencia_cuestion_id', 'cuestion_id'),
+        db.Index('ix_historial_pertinencia_persona_id', 'persona_id'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    cuestion_id = db.Column(db.Integer, nullable=False)
+    fecha = db.Column(db.Date, nullable=False)
+    persona_id = db.Column(db.Integer, nullable=True)
+    autor = db.Column(db.String(150), nullable=False)
+    pertinente_anterior = db.Column(db.Boolean, nullable=False)
+    pertinente_nueva = db.Column(db.Boolean, nullable=False)
+    justificacion_anterior = db.Column(db.Text)
+    justificacion_nueva = db.Column(db.Text)
+
+    def __repr__(self):
+        return f'<HistorialPertinencia {self.cuestion_id} {self.fecha}>'
+
+
+@event.listens_for(HistorialPertinencia, 'before_update')
+@event.listens_for(HistorialPertinencia, 'before_delete')
+def _relevance_history_is_immutable(mapper, connection, target):
+    raise ValueError('El historial de pertinencia no se modifica ni se elimina.')
 
 
 class EstadoAlcance(enum.Enum):
@@ -1712,6 +1809,62 @@ _SCOPE_OBSOLESCENCE = (
     "(estado <> 'obsoleto' AND fecha_obsolescencia IS NULL)"
 )
 _EXCLUSION_JUSTIFIED = "aplica OR (justificacion IS NOT NULL AND trim(justificacion) <> '')"
+
+
+# What a scope version covers (decision D10 of ``quality-hardening``): the processes and the
+# documents it cites, and its products, services and sites as lines. Plain tables, not audited
+# themselves: every audit row of a version carries ``procesos``, ``documentos`` and the lines
+# when they change. The links are ``ON DELETE RESTRICT`` like ``nc_riesgos``; the lines go with
+# their version, which the service deletes only as a draft.
+alcance_procesos = db.Table(
+    'alcance_procesos',
+    db.Column('alcance_id', db.Integer, nullable=False),
+    db.Column('proceso_id', db.Integer, nullable=False),
+    db.PrimaryKeyConstraint('alcance_id', 'proceso_id', name='pk_alcance_procesos'),
+    db.ForeignKeyConstraint(
+        ['alcance_id'], ['alcances_sgc.id'],
+        name='fk_alcance_procesos_alcance_id_alcances_sgc', ondelete='RESTRICT',
+    ),
+    db.ForeignKeyConstraint(
+        ['proceso_id'], ['procesos_operacion.id_proceso'],
+        name='fk_alcance_procesos_proceso_id_procesos_operacion', ondelete='RESTRICT',
+    ),
+    db.Index('ix_alcance_procesos_proceso_id', 'proceso_id'),
+)
+
+alcance_documentos = db.Table(
+    'alcance_documentos',
+    db.Column('alcance_id', db.Integer, nullable=False),
+    db.Column('documento_id', db.Integer, nullable=False),
+    db.PrimaryKeyConstraint('alcance_id', 'documento_id', name='pk_alcance_documentos'),
+    db.ForeignKeyConstraint(
+        ['alcance_id'], ['alcances_sgc.id'],
+        name='fk_alcance_documentos_alcance_id_alcances_sgc', ondelete='RESTRICT',
+    ),
+    db.ForeignKeyConstraint(
+        ['documento_id'], ['documents.id'],
+        name='fk_alcance_documentos_documento_id_documents', ondelete='RESTRICT',
+    ),
+    db.Index('ix_alcance_documentos_documento_id', 'documento_id'),
+)
+
+# ``tipo`` tells the lists apart: ``producto`` (products and services) and ``centro`` (sites).
+alcance_lineas = db.Table(
+    'alcance_lineas',
+    db.Column('alcance_id', db.Integer, nullable=False),
+    db.Column('tipo', db.String(10), nullable=False),
+    db.Column('posicion', db.Integer, nullable=False),
+    db.Column('nombre', db.String(200), nullable=False),
+    db.Column('descripcion', db.Text),
+    db.PrimaryKeyConstraint('alcance_id', 'tipo', 'posicion', name='pk_alcance_lineas'),
+    db.ForeignKeyConstraint(
+        ['alcance_id'], ['alcances_sgc.id'],
+        name='fk_alcance_lineas_alcance_id_alcances_sgc', ondelete='CASCADE',
+    ),
+    db.CheckConstraint("tipo IN ('producto', 'centro')", name='ck_alcance_lineas_tipo'),
+    db.CheckConstraint('posicion >= 1', name='ck_alcance_lineas_posicion'),
+    db.CheckConstraint('length(trim(nombre)) > 0', name='ck_alcance_lineas_nombre'),
+)
 
 
 class AlcanceSGC(RecordMetadataMixin, db.Model):
@@ -1757,6 +1910,24 @@ class AlcanceSGC(RecordMetadataMixin, db.Model):
     aprobado_por_id = db.Column(db.Integer, nullable=True)
     fecha_aprobacion = db.Column(db.Date)
     fecha_obsolescencia = db.Column(db.Date)
+
+    procesos = db.relationship(
+        'ProcesoOperacion', secondary=alcance_procesos, order_by='ProcesoOperacion.proceso',
+        lazy='selectin',
+    )
+    documentos = db.relationship(
+        'Document', secondary=alcance_documentos, order_by='Document.code', lazy='selectin',
+    )
+
+    @property
+    def proceso_ids(self) -> list[int]:
+        """Ids of the processes the version covers, ascending."""
+        return sorted(process.id_proceso for process in self.procesos)
+
+    @property
+    def documento_ids(self) -> list[int]:
+        """Ids of the documents the version cites, ascending."""
+        return sorted(document.id for document in self.documentos)
 
     def __repr__(self):
         return f'<AlcanceSGC {self.version} {self.estado.name if self.estado else None}>'

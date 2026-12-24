@@ -33,6 +33,10 @@
                 <th scope="col">Aprobada el</th>
                 <th scope="col">Aprobada por</th>
                 <th scope="col">Obsoleta desde</th>
+                <th scope="col" class="num">Procesos</th>
+                <th scope="col" class="num">Documentos</th>
+                <th scope="col" class="num">Productos y servicios</th>
+                <th scope="col" class="num">Centros</th>
             </tr>
         </thead>
         <tbody>
@@ -43,6 +47,10 @@
                 <td class="date">{{ dia(v.fecha_aprobacion) }}</td>
                 <td>{{ personas.get(v.aprobado_por_id, '—') }}</td>
                 <td class="date">{{ dia(v.fecha_obsolescencia) }}</td>
+                <td class="num">{{ v.procesos | length }}</td>
+                <td class="num">{{ v.documentos | length }}</td>
+                <td class="num">{{ lineas[v.id].lineas_productos_servicios | length }}</td>
+                <td class="num">{{ lineas[v.id].lineas_centros | length }}</td>
             </tr>
             {% endfor %}
         </tbody>

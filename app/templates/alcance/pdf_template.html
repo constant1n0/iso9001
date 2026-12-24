@@ -42,9 +42,24 @@
     ('Requisitos que no aplican', no_aplican | length),
 ]) }}
 {{ section('Declaración del alcance', a.declaracion) }}
-{{ section('Productos y servicios', a.productos_servicios, 'Sin indicar') }}
-{{ section('Centros', a.centros, 'Sin indicar') }}
+{% for titulo, clave, texto in [('Productos y servicios', 'lineas_productos_servicios', a.productos_servicios), ('Centros', 'lineas_centros', a.centros)] %}
+{% if lineas[clave] %}
+<h2 class="grupo" id="{{ clave }}">{{ titulo }}</h2>
+<table class="tabla">
+    <thead><tr><th>Nombre</th><th>Descripción</th></tr></thead>
+    <tbody>
+        {% for linea in lineas[clave] %}<tr><td>{{ linea.nombre }}</td><td>{{ linea.descripcion or '—' }}</td></tr>{% endfor %}
+    </tbody>
+</table>
+{% if texto %}{{ section(titulo ~ ' (texto)', texto) }}{% endif %}
+{% else %}
+{{ section(titulo, texto, 'Sin indicar') }}
+{% endif %}
+{% endfor %}
 {% if a.notas %}{{ section('Notas', a.notas) }}{% endif %}
+<h2 class="grupo" id="cubre">Procesos y documentos</h2>
+<p><strong>Procesos que cubre:</strong> {% if procesos %}{% for p in procesos %}{{ p.proceso }}{{ '; ' if not loop.last }}{% endfor %}{% else %}ninguno indicado{% endif %}</p>
+<p><strong>Documentos que cita:</strong> {% if documentos %}{% for d in documentos %}{{ d.code }} · {{ d.title }}{% if d.withdrawn_at %} (retirado){% endif %}{{ '; ' if not loop.last }}{% endfor %}{% else %}ninguno indicado{% endif %}</p>
 <h2 class="grupo" id="aplicabilidad">Aplicabilidad de los requisitos</h2>
 <table class="tabla">
     <thead>

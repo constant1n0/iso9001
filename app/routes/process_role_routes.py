@@ -27,7 +27,9 @@ administrators delete (policies ``PROCESS_OPERATIONS`` and
   process's related processes and the quality objectives and the risks or
   opportunities citing it (``process_operations.counts``).
 - A process's page shows every field, its related processes (the relation is
-  mutual) and the records citing it, each linked (PR2), the audits that cite it and the
+  mutual), its previous and next processes (the sequence: one delivers its outputs to the
+  other, D11 of ``quality-hardening``), the documents it cites (those the reader may read, each
+  linked), the scope versions that cover it and the records citing it, each linked (PR2), the audits that cite it and the
   audit programmes that plan it among them (9.2 and 9.2.2, only to readers of audits). The related-process
   picker leaves out the process itself; picking none removes every relation.
 - The role list, by name, shows whom each role reports to, how many people
@@ -45,6 +47,7 @@ the record's page.
 """
 
 from collections import Counter
+from typing import Any
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask.typing import ResponseReturnValue
@@ -53,8 +56,9 @@ from flask_login import login_required
 from ..extensions import db
 from ..forms import NO_MANAGER, ProcesoForm, RolForm, person_choices
 from ..models import ProcesoOperacion, RolResponsabilidad, TipoProceso
-from ..services import (awareness, people, operational_controls, process_environment,
-                        process_operations, qms_changes, roles_responsibilities)
+from ..services import (awareness, documents, people, operational_controls,
+                        process_environment, process_operations, qms_changes,
+                        roles_responsibilities)
 from ..services.actor import Actor
 from ..utils.permissions import can, require_permission
 from ..utils.web_actor import current_actor
@@ -65,7 +69,8 @@ processes_bp = Blueprint('proceso', __name__, url_prefix='/procesos')
 roles_bp = Blueprint('rol', __name__, url_prefix='/roles')
 
 PROCESSES, ROLES = 'process_operations', 'roles_responsibilities'
-PROCESS_FIELDS = ('proceso', 'tipo', 'responsable_id', 'relacionados', 'entradas', 'salidas',
+PROCESS_FIELDS = ('proceso', 'tipo', 'responsable_id', 'relacionados', 'anteriores', 'siguientes',
+                  'documentos', 'entradas', 'salidas',
                   'recursos', 'criterio_calidad', 'criterios_aceptacion', 'control_proveedor',
                   'no_conformidad')
 ROLE_FIELDS = ('rol', 'reporta_a_id', 'responsabilidades', 'autoridades', 'compromiso_calidad',
@@ -113,15 +118,27 @@ def list_processes() -> ResponseReturnValue:
                            campos=fields, elegidos=chosen, applied=len(chosen))
 
 
+def _visible_documents(actor: Actor) -> dict[int, Any]:
+    """The documents ``actor`` may read, by id (``documents``' rule: drafts only for
+    administrators and auditors)."""
+    if not can('read', 'documents'):
+        return {}
+    return {document.id: document for document in documents.list_(db.session, actor)}
+
+
 @processes_bp.route('/<int:process_id>', methods=['GET'])
 @login_required
 @require_permission('read', PROCESSES)
 def show_process(process_id: int) -> ResponseReturnValue:
-    """A process's page: its fields, related processes and the records citing it."""
+    """A process's page: its fields, related processes, sequence, documents and citations."""
     actor = current_actor()
     proceso = process_operations.get(db.session, actor, process_id)
     relacionados = process_operations.related(db.session, actor, process_id)
+    secuencia = process_operations.sequence(db.session, actor, process_id)
+    visibles = _visible_documents(actor)
     citas = process_operations.cited_by(db.session, actor, process_id)
+    alcances = (process_operations.cited_by_scopes(db.session, actor, process_id)
+                if can('read', 'organization_context') else None)
     environment = process_environment.items.list_(db.session, actor, proceso_id=process_id)
     controls = operational_controls.items.list_(db.session, actor, proceso_id=process_id)
     changes = (qms_changes.changes.list_(db.session, actor, proceso_id=process_id)
@@ -130,12 +147,16 @@ def show_process(process_id: int) -> ResponseReturnValue:
              or citas.auditorias or citas.lineas_programa)
     return render_template(
         'procesos/detail.html', proceso=proceso, relacionados=relacionados, citas=citas,
-        environment=environment, controls=controls, changes=changes,
+        anteriores=secuencia.anteriores, siguientes=secuencia.siguientes,
+        documentos=[document for document in proceso.documentos if document.id in visibles],
+        alcances=alcances, environment=environment, controls=controls, changes=changes,
         responsable=people.names(db.session, actor, [proceso.responsable_id]).get(
             proceso.responsable_id),
-        # Unknown change citations are not proof that deletion is safe.
+        # Unknown change or scope citations are not proof that deletion is safe.
         eliminable=(not relacionados and not cited and changes is not None and not changes
-                    and citas.auditorias is not None))
+                    and citas.auditorias is not None and alcances is not None and not alcances
+                    and not secuencia.anteriores and not secuencia.siguientes
+                    and not proceso.documentos))
 
 
 def _process_form(actor: Actor, proceso: ProcesoOperacion | None = None) -> ProcesoForm:
@@ -144,11 +165,33 @@ def _process_form(actor: Actor, proceso: ProcesoOperacion | None = None) -> Proc
     own = getattr(proceso, 'id_proceso', None)
     form.responsable_id.choices = person_choices(people.choices(
         db.session, actor, include=getattr(proceso, 'responsable_id', None)))
-    form.relacionados.choices = [(p.id_proceso, p.proceso) for p in _by_name(
+    others = [(p.id_proceso, p.proceso) for p in _by_name(
         process_operations.list_(db.session, actor)) if p.id_proceso != own]
+    form.relacionados.choices = form.anteriores.choices = form.siguientes.choices = others
+    visibles = _visible_documents(actor)
+    form.documentos.choices = [(document.id, _document_label(document))
+                               for document in visibles.values()]
     if own is not None and request.method == 'GET':
         form.relacionados.data = process_operations.related_ids(db.session, own)
+        form.anteriores.data, form.siguientes.data = process_operations.sequence_ids(
+            db.session, own)
+        form.documentos.data = [i for i in proceso.documento_ids if i in visibles]
     return form
+
+
+def _document_label(document: Any) -> str:
+    label = f'{document.code} · {document.title}'
+    return f'{label} (retirado)' if document.withdrawn_at else label
+
+
+def _payload(form: ProcesoForm, actor: Actor, proceso: ProcesoOperacion | None) -> dict[str, Any]:
+    """The service payload: the form's fields, plus the stored documents ``actor`` may not
+    read, which the picker could not offer and an edit must not drop."""
+    data = form_data(form, PROCESS_FIELDS)
+    if proceso is not None:
+        hidden = set(proceso.documento_ids) - set(_visible_documents(actor))
+        data['documentos'] = sorted(set(data['documentos']) | hidden)
+    return data
 
 
 @processes_bp.route('/nuevo', methods=['GET', 'POST'])
@@ -158,7 +201,7 @@ def new_process() -> ResponseReturnValue:
     actor = current_actor()
     form = _process_form(actor)
     if form.validate_on_submit() and (created := saved(lambda: process_operations.create(
-            db.session, actor, form_data(form, PROCESS_FIELDS)))):
+            db.session, actor, _payload(form, actor, None)))):
         flash(f'Proceso «{created.proceso}» creado.', 'success')
         return _process_page(created.id_proceso)
     return render_template('procesos/form.html', form=form, proceso=None)
@@ -173,7 +216,7 @@ def edit_process(process_id: int) -> ResponseReturnValue:
     proceso = process_operations.get(db.session, actor, process_id)
     form = _process_form(actor, proceso)
     if form.validate_on_submit() and saved(lambda: process_operations.update(
-            db.session, actor, process_id, form_data(form, PROCESS_FIELDS))):
+            db.session, actor, process_id, _payload(form, actor, proceso))):
         flash('Proceso actualizado.', 'success')
         return _process_page(process_id)
     return render_template('procesos/form.html', form=form, proceso=proceso)

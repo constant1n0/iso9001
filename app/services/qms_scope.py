@@ -53,6 +53,17 @@ not; one that does not says why (``JUSTIFICATION_REQUIRED``).
 - ``delete_draft`` (administrators and auditors, never on the ``mcp`` channel)
   deletes a draft with its applicability; its number is free again.
 
+- A version also cites the processes (``procesos``) and the documents (``documentos``) it
+  covers, as lists of ids that replace the current ones, and lists its products and services
+  (``lineas_productos_servicios``) and its sites (``lineas_centros``) as lines, lists of
+  ``{"nombre": ..., "descripcion": ...}`` that replace the current ones (decision D10 of
+  ``quality-hardening``). The free-text ``productos_servicios`` and ``centros`` stay as they
+  are. ``new_draft`` copies the links and the lines of the current version with the rest, and
+  only a draft changes any of them (``IMMUTABLE``). A process a version cites cannot be deleted
+  (``process_operations``); the documents are never deleted, only withdrawn, and the foreign
+  keys guard both. Like the applicability, the links and the lines have no audit row of their
+  own: every audit row of a version carries them next to the columns.
+
 Every role reads every version (``get``, ``current``, ``draft``, ``history``,
 ``list_page``, ``applicability``). Drafts are written by administrators and
 auditors (policy resource ``ORGANIZATION_CONTEXT``). The applicability table
@@ -75,7 +86,10 @@ from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..models import AlcanceSGC, EstadoAlcance, RoleEnum, aplicabilidad_alcance
+from ..models import (
+    AlcanceSGC, Document, EstadoAlcance, ProcesoOperacion, RoleEnum, aplicabilidad_alcance,
+    alcance_lineas,
+)
 from . import audit, crud, fields, people, policy
 from .actor import Actor
 from .attribution import stamp_created, stamp_updated
@@ -157,7 +171,12 @@ _TITLES = dict(CATALOGUE)
 
 TEXT_FIELDS = ("declaracion", "productos_servicios", "centros", "notas")
 APPLICABILITY = "aplicabilidad"
-DRAFT_WRITABLE = frozenset({*TEXT_FIELDS, APPLICABILITY})
+PROCESSES, DOCUMENTS = "procesos", "documentos"
+PRODUCT_LINES, SITE_LINES = "lineas_productos_servicios", "lineas_centros"
+LINE_KINDS = {PRODUCT_LINES: "producto", SITE_LINES: "centro"}  # the ``alcance_lineas.tipo``
+LINE_NAME_MAX = 200  # mirrors ``alcance_lineas.nombre``
+MAX_LINES = 100
+DRAFT_WRITABLE = frozenset({*TEXT_FIELDS, APPLICABILITY, PROCESSES, DOCUMENTS, *LINE_KINDS})
 _ENTRY_KEYS = frozenset({"aplica", "justificacion"})
 
 NOT_FOUND = "Versión del alcance no encontrada."
@@ -184,6 +203,17 @@ ENTRY_NOT_A_MAPPING = (
 BAD_FLAG = "«aplica» del apartado {code} debe ser verdadero o falso."
 BAD_JUSTIFICATION = "«justificacion» del apartado {code} debe ser texto."
 JUSTIFICATION_REQUIRED = "Justifica por qué no aplica el apartado {code} ({title})."
+PROCESS_IDS = "El campo «procesos» debe ser una lista de identificadores de proceso."
+DOCUMENT_IDS = "El campo «documentos» debe ser una lista de identificadores de documento."
+UNKNOWN_PROCESSES = "Procesos desconocidos en «procesos»: {ids}."
+UNKNOWN_DOCUMENTS = "Documentos desconocidos en «documentos»: {ids}."
+LINES_NOT_A_LIST = "El campo «{key}» debe ser una lista de líneas."
+LINE_NOT_AN_OBJECT = (
+    "Cada línea de «{key}» debe ser un objeto con «nombre» y, si quieres, «descripcion».")
+LINE_NAME_REQUIRED = "Cada línea de «{key}» necesita un nombre («nombre»)."
+LINE_TOO_LONG = "El nombre de una línea de «{key}» no puede pasar de {max} caracteres."
+DUPLICATE_LINE = "La línea «{name}» está repetida en «{key}»."
+TOO_MANY_LINES = "«{key}» admite como máximo {max} líneas."
 BAD_FILTER = "El filtro «estado» no admite ese valor."
 CONFLICT = "Otra versión del alcance ha cambiado a la vez; vuelve a intentarlo."
 
@@ -290,6 +320,24 @@ def applicability_of(session: Session, scope_id: int) -> Entries:
     return _backfilled(_stored(session, scope_id))
 
 
+def lines_of(session: Session, scope_id: int) -> dict[str, list[dict[str, Any]]]:
+    """The lines of a version by list: ``{"lineas_productos_servicios": [...], "lineas_centros": [...]}``.
+
+    Each line is ``{"nombre": ..., "descripcion": ...}`` (``descripcion`` may be ``None``), in
+    the order they were given. For adapters that already read the version (no policy check of
+    its own).
+    """
+    table = alcance_lineas
+    rows = session.execute(select(table.c.tipo, table.c.nombre, table.c.descripcion)
+                           .where(table.c.alcance_id == scope_id)
+                           .order_by(table.c.tipo, table.c.posicion))
+    kinds = {kind: key for key, kind in LINE_KINDS.items()}
+    result: dict[str, list[dict[str, Any]]] = {key: [] for key in LINE_KINDS}
+    for kind, name, description in rows:
+        result[kinds[kind]].append({"nombre": name, "descripcion": description})
+    return result
+
+
 def applicability_errors(aplicabilidad: Mapping[str, Any]) -> dict[str, str]:
     """What ``update_draft`` would refuse in each requirement of ``aplicabilidad``.
 
@@ -329,12 +377,15 @@ def new_draft(session: Session, actor: Actor, data: Mapping[str, Any] | None = N
     data = {} if data is None else _mapping(data)
     fields.reject_unknown(data, DRAFT_WRITABLE)
     texts = _texts(data)
+    covered, lines = _covered(session, data), _lines(data)
     if _draft(session) is not None:
         raise ValidationError(ONE_DRAFT)
     base = _in_state(session, E.vigente)
     if base is None:
         values: dict[str, Any] = dict.fromkeys(TEXT_FIELDS)
         entries = {code: {"aplica": True, "justificacion": None} for code, _ in CATALOGUE}
+        covered = {PROCESSES: [], DOCUMENTS: []} | covered
+        lines = {key: [] for key in LINE_KINDS} | lines
     else:
         values = {key: getattr(base, key) for key in TEXT_FIELDS}
         stored = _stored(session, base.id)
@@ -342,22 +393,27 @@ def new_draft(session: Session, actor: Actor, data: Mapping[str, Any] | None = N
         if _is_legacy(stored):
             copied = _converted(copied)
         entries = {code: copied[code] for code, _ in CATALOGUE}
+        covered = {PROCESSES: list(base.procesos), DOCUMENTS: list(base.documentos)} | covered
+        lines = lines_of(session, base.id) | lines
     values |= texts
     entries = _applied(data, entries)
     if values["declaracion"] is None:
         raise ValidationError(STATEMENT_REQUIRED)
     last = session.scalar(select(func.max(AlcanceSGC.version))) or 0
-    created = AlcanceSGC(version=last + 1, estado=E.borrador, **values)
+    created = AlcanceSGC(version=last + 1, estado=E.borrador, procesos=covered[PROCESSES],
+                         documentos=covered[DOCUMENTS], **values)
     stamp_created(created, actor)
     session.add(created)
     try:
         row = audit.record(session, actor, "create", created)  # flushes to obtain the id
     except IntegrityError as exc:  # a concurrent draft or version number
         raise Conflict(CONFLICT) from exc
-    row.after = _snapshot(created, entries)  # the row is still pending: add the entries
+    row.after = _snapshot(created, entries, lines)  # the row is still pending: add the rest
     session.execute(insert(aplicabilidad_alcance), [
         {"alcance_id": created.id, "apartado": code, **entry}
         for code, entry in entries.items()])
+    _write_lines(session, created.id, lines)
+    _flush(session)
     return created
 
 
@@ -384,9 +440,16 @@ def update_draft(session: Session, actor: Actor, scope_id: Any,
     wanted = _applied(data, _converted(entries) if converting else entries)
     changes = {key: value for key, value in texts.items() if getattr(found, key) != value}
     changed_entries = {code: entry for code, entry in wanted.items() if entries.get(code) != entry}
-    if not changes and not changed_entries and not converting:
+    covered, given_lines = _covered(session, data), _lines(data)
+    current_lines = lines_of(session, found.id)
+    changed_covered = {key: value for key, value in covered.items()
+                       if _ids(value, key) != _ids(getattr(found, key), key)}
+    changed_lines = {key: value for key, value in given_lines.items()
+                     if value != current_lines[key]}
+    if (not changes and not changed_entries and not converting and not changed_covered
+            and not changed_lines):
         return found
-    before = _snapshot(found, entries)
+    before = _snapshot(found, entries, current_lines)
     table = aplicabilidad_alcance
     if converting:
         session.execute(delete(table).where(table.c.alcance_id == found.id))
@@ -401,9 +464,13 @@ def update_draft(session: Session, actor: Actor, scope_id: Any,
                                          **wanted[code]} for code in missing])
     for key, value in changes.items():
         setattr(found, key, value)
+    for key, value in changed_covered.items():
+        setattr(found, key, value)
+    if changed_lines:
+        _write_lines(session, found.id, changed_lines)
     stamp_updated(found, actor)
     audit.record(session, actor, "update", found, before=before,
-                 after=_snapshot(found, wanted))
+                 after=_snapshot(found, wanted, current_lines | changed_lines))
     _flush(session)
     return found
 
@@ -454,10 +521,12 @@ def delete_draft(session: Session, actor: Actor, scope_id: Any) -> None:
     if found.estado is not E.borrador:
         raise ValidationError(ONLY_DRAFTS_DELETED)
     audit.record(session, actor, "delete", found,
-                 before=_snapshot(found, applicability_of(session, found.id)))
+                 before=_snapshot(found, applicability_of(session, found.id),
+                                  lines_of(session, found.id)))
     table = aplicabilidad_alcance
     session.execute(delete(table).where(table.c.alcance_id == found.id))
-    session.delete(found)
+    session.execute(delete(alcance_lineas).where(alcance_lineas.c.alcance_id == found.id))
+    session.delete(found)  # its links go with it
     _flush(session)
 
 
@@ -560,9 +629,94 @@ def _applied(data: Mapping[str, Any], entries: Entries) -> Entries:
     return result
 
 
-def _snapshot(found: AlcanceSGC, entries: Entries) -> dict[str, Any]:
-    """Column values plus ``aplicabilidad``, as stored on the version's audit rows."""
-    return audit.snapshot(found) | {APPLICABILITY: entries}
+def _snapshot(found: AlcanceSGC, entries: Entries,
+              lines: Mapping[str, list[dict[str, Any]]]) -> dict[str, Any]:
+    """Column values plus ``aplicabilidad``, the links and the lines, as stored on audit rows."""
+    return audit.snapshot(found) | {
+        APPLICABILITY: entries, PROCESSES: found.proceso_ids, DOCUMENTS: found.documento_ids,
+        **{key: list(value) for key, value in lines.items()}}
+
+
+def _ids(records: Any, key: str) -> list[int]:
+    """The ids of ``records`` (processes or documents), ascending."""
+    return sorted(r.id_proceso if key == PROCESSES else r.id for r in records)
+
+
+def _linked(session: Session, data: Mapping[str, Any], key: str, model: type, column: Any,
+            shape: str, unknown: str) -> list[Any]:
+    """The records ``data[key]`` names (``None`` means none), each of which must exist."""
+    value = data[key]
+    if value is None:
+        return []
+    if not isinstance(value, (list, tuple)) or not all(
+            isinstance(item, int) and not isinstance(item, bool) for item in value):
+        raise ValidationError(shape)
+    wanted = set(value)
+    searchable = [item for item in wanted if people.is_db_id(item)]
+    found = {getattr(record, column.key): record for record in session.scalars(
+        select(model).where(column.in_(searchable)))} if searchable else {}
+    missing = sorted(wanted - found.keys())
+    if missing:
+        raise ValidationError(unknown.format(ids=", ".join(map(str, missing))))
+    return [found[item] for item in sorted(found)]
+
+
+def _covered(session: Session, data: Mapping[str, Any]) -> dict[str, list[Any]]:
+    """The processes and documents ``data`` names, as records, for the keys it gives."""
+    result: dict[str, list[Any]] = {}
+    if PROCESSES in data:
+        result[PROCESSES] = _linked(session, data, PROCESSES, ProcesoOperacion,
+                                    ProcesoOperacion.id_proceso, PROCESS_IDS, UNKNOWN_PROCESSES)
+    if DOCUMENTS in data:
+        result[DOCUMENTS] = _linked(session, data, DOCUMENTS, Document, Document.id,
+                                    DOCUMENT_IDS, UNKNOWN_DOCUMENTS)
+    return result
+
+
+def _lines(data: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """The lines ``data`` gives, validated, for the keys it gives (``None`` means none)."""
+    result: dict[str, list[dict[str, Any]]] = {}
+    for key in LINE_KINDS:
+        if key not in data:
+            continue
+        given = data[key]
+        if given is None:
+            result[key] = []
+            continue
+        if not isinstance(given, (list, tuple)):
+            raise ValidationError(LINES_NOT_A_LIST.format(key=key))
+        if len(given) > MAX_LINES:
+            raise ValidationError(TOO_MANY_LINES.format(key=key, max=MAX_LINES))
+        lines: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for item in given:
+            if not isinstance(item, Mapping) or not set(item) <= {"nombre", "descripcion"}:
+                raise ValidationError(LINE_NOT_AN_OBJECT.format(key=key))
+            name = item.get("nombre")
+            if not isinstance(name, str) or not name.strip():
+                raise ValidationError(LINE_NAME_REQUIRED.format(key=key))
+            name = name.strip()
+            if len(name) > LINE_NAME_MAX:
+                raise ValidationError(LINE_TOO_LONG.format(key=key, max=LINE_NAME_MAX))
+            if name.casefold() in seen:
+                raise ValidationError(DUPLICATE_LINE.format(key=key, name=name))
+            seen.add(name.casefold())
+            lines.append({"nombre": name, "descripcion": fields.text(
+                {"descripcion": item.get("descripcion")}, "descripcion", strip=False)})
+        result[key] = lines
+    return result
+
+
+def _write_lines(session: Session, scope_id: int, lines: Mapping[str, list[dict[str, Any]]]) -> None:
+    """Replace the lists in ``lines`` (by key) with the given lines, numbered from 1."""
+    for key, given in lines.items():
+        kind = LINE_KINDS[key]
+        session.execute(delete(alcance_lineas).where(alcance_lineas.c.alcance_id == scope_id,
+                                                     alcance_lineas.c.tipo == kind))
+        if given:
+            session.execute(insert(alcance_lineas), [
+                {"alcance_id": scope_id, "tipo": kind, "posicion": position, **line}
+                for position, line in enumerate(given, start=1)])
 
 
 def _change(session: Session, actor: Actor, found: AlcanceSGC, **values: Any) -> None:

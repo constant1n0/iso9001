@@ -1234,6 +1234,11 @@ class ProcesoForm(BaseForm):
     tipo = _choice('Tipo', TipoProceso, '— Sin tipo —')
     responsable_id = person_field('Responsable')
     relacionados = SelectMultipleField('Procesos relacionados', coerce=int, choices=[])
+    anteriores = SelectMultipleField('Procesos anteriores (entregan sus salidas a este)',
+                                     coerce=int, choices=[])
+    siguientes = SelectMultipleField('Procesos siguientes (reciben las salidas de este)',
+                                     coerce=int, choices=[])
+    documentos = SelectMultipleField('Información documentada que cita', coerce=int, choices=[])
     entradas = TextAreaField('Entradas')
     salidas = TextAreaField('Salidas')
     recursos = TextAreaField('Recursos')
@@ -1488,6 +1493,20 @@ class AlcanceForm(BaseForm):
     productos_servicios = TextAreaField('Productos y servicios')
     centros = TextAreaField('Centros')
     notas = TextAreaField('Notas')
+
+
+class AlcanceBorradorForm(AlcanceForm):
+    """A draft's form: the texts plus what the version covers (decision D10).
+
+    The lines are typed one per row, ``nombre | descripción`` (the description is optional);
+    the routes fill the pickers.
+    """
+
+    procesos = SelectMultipleField('Procesos que cubre', coerce=int, choices=[])
+    documentos = SelectMultipleField('Documentos que cita', coerce=int, choices=[])
+    lineas_productos_servicios = TextAreaField(
+        'Productos y servicios (uno por línea: nombre | descripción)')
+    lineas_centros = TextAreaField('Centros (uno por línea: nombre | descripción)')
 
 
 # Changes to the QMS and their tasks (``change-planning``, CP-3; clause 6.3). The

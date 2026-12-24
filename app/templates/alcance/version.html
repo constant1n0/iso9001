@@ -60,12 +60,46 @@
 </section>
 
 <section class="grid grid--3" aria-label="Productos y servicios, centros y notas">
-    {% for titulo, texto in [('Productos y servicios', a.productos_servicios), ('Centros', a.centros), ('Notas', a.notas)] %}
+    {% for titulo, clave, texto in [('Productos y servicios', 'lineas_productos_servicios', a.productos_servicios), ('Centros', 'lineas_centros', a.centros)] %}
     <article class="card">
-        <header class="card__header"><h2 class="card__title">{{ titulo }}</h2></header>
-        {% if texto %}<div class="card__body"><p class="card__text">{{ texto }}</p></div>{% else %}<p class="empty">Sin indicar.</p>{% endif %}
+        <header class="card__header"><h2 class="card__title" id="{{ clave }}">{{ titulo }}</h2><span class="badge">{{ lineas[clave] | length }}</span></header>
+        {% if lineas[clave] %}
+        <ul class="list">
+            {% for linea in lineas[clave] %}
+            <li class="list__item"><span class="list__primary">{{ linea.nombre }}</span><span class="list__secondary">{{ linea.descripcion or '' }}</span></li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% if texto %}<div class="card__body"><p class="card__text">{{ texto }}</p></div>{% elif not lineas[clave] %}<p class="empty">Sin indicar.</p>{% endif %}
     </article>
     {% endfor %}
+    <article class="card">
+        <header class="card__header"><h2 class="card__title">Notas</h2></header>
+        {% if a.notas %}<div class="card__body"><p class="card__text">{{ a.notas }}</p></div>{% else %}<p class="empty">Sin indicar.</p>{% endif %}
+    </article>
+</section>
+
+<section class="grid grid--2" aria-label="Procesos y documentos que cubre">
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="procesos">Procesos que cubre</h2><span class="badge">{{ procesos | length }}</span></header>
+        {% if procesos %}
+        <ul class="list">
+            {% for proceso in procesos %}
+            <li class="list__item"><a class="list__primary" href="{{ url_for('proceso.show_process', process_id=proceso.id_proceso) }}">{{ proceso.proceso }}</a><span class="list__secondary">{{ proceso.tipo.value if proceso.tipo else '' }}</span></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="empty">No cita ningún proceso.</p>{% endif %}
+    </article>
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="documentos">Documentos que cita</h2><span class="badge">{{ documentos | length }}</span></header>
+        {% if documentos %}
+        <ul class="list">
+            {% for documento in documentos %}
+            <li class="list__item"><a class="list__primary" href="{{ url_for('document.view_document', document_id=documento.id) }}">{{ documento.code }} · {{ documento.title }}</a><span class="list__secondary">{% if documento.withdrawn_at %}<span class="badge">Retirado</span>{% endif %}</span></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="empty">No cita ningún documento que puedas consultar.</p>{% endif %}
+    </article>
 </section>
 
 <section aria-labelledby="aplicabilidad">

@@ -234,7 +234,8 @@ class ProcessRelationsTestCase(Helpers, ServiceBase):
         self.assertEqual("Un proceso no puede relacionarse consigo mismo.", self.refused(
             errors().ValidationError, po().update, CLI, compras, {"relacionados": [compras]}))
         self.assertEqual(([], 1), (self.pairs(), db.session.query(ProcesoOperacion).count()))
-        self.assertEqual(po().WRITABLE_FIELDS, po().SPEC.writable | {"relacionados"})
+        self.assertEqual(po().WRITABLE_FIELDS, po().SPEC.writable | {
+            "relacionados", "documentos", "anteriores", "siguientes"})
 
     def test_a_related_process_cannot_be_deleted_until_its_relations_go(self) -> None:
         compras, ventas = self.process("Compras"), self.process("Ventas")

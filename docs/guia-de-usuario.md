@@ -1793,6 +1793,10 @@ Pulse **+ Nueva cuestión** y rellene:
 - **Estado**: **Vigente** o **Superada**;
 - **Notas**.
 
+La página de una cuestión superada muestra además **Superada el**, la fecha en
+que pasó a ese estado. La fija el sistema, no se escribe: se pone al marcar la
+cuestión como **Superada** y se borra si vuelve a ser **Vigente**.
+
 ### Pertinencia y cambio climático
 
 - Una cuestión no pertinente explica por qué: **Indica por qué la cuestión no
@@ -1804,6 +1808,11 @@ Pulse **+ Nueva cuestión** y rellene:
   pertinente lo descarta, con su justificación.
 - Una cuestión que deja de aplicar pasa a **Superada**: no se elimina y queda
   como evidencia.
+- **Historial de la pertinencia.** Cada vez que cambia **Pertinente para el
+  SGC** o su justificación, el sistema anota en **Historial de la pertinencia**
+  la fecha, quién lo hizo y los valores anterior y nuevo (**Pertinente**,
+  **Justificación anterior** y **Justificación nueva**). Las anotaciones no se
+  pueden editar ni eliminar.
 - **Regla de vencimiento.** Una cuestión vigente cuya **Próxima revisión** es
   anterior a hoy muestra **Revisión vencida**, y el panel de control la
   señala.
@@ -1816,8 +1825,8 @@ Pulse **+ Nueva cuestión** y rellene:
   su pertinencia, si se relaciona con el cambio climático (**Clima**), su
   responsable, su próxima revisión (con una etiqueta si está vencida), su
   estado y cuántos riesgos y oportunidades nacen de ella.
-- **La página de una cuestión** muestra todos sus campos, enlaza sus riesgos y
-  sus oportunidades, y abre las listas de riesgos y de oportunidades filtradas
+- **La página de una cuestión** muestra todos sus campos, el **Historial de la
+  pertinencia**, enlaza sus riesgos y sus oportunidades, y abre las listas de riesgos y de oportunidades filtradas
   por ella.
 - **Eliminación**: solo se puede eliminar una cuestión a la que no cita ningún
   riesgo ni oportunidad. En otro caso, su página no muestra **Eliminar** y el
@@ -1928,8 +1937,9 @@ preparan los borradores; solo los administradores los aprueban.
   **Ya hay un borrador del alcance; modifícalo o elimínalo antes de empezar
   otro.**
 - **Editar** cambia los textos del borrador (**Declaración del alcance**,
-  **Productos y servicios**, **Centros** y **Notas**) y su aplicabilidad.
-  **Eliminar** borra el borrador, y su número de versión queda libre.
+  **Productos y servicios**, **Centros** y **Notas**), los procesos y los
+  documentos que cita y su aplicabilidad. **Eliminar** borra el borrador, y su
+  número de versión queda libre.
 - **Aprobar**, solo para administradores, pone el borrador en vigor con la
   fecha de hoy y deja obsoleta desde hoy la versión vigente. Queda registrada
   como aprobadora la persona vinculada a su cuenta de usuario (**Tu usuario no
@@ -1937,6 +1947,23 @@ preparan los borradores; solo los administradores los aprueban.
   puede aprobar un borrador que haya preparado usted.
 - Las versiones vigentes y obsoletas nunca cambian: **Una versión vigente u
   obsoleta del alcance no se puede modificar.**
+
+### Procesos, documentos y líneas
+
+Un borrador cita los procesos que cubre y los documentos que cita:
+
+- **Procesos que cubre** y **Documentos que cita** (para elegir varios,
+  mantenga pulsada la tecla Ctrl, o ⌘ en Mac). De los documentos solo se
+  ofrecen los que usted puede consultar.
+- **Productos y servicios (uno por línea: nombre | descripción)** y **Centros
+  (uno por línea: nombre | descripción)**: cada línea es un producto, un
+  servicio o un centro, con su descripción tras la barra vertical, que es
+  opcional. Los textos libres anteriores (**Productos y servicios** y
+  **Centros**) se conservan tal como estaban.
+- Un borrador nuevo copia los procesos, los documentos y las líneas de la
+  versión vigente, que se cambian después. Las versiones vigentes y obsoletas
+  no cambian, tampoco en estas citas y líneas.
+- Un proceso citado por una versión del alcance no se puede eliminar.
 
 ### Aplicabilidad
 
@@ -1968,12 +1995,14 @@ desconocidos en «aplicabilidad»: 6.1. Se admiten los del catálogo, de 4.1 a
 ### Pantallas del alcance
 
 - **Alcance del SGC** muestra la versión vigente: su número, su estado, su
-  aprobación, la declaración, los productos y servicios, los centros, las
-  notas y la tabla **Aplicabilidad de los requisitos**. Sin versión vigente
+  aprobación, la declaración, los productos y servicios, los centros (con sus
+  líneas), las notas, los **Procesos que cubre**, los **Documentos que cita** y
+  la tabla **Aplicabilidad de los requisitos**. Sin versión vigente
   muestra **Todavía no hay un alcance aprobado.** y enlaza el borrador, si lo
   hay.
 - **Historial** lista todas las versiones, de la más reciente a la más
-  antigua, con su estado, quién la aprobó y cuándo, y desde cuándo está
+  antigua, con su estado, cuántos procesos, documentos, productos y servicios
+  y centros recoge cada una, quién la aprobó y cuándo, y desde cuándo está
   obsoleta.
 - **La página de una versión** muestra lo mismo que la vigente y, en un
   borrador, **Editar**, **Eliminar** y **Aprobar** según el rol.
@@ -1986,7 +2015,8 @@ versión del alcance (`alcance_sgc_v<N>.pdf`):
 - la versión, su estado, quién la aprobó y cuándo, desde cuándo está
   obsoleta, y cuántos requisitos aplican y cuántos no;
 - la declaración del alcance, los productos y servicios, los centros y las
-  notas;
+  notas, con las líneas de productos, servicios y centros, los procesos que
+  cubre y los documentos que cita;
 - la tabla de aplicabilidad: apartado, requisito, **Aplica** o **No aplica**
   y justificación;
 - al final, los requisitos que no aplican con su justificación, o **Todos los
@@ -2015,6 +2045,9 @@ Para añadir un proceso, pulse **+ Nuevo proceso** y rellene:
 - **Responsable**: la persona responsable del proceso (opcional);
 - **Procesos relacionados**: los procesos con los que interactúa (para elegir
   varios, mantenga pulsada la tecla Ctrl, o ⌘ en Mac);
+- **Procesos anteriores (entregan sus salidas a este)** y **Procesos
+  siguientes (reciben las salidas de este)**: la secuencia del proceso;
+- **Información documentada que cita**: los documentos que consulta o usa;
 - **Entradas**, **Salidas** y **Recursos**;
 - **Criterios de operación** (8.1) y **Criterios de aceptación** de sus
   salidas;
@@ -2028,6 +2061,13 @@ Para añadir un proceso, pulse **+ Nuevo proceso** y rellene:
   selector no lo ofrece.
 - Al editar, los procesos relacionados elegidos sustituyen a los anteriores;
   si no elige ninguno, el proceso deja de estar relacionado con otros.
+- La secuencia tiene sentido: un proceso anterior entrega sus salidas a este y
+  uno siguiente recibe las suyas, y la página de cada uno lo muestra. Un
+  proceso no puede ser anterior ni siguiente de sí mismo: **Un proceso no
+  puede ser anterior ni siguiente de sí mismo.**
+- Al editar, los procesos anteriores, los siguientes y los documentos elegidos
+  sustituyen a los anteriores. De los documentos solo se ofrecen los que usted
+  puede consultar.
 
 ### Pantallas
 
@@ -2036,7 +2076,9 @@ Para añadir un proceso, pulse **+ Nuevo proceso** y rellene:
   proceso. **Filtros**: **Tipo** y **Responsable** (solo se ofrecen las
   personas responsables de algún proceso).
 - **La página de un proceso** muestra todos sus campos, sus **Procesos
-  relacionados** y los **Registros que citan el proceso**: **Objetivos de
+  relacionados**, sus **Procesos anteriores** y **Procesos siguientes**, la
+  **Información documentada** que cita, el **Alcance del SGC** que lo cita
+  (las versiones del alcance que lo cubren) y los **Registros que citan el proceso**: **Objetivos de
   calidad**, **Riesgos** y **Oportunidades**, cada uno con su enlace, y, para
   quien puede leer auditorías, las **Auditorías · 9.2** que lo citan y los
   **Programas de auditoría · 9.2.2** que lo planifican. Un proceso citado así
@@ -2049,7 +2091,8 @@ Para añadir un proceso, pulse **+ Nuevo proceso** y rellene:
   registros nuevos. Sin citas, muestra **Ningún cambio en el SGC cita este proceso.**
   Un proceso citado por un cambio no ofrece **Eliminar**.
 - **Eliminación**: solo se puede eliminar un proceso que no tiene procesos
-  relacionados y al que no cita ningún objetivo, riesgo ni oportunidad. En otro
+  relacionados ni secuencia, que no cita documentos y al que no cita ningún
+  objetivo, riesgo, oportunidad ni versión del alcance. En otro
   caso, su página no muestra **Eliminar** y el sistema rechaza la eliminación
   con uno de estos mensajes:
   - **No se puede eliminar un proceso relacionado con otros procesos; quita
@@ -2058,6 +2101,12 @@ Para añadir un proceso, pulse **+ Nuevo proceso** y rellene:
     quítalo antes de esos objetivos.**
   - **No se puede eliminar un proceso al que se refieren riesgos u
     oportunidades; quítalo antes de esos registros.**
+  - **No se puede eliminar un proceso con procesos anteriores o siguientes;
+    quita antes esa secuencia.**
+  - **No se puede eliminar un proceso que cita documentos; quita antes esas
+    citas.**
+  - **No se puede eliminar un proceso al que se refieren versiones del alcance;
+    quítalo antes de esas versiones.**
   - **No se puede eliminar un proceso vinculado a proveedores externos;
     quítalo antes de esos proveedores.**
   - **No se puede eliminar un proceso afectado por cambios en el SGC.**

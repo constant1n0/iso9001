@@ -28,6 +28,7 @@
             {{ field(f, class_='field--wide') }}
         {% endfor %}
     </div>
+    <p class="muted">Los productos, servicios y centros se escriben uno por línea («nombre | descripción», la descripción es opcional); los textos libres anteriores siguen arriba. Para elegir varios procesos o documentos, mantén pulsada la tecla Ctrl (⌘ en Mac).</p>
     <h2 id="aplicabilidad">Aplicabilidad de los requisitos</h2>
     <p class="muted">Desmarca «Aplica» en los requisitos que no aplican y justifica cada exclusión.</p>
     {% if errores %}<p class="field__error" role="alert">Revisa {{ 'el requisito marcado' if errores | length == 1 else 'los requisitos marcados' }}.</p>{% endif %}

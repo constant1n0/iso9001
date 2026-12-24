@@ -22,6 +22,17 @@ inputs, outputs, resources, operating criteria (``criterio_calidad``) and
 acceptance criteria, the legacy supplier flag and nonconformity text, and the
 processes it interacts with (decision PR1 of ``process-role-registers``).
 
+Decision D11 of ``quality-hardening`` adds the documented information a process cites
+(``documentos``, a list of document ids that replaces the current ones) and the sequence
+between processes: ``anteriores`` are the processes that deliver their outputs to this one and
+``siguientes`` those this one delivers its outputs to, each a list of process ids that replaces
+the current set. A process never feeds itself (``FEEDS_ITSELF``); two processes may feed each
+other. The sequence is directed (one row ``proceso_id`` to ``siguiente_id`` in
+``proceso_secuencia``), apart from the mutual interactions, which stay as they were. These tables
+have no audit row of their own either: the audit rows of a process carry ``documentos``,
+``anteriores`` and ``siguientes`` next to ``relacionados``. ``sequence_ids`` and ``sequence`` read
+the sequence.
+
 ``relacionados`` is a list of process ids that replaces the current set; every
 id must exist and none may be the process itself. The relation is mutual: each
 pair is stored once in ``proceso_relaciones``, lower id first, and
@@ -54,16 +65,17 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import partial
-from typing import Any
+from typing import Any, NamedTuple
 
 from sqlalchemy import and_, exists, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import (
-    Auditoria, CondicionAmbiente, ControlOperacional, NoConformidad, ObjetivoCalidad,
+    AlcanceSGC, Auditoria, CondicionAmbiente, ControlOperacional, Document, NoConformidad, ObjetivoCalidad,
     Oportunidad, ProcesoOperacion, ProgramaAuditoria, ProgramaProceso, Riesgo, TipoProceso,
-    auditoria_procesos, cambio_procesos, proceso_relaciones, proveedor_procesos,
+    alcance_procesos, auditoria_procesos, cambio_procesos, proceso_documentos,
+    proceso_relaciones, proceso_secuencia, proveedor_procesos,
 )
 from . import audit, crud, fields, nonconformities, people, policy, quality_objectives, risks
 from .actor import Actor
@@ -72,10 +84,14 @@ from .errors import Conflict, NotFound, ValidationError
 from .policy import Action, Resource, can
 
 PROCESO_MAX = 100  # mirrors ProcesoOperacion.proceso
-RELATED = "relacionados"
+RELATED, DOCUMENTS, PREVIOUS, NEXT = "relacionados", "documentos", "anteriores", "siguientes"
+LINK_KEYS = (RELATED, DOCUMENTS, PREVIOUS, NEXT)
 NOT_A_MAPPING = "Los datos deben ser un objeto con campos."
 RELATED_IDS = "El campo «relacionados» debe ser una lista de identificadores de proceso."
 RELATED_ITSELF = "Un proceso no puede relacionarse consigo mismo."
+SEQUENCE_IDS = "El campo «{key}» debe ser una lista de identificadores de proceso."
+FEEDS_ITSELF = "Un proceso no puede ser anterior ni siguiente de sí mismo."
+DOCUMENT_IDS = "El campo «documentos» debe ser una lista de identificadores de documento."
 BAD_TYPE_FILTER = "El filtro «tipo» no es válido."
 
 
@@ -107,8 +123,8 @@ SPEC = crud.Spec(
     order_by=(ProcesoOperacion.id_proceso,),
     conflict="Ya existe un proceso con ese nombre.",
 )
-# The columns plus ``relacionados``; the MCP registry mirrors both.
-WRITABLE_FIELDS = SPEC.writable | {RELATED}
+# The columns plus the link lists; the MCP registry mirrors them.
+WRITABLE_FIELDS = SPEC.writable | set(LINK_KEYS)
 REQUIRED_ON_CREATE = frozenset(f.name for f in SPEC.fields if f.required)
 
 CITED_BY_OBJECTIVES = (
@@ -140,6 +156,17 @@ CITED_BY_AUDITS = (
 CITED_BY_PROGRAMMES = (
     "No se puede eliminar un proceso incluido en un programa de auditoría; "
     "quítalo antes de esos programas."
+)
+CITED_BY_SCOPES = (
+    "No se puede eliminar un proceso al que se refieren versiones del alcance; "
+    "quítalo antes de esas versiones."
+)
+HAS_SEQUENCE = (
+    "No se puede eliminar un proceso con procesos anteriores o siguientes; "
+    "quita antes esa secuencia."
+)
+HAS_DOCUMENTS = (
+    "No se puede eliminar un proceso que cita documentos; quita antes esas citas."
 )
 
 get = partial(crud.get, SPEC)
@@ -196,6 +223,50 @@ def related_ids(session: Session, process_id: int) -> list[int]:
     rows = session.execute(select(pairs.proceso_id, pairs.relacionado_id).where(
         or_(pairs.proceso_id == process_id, pairs.relacionado_id == process_id)))
     return sorted(second if first == process_id else first for first, second in rows)
+
+
+class Sequence(NamedTuple):
+    """The processes that deliver to a process and those it delivers to."""
+
+    anteriores: list[ProcesoOperacion]
+    siguientes: list[ProcesoOperacion]
+
+
+def sequence_ids(session: Session, process_id: int) -> tuple[list[int], list[int]]:
+    """Ids of the processes that deliver to ``process_id`` and of those it delivers to, ascending."""
+    pairs = proceso_secuencia.c
+    return (sorted(session.scalars(select(pairs.proceso_id).where(
+                pairs.siguiente_id == process_id))),
+            sorted(session.scalars(select(pairs.siguiente_id).where(
+                pairs.proceso_id == process_id))))
+
+
+def sequence(session: Session, actor: Actor, process_id: int) -> Sequence:
+    """The previous and the next processes of one (``NotFound`` if unknown), by name then id."""
+    found = get(session, actor, process_id)
+
+    def named(ids: list[int]) -> list[ProcesoOperacion]:
+        if not ids:
+            return []
+        return list(session.scalars(
+            select(ProcesoOperacion).where(ProcesoOperacion.id_proceso.in_(ids))
+            .order_by(ProcesoOperacion.proceso, ProcesoOperacion.id_proceso)))
+
+    before, after = sequence_ids(session, found.id_proceso)
+    return Sequence(named(before), named(after))
+
+
+def cited_by_scopes(session: Session, actor: Actor, process_id: int) -> list[AlcanceSGC]:
+    """The scope versions that cover a process (4.3), the newest first.
+
+    ``NotFound`` for an unknown process; needs the read grant of processes and of the scope.
+    """
+    found = get(session, actor, process_id)
+    policy.require(actor, Action.READ, Resource.ORGANIZATION_CONTEXT)
+    return list(session.scalars(
+        select(AlcanceSGC).where(AlcanceSGC.procesos.any(
+            ProcesoOperacion.id_proceso == found.id_proceso))
+        .order_by(AlcanceSGC.version.desc())))
 
 
 def related(session: Session, actor: Actor, process_id: int) -> list[ProcesoOperacion]:
@@ -286,33 +357,31 @@ def create(session: Session, actor: Actor, data: Mapping[str, Any]) -> ProcesoOp
         row = audit.record(session, actor, "create", created)  # flushes to obtain the id
     except IntegrityError as exc:
         raise Conflict(SPEC.conflict) from exc
-    wanted = wanted or set()
-    row.after = _snapshot(created, wanted)  # still pending: set it before any other flush
-    _relate(session, created.id_proceso, wanted, set())
+    links = _empty() | wanted
+    row.after = _snapshot(created, links)  # still pending: set it before any other flush
+    _apply(session, created, _empty(), links)
     return created
 
 
 def update(session: Session, actor: Actor, record_id: int,
            data: Mapping[str, Any]) -> ProcesoOperacion:
-    """Apply the given fields; ``relacionados`` replaces the related processes."""
+    """Apply the given fields; each link list given replaces the current one."""
     policy.require(actor, Action.UPDATE, SPEC.resource)
     found = _load(session, record_id)
     columns, wanted = _split(session, data, found.id_proceso)
     values = _clean(session, columns, found)
-    current = set(related_ids(session, found.id_proceso))
+    current = _current(session, found.id_proceso)
     changes = {key: value for key, value in values.items() if getattr(found, key) != value}
-    if wanted == current:
-        wanted = None
-    if not changes and wanted is None:
+    changed = {key: value for key, value in wanted.items() if value != current[key]}
+    if not changes and not changed:
         return found
     before = _snapshot(found, current)
     for key, value in changes.items():
         setattr(found, key, value)
     stamp_updated(found, actor)
     audit.record(session, actor, "update", found, before=before,
-                 after=_snapshot(found, current if wanted is None else wanted))
-    if wanted is not None:
-        _relate(session, found.id_proceso, wanted, current)
+                 after=_snapshot(found, current | changed))
+    _apply(session, found, current, changed)
     try:
         session.flush()
     except IntegrityError as exc:
@@ -358,6 +427,13 @@ def delete(session: Session, actor: Actor, record_id: int) -> None:
         raise Conflict(CITED_BY_ENVIRONMENT)
     if session.scalar(select(exists().where(ControlOperacional.proceso_id == found.id_proceso))):
         raise Conflict(CITED_BY_CONTROLS)
+    if session.scalar(select(exists().where(alcance_procesos.c.proceso_id == found.id_proceso))):
+        raise Conflict(CITED_BY_SCOPES)
+    if _in_sequence(session, found.id_proceso):
+        raise Conflict(HAS_SEQUENCE)
+    if session.scalar(select(exists().where(
+            proceso_documentos.c.proceso_id == found.id_proceso))):
+        raise Conflict(HAS_DOCUMENTS)
     try:
         crud.delete(SPEC, session, actor, found.id_proceso)
     except Conflict as exc:
@@ -375,15 +451,21 @@ def _load(session: Session, record_id: int) -> ProcesoOperacion:
 
 
 def _split(session: Session, data: Any,
-           own_id: int | None = None) -> tuple[dict[str, Any], set[int] | None]:
-    """The column keys of ``data`` and the related ids (``None`` without ``relacionados``)."""
+           own_id: int | None = None) -> tuple[dict[str, Any], dict[str, set[int]]]:
+    """The column keys of ``data`` and the link lists it gives, as sets of ids."""
     if not isinstance(data, Mapping):
         raise ValidationError(NOT_A_MAPPING)
     fields.reject_unknown(data, WRITABLE_FIELDS)
-    columns = {key: value for key, value in data.items() if key != RELATED}
-    if RELATED not in data:
-        return columns, None
-    return columns, _related_ids(session, data[RELATED], own_id)
+    columns = {key: value for key, value in data.items() if key not in LINK_KEYS}
+    wanted: dict[str, set[int]] = {}
+    if RELATED in data:
+        wanted[RELATED] = _related_ids(session, data[RELATED], own_id)
+    if DOCUMENTS in data:
+        wanted[DOCUMENTS] = _document_ids(session, data[DOCUMENTS])
+    for key in (PREVIOUS, NEXT):
+        if key in data:
+            wanted[key] = _sequence_ids(session, data[key], own_id, key)
+    return columns, wanted
 
 
 def _clean(session: Session, data: Mapping[str, Any],
@@ -397,46 +479,122 @@ def _clean(session: Session, data: Mapping[str, Any],
     return values
 
 
-def _related_ids(session: Session, value: Any, own_id: int | None) -> set[int]:
+def _process_ids(session: Session, value: Any, own_id: int | None, shape: str,
+                 itself: str, key: str) -> set[int]:
     """The processes named by ``value`` (``None`` means none); each must exist."""
     if value is None:
         return set()
     if not isinstance(value, (list, tuple)) or not all(
             isinstance(item, int) and not isinstance(item, bool) for item in value):
-        raise ValidationError(RELATED_IDS)
+        raise ValidationError(shape)
     wanted = set(value)
     if own_id is not None and own_id in wanted:
-        raise ValidationError(RELATED_ITSELF)
+        raise ValidationError(itself)
     searchable = [item for item in wanted if people.is_db_id(item)]
     found = set(session.scalars(select(ProcesoOperacion.id_proceso).where(
         ProcesoOperacion.id_proceso.in_(searchable)))) if searchable else set()
     missing = sorted(wanted - found)
     if missing:
         raise ValidationError(
-            f"Procesos desconocidos en «relacionados»: {', '.join(map(str, missing))}.")
+            f"Procesos desconocidos en «{key}»: {', '.join(map(str, missing))}.")
     return wanted
+
+
+def _related_ids(session: Session, value: Any, own_id: int | None) -> set[int]:
+    return _process_ids(session, value, own_id, RELATED_IDS, RELATED_ITSELF, RELATED)
+
+
+def _sequence_ids(session: Session, value: Any, own_id: int | None, key: str) -> set[int]:
+    return _process_ids(session, value, own_id, SEQUENCE_IDS.format(key=key), FEEDS_ITSELF, key)
+
+
+def _document_ids(session: Session, value: Any) -> set[int]:
+    """The documents named by ``value`` (``None`` means none); each must exist."""
+    if value is None:
+        return set()
+    if not isinstance(value, (list, tuple)) or not all(
+            isinstance(item, int) and not isinstance(item, bool) for item in value):
+        raise ValidationError(DOCUMENT_IDS)
+    wanted = set(value)
+    searchable = [item for item in wanted if people.is_db_id(item)]
+    found = set(session.scalars(select(Document.id).where(Document.id.in_(searchable)))
+                ) if searchable else set()
+    missing = sorted(wanted - found)
+    if missing:
+        raise ValidationError(
+            f"Documentos desconocidos en «documentos»: {', '.join(map(str, missing))}.")
+    return wanted
+
+
+def _empty() -> dict[str, set[int]]:
+    return {key: set() for key in LINK_KEYS}
+
+
+def _current(session: Session, process_id: int) -> dict[str, set[int]]:
+    """The link lists a process holds now, as sets of ids."""
+    before, after = sequence_ids(session, process_id)
+    documents = proceso_documentos.c
+    return {RELATED: set(related_ids(session, process_id)),
+            DOCUMENTS: set(session.scalars(select(documents.documento_id).where(
+                documents.proceso_id == process_id))),
+            PREVIOUS: set(before), NEXT: set(after)}
+
+
+def _apply(session: Session, found: ProcesoOperacion, current: dict[str, set[int]],
+           changed: dict[str, set[int]]) -> None:
+    """Write the link lists in ``changed``: drop the pairs no longer held, add the new ones."""
+    process_id = found.id_proceso
+    try:
+        if RELATED in changed:
+            _relate(session, process_id, changed[RELATED], current[RELATED])
+        if DOCUMENTS in changed:
+            _replace(session, proceso_documentos, "proceso_id", process_id, "documento_id",
+                     changed[DOCUMENTS], current[DOCUMENTS])
+            session.expire(found, ["documentos"])
+        if PREVIOUS in changed:  # the pairs read other -> this
+            _replace(session, proceso_secuencia, "siguiente_id", process_id, "proceso_id",
+                     changed[PREVIOUS], current[PREVIOUS])
+        if NEXT in changed:  # the pairs read this -> other
+            _replace(session, proceso_secuencia, "proceso_id", process_id, "siguiente_id",
+                     changed[NEXT], current[NEXT])
+    except IntegrityError as exc:  # e.g. a process or document deleted, or the pair added, meanwhile
+        raise Conflict() from exc
+
+
+def _replace(session: Session, table: Any, fixed: str, fixed_id: int, other: str,
+             wanted: set[int], current: set[int]) -> None:
+    """Make the rows of ``table`` with ``fixed == fixed_id`` name exactly ``wanted`` in ``other``."""
+    removed, added = current - wanted, wanted - current
+    if removed:
+        session.execute(table.delete().where(table.c[fixed] == fixed_id,
+                                             table.c[other].in_(removed)))
+    if added:
+        session.execute(table.insert(), [{fixed: fixed_id, other: item} for item in sorted(added)])
 
 
 def _relate(session: Session, process_id: int, wanted: set[int], current: set[int]) -> None:
     """Drop the pairs ``wanted`` no longer holds and add the new ones, lower id first."""
     pairs = proceso_relaciones.c
     removed, added = current - wanted, wanted - current
-    try:
-        if removed:
-            session.execute(proceso_relaciones.delete().where(or_(
-                and_(pairs.proceso_id == process_id, pairs.relacionado_id.in_(removed)),
-                and_(pairs.relacionado_id == process_id, pairs.proceso_id.in_(removed)))))
-        if added:
-            session.execute(proceso_relaciones.insert(), [
-                {"proceso_id": min(process_id, other), "relacionado_id": max(process_id, other)}
-                for other in sorted(added)])
-    except IntegrityError as exc:  # e.g. a process deleted, or the pair added, meanwhile
-        raise Conflict() from exc
+    if removed:
+        session.execute(proceso_relaciones.delete().where(or_(
+            and_(pairs.proceso_id == process_id, pairs.relacionado_id.in_(removed)),
+            and_(pairs.relacionado_id == process_id, pairs.proceso_id.in_(removed)))))
+    if added:
+        session.execute(proceso_relaciones.insert(), [
+            {"proceso_id": min(process_id, other), "relacionado_id": max(process_id, other)}
+            for other in sorted(added)])
 
 
-def _snapshot(found: ProcesoOperacion, related: set[int]) -> dict[str, Any]:
-    """Column values plus ``relacionados``, as stored on the process's audit rows."""
-    return audit.snapshot(found) | {RELATED: sorted(related)}
+def _snapshot(found: ProcesoOperacion, links: dict[str, set[int]]) -> dict[str, Any]:
+    """Column values plus the link lists, as stored on the process's audit rows."""
+    return audit.snapshot(found) | {key: sorted(links[key]) for key in LINK_KEYS}
+
+
+def _in_sequence(session: Session, process_id: int) -> bool:
+    pairs = proceso_secuencia.c
+    return bool(session.scalar(select(exists().where(
+        or_(pairs.proceso_id == process_id, pairs.siguiente_id == process_id)))))
 
 
 def _cited_by_objectives(session: Session, process_id: int) -> bool:
@@ -494,7 +652,14 @@ _CITED_BY = {OBJECTIVES_FK: CITED_BY_OBJECTIVES, **dict.fromkeys(RISKS_FKS, CITE
              **dict.fromkeys((fk.constraint.name for fk in auditoria_procesos.foreign_keys
                               if fk.column.table is ProcesoOperacion.__table__),
                              CITED_BY_AUDITS),
-             _foreign_key(ControlOperacional): CITED_BY_CONTROLS}
+             _foreign_key(ControlOperacional): CITED_BY_CONTROLS,
+             **dict.fromkeys((fk.constraint.name for fk in proceso_secuencia.foreign_keys),
+                             HAS_SEQUENCE),
+             **dict.fromkeys((fk.constraint.name for fk in proceso_documentos.foreign_keys
+                              if fk.column.table is ProcesoOperacion.__table__), HAS_DOCUMENTS),
+             **dict.fromkeys((fk.constraint.name for fk in alcance_procesos.foreign_keys
+                              if fk.column.table is ProcesoOperacion.__table__),
+                             CITED_BY_SCOPES)}
 
 
 def _violated_constraint(exc: BaseException | None) -> str | None:
