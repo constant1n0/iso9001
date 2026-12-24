@@ -38,6 +38,11 @@ Planning fields (decisions AP2 and AP3 of ``audit-programme``), all optional:
 
 People must exist; an inactive person is refused only when newly chosen.
 
+The legacy free text ``accion_correctiva`` is no longer written (D3 of ``quality-hardening``):
+a write that sends a value other than the stored one is refused (``LEGACY_CORRECTIVE_TEXT``);
+the same value, or a blank one for an audit without text, is accepted and changes nothing.
+Stored values are kept.
+
 Findings (``audit_findings``, decision AP4) hold links to their
 nonconformities, so an audit with findings cannot be deleted: ``delete``
 raises ``Conflict`` asking to delete them first, and the foreign key
@@ -173,13 +178,28 @@ def upcoming(
 
 AREA_MAX = 50  # mirrors Auditoria.area_auditada and the web form
 AUDITOR_MAX = 50  # mirrors Auditoria.auditor and the web form
+# ``accion_correctiva`` (legacy text) is accepted only unchanged: see ``_check_legacy_text``.
 WRITABLE_FIELDS = frozenset({
-    "area_auditada", "fecha", "auditor", "auditor_id", "resultado", "accion_correctiva",
+    "area_auditada", "fecha", "auditor", "auditor_id", "resultado",
     "estado", "programa_id", "objetivos", "alcance", "criterios", "responsable_area_id",
     "equipo_ids",
 })
 REQUIRED_ON_CREATE = frozenset({"area_auditada", "fecha", "resultado"})
+LEGACY_CORRECTIVE_TEXT = (
+    "La acción correctiva en texto libre es un campo heredado y ya no se modifica en las "
+    "auditorías: registre las acciones correctivas de sus hallazgos."
+)
 NAME_OR_PERSON = "auditor"  # required on create unless ``auditor_id`` fills it
+
+
+def _check_legacy_text(data: Mapping[str, Any], current: Auditoria | None) -> None:
+    """The legacy corrective text is read-only: a write may only repeat what is stored."""
+    sent = fields.text(data, "accion_correctiva", strip=False)
+    stored = None if current is None else current.accion_correctiva
+    if stored is not None:
+        stored = stored.replace("\r\n", "\n").replace("\r", "\n")
+    if sent != stored:
+        raise ValidationError(LEGACY_CORRECTIVE_TEXT)
 
 
 def _clean(
@@ -192,7 +212,7 @@ def _clean(
     """
     if not isinstance(data, Mapping):
         raise ValidationError(NOT_A_MAPPING)
-    fields.reject_unknown(data, WRITABLE_FIELDS)
+    fields.reject_unknown(data, WRITABLE_FIELDS | {"accion_correctiva"})
     clean: dict[str, Any] = {}
     if "area_auditada" in data:
         clean["area_auditada"] = fields.text(
@@ -205,7 +225,7 @@ def _clean(
     if "resultado" in data:
         clean["resultado"] = fields.text(data, "resultado", required=True)
     if "accion_correctiva" in data:
-        clean["accion_correctiva"] = fields.text(data, "accion_correctiva", strip=False)
+        _check_legacy_text(data, current)  # never part of the values written
     if "estado" in data:
         clean["estado"] = fields.enum_member(data, "estado", EstadoAuditoriaEnum)
     for key in ("objetivos", "alcance", "criterios"):

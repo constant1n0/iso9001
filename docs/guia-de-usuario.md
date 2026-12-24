@@ -1140,7 +1140,9 @@ conformidades y acciones correctivas.
 ### Pantallas
 
 - **La lista** se filtra por **Descripción**, **Estado**, **Origen**,
-  **Gravedad** y **Detectada el** (fecha de detección). Cada fila tiene
+  **Gravedad**, **Detectada el** (fecha de detección) y **Producto o lote**,
+  que busca el texto en el producto o servicio y en el lote sin distinguir
+  mayúsculas. Cada fila tiene
   **Ver**, **Editar** (mientras está abierta), **PDF** y, para los
   administradores, **Eliminar**.
 - **+ Nueva no conformidad** abre el formulario; **Registrar no conformidad**
@@ -1171,14 +1173,20 @@ conformidades y acciones correctivas.
   desde **Concesión**, quítalos en el mismo guardado;
 - **Justificación de la concesión**: texto opcional;
 - **Contención** y **Causa raíz**;
-- **Acción Correctiva**: un campo de texto libre que se conserva de versiones
-  anteriores. Las acciones correctivas estructuradas que se describen más
-  abajo lo sustituyen; cuando tiene texto, la página lo muestra como **Acción
-  correctiva (texto anterior)**.
+- **Producto o servicio afectado** (hasta 200 caracteres) y **Lote o partida**
+  (hasta 100): opcionales;
+- **Cantidad afectada**: opcional; un número mayor que cero, con hasta tres
+  decimales (se admite coma o punto).
 
-La ficha y el PDF muestran también el tratamiento, el proceso y los datos de la
-concesión. El tratamiento no sustituye a las acciones correctivas ni cambia las
-reglas de cierre. La identificación de productos o lotes sigue fuera del registro.
+El antiguo campo **Acción Correctiva** en texto libre ya no se escribe ni se
+edita: las acciones correctivas se registran como acciones, más abajo. Si una
+no conformidad conserva texto de versiones anteriores, la ficha y el PDF lo
+muestran, solo de lectura, como **Acción correctiva (texto heredado)**.
+
+La ficha y el PDF muestran también el tratamiento, el proceso, los datos de la
+concesión y el producto o servicio, el lote y la cantidad afectada. El
+tratamiento no sustituye a las acciones correctivas ni cambia las reglas de
+cierre.
 
 ### Vínculos de la no conformidad (10.2)
 
@@ -1632,8 +1640,12 @@ página.
   **Criterios de auditoría** (por ejemplo, *ISO 9001:2026, procedimientos
   internos*). Las auditorías anteriores se quedan sin objetivos; muestran
   **—** hasta que se rellenen;
-- **Resultado** (obligatorio) y **Acción Correctiva** (texto libre);
+- **Resultado** (obligatorio);
 - **Estado**: **Pendiente**, **En Proceso**, **Completada** o **Cancelada**.
+
+El antiguo campo **Acción Correctiva** de la auditoría ya no se edita: las
+acciones nacen de los hallazgos. Si hay texto de versiones anteriores, la ficha
+y el PDF lo muestran como **Acción correctiva (texto heredado)**.
 
 **Independencia.** Ni el auditor jefe ni ningún miembro del equipo pueden ser
 el responsable del área auditada. El formulario vuelve con el motivo: **El

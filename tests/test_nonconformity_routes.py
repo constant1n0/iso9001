@@ -492,8 +492,11 @@ class NonconformityRoutesTestCase(unittest.TestCase):
     def test_the_detail_page_shows_every_field_and_the_actions(self) -> None:
         ana, eva = self.seed_person("Ana Pérez"), self.seed_person("Eva Ruiz")
         nc_id = self.seed(origen="cliente", gravedad="mayor", contencion="Lote retenido",
-                          causa_raiz="Molde gastado", responsable_id=ana,
-                          accion_correctiva="Texto heredado")
+                          causa_raiz="Molde gastado", responsable_id=ana)
+        with self.app.app_context():  # the legacy text is no longer written: store it directly
+            db.session.execute(NoConformidad.__table__.update().values(
+                accion_correctiva="Texto heredado"))
+            db.session.commit()
         self.seed_action(nc_id, ana, done=date(2026, 10, 12), verified=("eficaz", eva))
         self.login()
         response = self.client.get(f"{BASE}/{nc_id}")

@@ -74,15 +74,27 @@ the columns. A risk or an opportunity it cites is never deleted (see ``risks``),
 is a nonconformity cited as similar (``CITED_AS_SIMILAR``); deleting a citing
 nonconformity removes its own citations. ``citing_risk``, ``citing_opportunity`` and
 ``citing_similar`` read the reverse side.
+
+Product identification (8.7, D4 of ``quality-hardening``): a nonconformity may record the
+product or service affected (``producto_servicio``), the lot or batch (``lote``) and the
+quantity (``cantidad``, ``Numeric(12, 3)``: parts, kilograms or litres, so fractions are
+legitimate; positive, ``QUANTITY_NOT_POSITIVE``). ``list_`` and ``list_page`` filter by
+``producto_lote``, a case-insensitive contains over the product or the lot.
+
+The legacy free text ``accion_correctiva`` is no longer written (D3): a write that sends
+a value other than the stored one is refused with ``LEGACY_CORRECTIVE_TEXT`` (the same
+value, or a blank one for a record without text, is accepted and changes nothing), so a
+client that echoes the record back keeps working. Stored values are kept.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
-from sqlalchemy import exists, false, func, select
+from sqlalchemy import exists, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -130,6 +142,14 @@ UNKNOWN_PROVIDER = "El campo «proveedor_id» no corresponde a ningún proveedor
 UNKNOWN_PROCESS = "El campo «proceso_id» no corresponde a ningún proceso."
 CONCESSION_INCOMPLETE = "La concesión requiere una persona que la autorice y una fecha."
 CONCESSION_ONLY = "Solo una concesión puede indicar la persona que la autoriza y su fecha."
+LEGACY_CORRECTIVE_TEXT = (
+    "La acción correctiva en texto libre es un campo heredado y ya no se modifica: "
+    "registre las acciones correctivas."
+)
+QUANTITY_NOT_POSITIVE = "La cantidad afectada debe ser un número mayor que cero."
+PRODUCT_MAX, LOT_MAX = 200, 100  # mirror NoConformidad.producto_servicio and .lote
+QUANTITY_LIMIT = Decimal(10) ** 9  # ``Numeric(12, 3)``: nine digits before the point
+THREE_PLACES = Decimal("0.001")
 CITED_BY_CHANGES = (
     "No se puede eliminar una no conformidad a la que se refieren cambios en el SGC."
 )
@@ -218,10 +238,12 @@ def _conditions(
     gravedad: GravedadNoConformidad | str | None,
     proveedor_id: int | None = None,
     proceso_id: int | None = None,
+    producto_lote: str | None = None,
 ) -> list[Any]:
     """The filters shared by ``list_`` and ``list_page``; they combine with AND.
 
-    A ``proveedor_id`` or ``proceso_id`` that cannot be a stored id matches nothing.
+    A ``proveedor_id`` or ``proceso_id`` that cannot be a stored id matches nothing;
+    ``producto_lote`` keeps those whose product or lot contains the text, ignoring case.
     """
     where: list[Any] = []
     if proveedor_id is not None:
@@ -232,6 +254,10 @@ def _conditions(
                      if people.is_db_id(proceso_id) else false())
     if descripcion:
         where.append(NoConformidad.descripcion.ilike(f"%{descripcion}%"))
+    if producto_lote:
+        literal = producto_lote.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
+        where.append(or_(NoConformidad.producto_servicio.ilike(f"%{literal}%", escape="\\"),
+                         NoConformidad.lote.ilike(f"%{literal}%", escape="\\")))
     for key, value in (("estado", estado), ("origen", origen), ("gravedad", gravedad)):
         if value:
             where.append(_enum_condition(key, value))
@@ -251,6 +277,7 @@ def list_(
     gravedad: GravedadNoConformidad | str | None = None,
     proveedor_id: int | None = None,
     proceso_id: int | None = None,
+    producto_lote: str | None = None,
 ) -> list[NoConformidad]:
     """List nonconformities, newest first; filters combine with AND.
 
@@ -262,7 +289,7 @@ def list_(
     """
     policy.require(actor, Action.READ, Resource.NONCONFORMITIES)
     where = _conditions(descripcion, estado, fecha_detectada, origen, gravedad, proveedor_id,
-                        proceso_id)
+                        proceso_id, producto_lote)
     return list(session.scalars(select(NoConformidad).where(*where).order_by(*_ORDER)))
 
 
@@ -277,6 +304,7 @@ def list_page(
     gravedad: GravedadNoConformidad | str | None = None,
     proveedor_id: int | None = None,
     proceso_id: int | None = None,
+    producto_lote: str | None = None,
     page: int = 1,
     per_page: int = crud.DEFAULT_PER_PAGE,
 ) -> tuple[list[NoConformidad], int]:
@@ -284,7 +312,7 @@ def list_page(
     policy.require(actor, Action.READ, Resource.NONCONFORMITIES)
     page, per_page = crud.page_bounds(page, per_page)
     where = _conditions(descripcion, estado, fecha_detectada, origen, gravedad, proveedor_id,
-                        proceso_id)
+                        proceso_id, producto_lote)
     total = session.scalar(select(func.count()).select_from(NoConformidad).where(*where))
     query = (
         select(NoConformidad).where(*where).order_by(*_ORDER)
@@ -293,10 +321,11 @@ def list_page(
     return list(session.scalars(query)), total
 
 
+# ``accion_correctiva`` (legacy text) is accepted only unchanged: see ``_check_legacy_text``.
 WRITABLE_FIELDS = frozenset({
     "descripcion", "fecha_detectada", "responsable", "responsable_id", "origen", "gravedad",
-    "contencion", "causa_raiz", "accion_correctiva", "proveedor_id",
-    "proceso_id", "tratamiento", "concesion_autorizada_por_id", "fecha_concesion",
+    "contencion", "causa_raiz", "proveedor_id",
+    "producto_servicio", "lote", "cantidad", "proceso_id", "tratamiento", "concesion_autorizada_por_id", "fecha_concesion",
     "justificacion_concesion", RISKS, OPPORTUNITIES, SIMILAR,
 })
 RESPONSABLE_MAX = 50  # mirrors NoConformidad.responsable and the web form
@@ -311,6 +340,41 @@ def _optional_enum(data: Mapping[str, Any], key: str) -> Any:
     return fields.enum_member(data, key, _OPTIONAL_ENUMS[key])
 
 
+def _quantity(data: Mapping[str, Any]) -> Decimal | None:
+    """``data["cantidad"]`` as a positive decimal rounded half up to three places, or ``None``."""
+    value = data["cantidad"]
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal, str)):
+        raise ValidationError("El campo «cantidad» debe ser un número.")
+    try:
+        parsed = Decimal(str(value).strip())
+    except InvalidOperation:
+        raise ValidationError("El campo «cantidad» debe ser un número.") from None
+    if not parsed.is_finite():
+        raise ValidationError("El campo «cantidad» debe ser un número finito.")
+    if parsed <= 0:  # before rounding too, so quantize never meets a huge negative value
+        raise ValidationError(QUANTITY_NOT_POSITIVE)
+    if parsed >= QUANTITY_LIMIT:  # checked first too, so quantize never meets a huge exponent
+        raise ValidationError("El campo «cantidad» admite como máximo nueve cifras enteras.")
+    rounded = parsed.quantize(THREE_PLACES, rounding=ROUND_HALF_UP)
+    if rounded >= QUANTITY_LIMIT:  # 999999999.9995 rounds up past the column
+        raise ValidationError("El campo «cantidad» admite como máximo nueve cifras enteras.")
+    if rounded <= 0:
+        raise ValidationError(QUANTITY_NOT_POSITIVE)
+    return rounded
+
+
+def _check_legacy_text(data: Mapping[str, Any], current: NoConformidad | None) -> None:
+    """The legacy corrective text is read-only: a write may only repeat what is stored."""
+    sent = fields.text(data, "accion_correctiva", strip=False)
+    stored = None if current is None else current.accion_correctiva
+    if stored is not None:
+        stored = stored.replace("\r\n", "\n").replace("\r", "\n")
+    if sent != stored:
+        raise ValidationError(LEGACY_CORRECTIVE_TEXT)
+
+
 def _clean(
     session: Session, data: Mapping[str, Any], current: NoConformidad | None = None
 ) -> dict[str, Any]:
@@ -318,7 +382,7 @@ def _clean(
 
     ``current`` is the nonconformity being updated (``None`` when creating).
     """
-    fields.reject_unknown(data, WRITABLE_FIELDS)
+    fields.reject_unknown(data, WRITABLE_FIELDS | {"accion_correctiva"})
     clean: dict[str, Any] = {}
     if "descripcion" in data:
         clean["descripcion"] = fields.text(data, "descripcion", required=True)
@@ -334,9 +398,16 @@ def _clean(
     if "fecha_concesion" in data:
         clean["fecha_concesion"] = (None if data["fecha_concesion"] is None
                                     else fields.required_date(data, "fecha_concesion"))
-    for key in ("contencion", "causa_raiz", "accion_correctiva", "justificacion_concesion"):
+    for key in ("contencion", "causa_raiz", "justificacion_concesion"):
         if key in data:
-            clean[key] = fields.text(data, key, strip=key != "accion_correctiva")
+            clean[key] = fields.text(data, key)
+    if "accion_correctiva" in data:
+        _check_legacy_text(data, current)  # never part of the values written
+    for key, limit in (("producto_servicio", PRODUCT_MAX), ("lote", LOT_MAX)):
+        if key in data:
+            clean[key] = fields.text(data, key, max_length=limit)
+    if "cantidad" in data:
+        clean["cantidad"] = _quantity(data)
     if "responsable_id" in data:  # last: these query the database
         clean["responsable_id"] = people.reference(
             session, data, "responsable_id",

@@ -55,7 +55,6 @@ VALID = {
     "descripcion": "Pieza fuera de tolerancia",
     "fecha_detectada": date(2026, 10, 1),
     "responsable": "Ana",
-    "accion_correctiva": "Reajustar la maquina",
 }
 
 

@@ -249,7 +249,9 @@ class RegistryTestCase(unittest.TestCase):
                          (fields["origen"].type, fields["origen"].allowed))
         self.assertEqual(("enum", ("mayor", "menor", "observacion")),
                          (fields["gravedad"].type, fields["gravedad"].allowed))
-        self.assertLessEqual({"contencion", "causa_raiz", "accion_correctiva"}, set(fields))
+        self.assertLessEqual({"contencion", "causa_raiz", "producto_servicio", "lote",
+                              "cantidad"}, set(fields))
+        self.assertNotIn("accion_correctiva", fields)  # the legacy text is read-only (D3)
         self.assertNotIn("motivo_cancelacion", fields)
 
     def test_enum_fields_list_the_values_the_services_accept(self) -> None:
@@ -398,7 +400,7 @@ class ModulesToolTestCase(McpDbCase):
         self.assertEqual(["mayor", "menor", "observacion"], fields["gravedad"]["allowed"])
         self.assertNotIn("estado", fields)
         self.assertEqual({"descripcion", "estado", "fecha_detectada", "origen", "gravedad",
-                          "proveedor_id"},
+                          "proveedor_id", "producto_lote"},
                          {f["name"] for f in nc["filters"]})
         filters = {f["name"]: f for f in nc["filters"]}
         self.assertEqual(["auditoria", "cliente", "proceso", "proveedor", "otro"],

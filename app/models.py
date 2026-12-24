@@ -723,6 +723,7 @@ class NoConformidad(RecordMetadataMixin, db.Model):
         db.CheckConstraint("proveedor_id IS NULL OR origen = 'proveedor'",
                            name='ck_no_conformidades_proveedor'),
         db.CheckConstraint(_OUTPUT_CONCESSION, name='ck_no_conformidades_concesion'),
+        db.CheckConstraint('cantidad > 0', name='ck_no_conformidades_cantidad'),
         db.ForeignKeyConstraint(
             ['proceso_id'], ['procesos_operacion.id_proceso'],
             name='fk_no_conformidades_proceso_id_procesos_operacion', ondelete='RESTRICT',
@@ -750,7 +751,11 @@ class NoConformidad(RecordMetadataMixin, db.Model):
     gravedad = db.Column(text_enum(GravedadNoConformidad, 'ck_no_conformidades_gravedad'))
     contencion = db.Column(db.Text)  # immediate containment of the effects
     causa_raiz = db.Column(db.Text)
-    accion_correctiva = db.Column(db.Text)  # legacy free text (decision N6)
+    # Legacy free text (decision N6): kept and shown read-only, no longer written (D3).
+    accion_correctiva = db.Column(db.Text)
+    producto_servicio = db.Column(db.String(200))  # product or service affected (8.7)
+    lote = db.Column(db.String(100))  # lot or batch
+    cantidad = db.Column(db.Numeric(12, 3))  # quantity affected, positive
     fecha_cierre = db.Column(db.Date)  # set on closing or cancelling, cleared on reopening
     motivo_cancelacion = db.Column(db.Text)
     proveedor_id = db.Column(
@@ -1112,7 +1117,7 @@ class Auditoria(RecordMetadataMixin, db.Model):
     auditor = db.Column(db.String(50), nullable=False)  # legacy free text
     auditor_id = person_link('auditorias', 'auditor_id')
     resultado = db.Column(db.Text, nullable=False)
-    accion_correctiva = db.Column(db.Text)
+    accion_correctiva = db.Column(db.Text)  # legacy free text: kept and shown, no longer written
     estado = db.Column(db.Enum(EstadoAuditoriaEnum), nullable=False, default=EstadoAuditoriaEnum.PENDIENTE)
     programa_id = db.Column(
         db.Integer,

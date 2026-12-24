@@ -904,7 +904,16 @@ No conformidades y acciones correctivas (cláusulas 8.7 y 10.2 de ISO 9001):
   `origen` es `auditoria`, `cliente`, `proceso`, `proveedor` u `otro`;
   `gravedad` es `mayor`, `menor` u `observacion`; `contencion` y
   `causa_raiz` son texto; `responsable_id` cita a una persona, y `responsable`
-  y `accion_correctiva` son texto libre heredado. `proveedor_id` cita al
+  es texto libre heredado. `accion_correctiva` es también texto heredado, pero de
+  solo lectura: los registros lo devuelven y `qms_modules` no lo ofrece como
+  escribible; enviar un valor distinto del guardado se rechaza con un mensaje
+  (las acciones correctivas se registran como acciones), mientras que repetir
+  el valor guardado, vaciarlo cuando no hay texto u omitirlo se acepta y no
+  cambia nada. `producto_servicio` (producto o servicio afectado, hasta 200
+  caracteres), `lote` (lote o partida, hasta 100) y `cantidad` (cantidad
+  afectada: número o texto decimal mayor que cero, con hasta tres decimales,
+  que los registros devuelven como texto, por ejemplo `"12.500"`) son opcionales
+  (8.7); un cliente que no los envía sigue funcionando igual. `proveedor_id` cita al
   proveedor externo (`proveedores`) que la causó, solo con el origen
   `proveedor`: con otro origen se rechaza, y hay que quitarlo antes de cambiar
   el origen. Los cinco campos opcionales de las salidas no conformes son:
@@ -921,7 +930,8 @@ No conformidades y acciones correctivas (cláusulas 8.7 y 10.2 de ISO 9001):
   `"Cliente"`) además de `fecha_cierre` y `motivo_cancelacion`. Filtros:
   `descripcion` (contiene), `estado`, `origen`, `gravedad` (nombres de miembro
   como `accion_planificada`, `cliente`, `mayor`), `fecha_detectada` y
-  `proveedor_id`;
+  `proveedor_id` y `producto_lote` (el texto está contenido en el producto o
+  servicio o en el lote, sin distinguir mayúsculas);
   cualquier otro valor de enumerado se rechaza con la lista de valores
   admitidos. Un registro `cerrada` o `cancelada` rechaza las actualizaciones.
   Tres listas opcionales de identificadores (10.2) reemplazan los vínculos:
@@ -959,8 +969,9 @@ escriben, y ningún token elimina.
   tampoco el de un borrador una vez que tiene auditorías. Filtros: `anio` y
   `estado` (nombres de miembro `borrador`, `aprobado`).
 - `auditorias` añade campos de planificación a `area_auditada`, `fecha`,
-  `auditor` / `auditor_id` (el auditor jefe), `resultado`,
-  `accion_correctiva` y `estado`:
+  `auditor` / `auditor_id` (el auditor jefe), `resultado` y `estado`
+  (`accion_correctiva` sigue en los registros como texto heredado de solo
+  lectura, con la misma regla que en `no_conformidades`):
   - `programa_id` incluye la auditoría en un programa; su `fecha` debe caer
     dentro del año del programa;
   - `objetivos` (los objetivos de la auditoría, 9.2.2), `alcance` y

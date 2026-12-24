@@ -537,7 +537,11 @@ class PdfTestCase(ScreensBase):
         audit_id = self.audit(programa_id=pid, auditor_id=self.luis,
                               responsable_area_id=self.ana, equipo_ids=[self.ines, self.eva],
                               alcance="Proceso de compras", criterios="ISO 9001:2026",
-                              estado="EN_PROCESO", accion_correctiva="Revisar el registro")
+                              estado="EN_PROCESO")
+        with self.app.app_context():  # the legacy text is no longer written: store it directly
+            db.session.execute(Auditoria.__table__.update().values(
+                accion_correctiva="Revisar el registro"))
+            db.session.commit()
         _, nc_id = self.finding(audit_id, tipo="nc_mayor", clausula="8.5.1",
                                 descripcion="Pedido sin aprobar", evidencia="Pedido 431")
         self.finding(audit_id)  # an observation without clause or evidence
@@ -552,7 +556,8 @@ class PdfTestCase(ScreensBase):
             "Fecha": "01/10/2026",
             "Estado": "En Proceso",
         }, self.pdf_fields(html))
-        for text in ("Proceso de compras", "ISO 9001:2026", "Correcta", "Revisar el registro"):
+        for text in ("Proceso de compras", "ISO 9001:2026", "Correcta", "Revisar el registro",
+                     "Acción correctiva (texto heredado)"):
             with self.subTest(text=text):
                 self.assertIn(text, html)
         self.assertIn("<tr><td>No conformidad mayor</td><td>8.5.1</td><td>Pedido sin aprobar</td>"
