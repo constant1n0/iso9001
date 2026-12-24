@@ -13,6 +13,8 @@ application's ``SECRET_KEY``, ``DATABASE_URI`` and ``RATELIMIT_STORAGE_URI``.
 from __future__ import annotations
 
 import argparse
+import asyncio
+import logging
 import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -59,6 +61,35 @@ def parse_args(argv: Sequence[str] | None, environ: Mapping[str, str]) -> argpar
 
 # Seconds the HTTP server waits for open requests on SIGTERM before closing them.
 SHUTDOWN_GRACE_SECONDS = 5
+# What uvicorn writes in the cancellation of a request still open when that wait ends.
+_GRACE_EXCEEDED = "timeout graceful shutdown exceeded"
+
+
+class ShutdownCancelFilter(logging.Filter):
+    """Turn uvicorn's traceback for a request cancelled at the end of the grace period into
+    one info line: an MCP client keeps a GET stream open, so that cancellation is expected.
+
+    Any other error, including a cancellation for another reason, keeps its traceback.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        error = record.exc_info[1] if record.exc_info else None
+        if isinstance(error, asyncio.CancelledError) and _GRACE_EXCEEDED in str(error):
+            record.msg = "Closed a request still open when the shutdown grace period ended."
+            record.args = ()
+            record.exc_info = record.exc_text = None
+            record.levelno, record.levelname = logging.INFO, logging.getLevelName(logging.INFO)
+        return True
+
+
+def install_shutdown_log_filter() -> None:
+    """Attach ``ShutdownCancelFilter`` to uvicorn's error logger, once.
+
+    uvicorn's own logging set-up replaces that logger's handlers but keeps its filters.
+    """
+    logger = logging.getLogger("uvicorn.error")
+    if not any(isinstance(f, ShutdownCancelFilter) for f in logger.filters):
+        logger.addFilter(ShutdownCancelFilter())
 
 
 def authenticate_stdio(app: Flask, environ: Mapping[str, str]):
@@ -99,6 +130,7 @@ def main(
         except RateLimitConfigError as error:
             print(f"error: {error}", file=sys.stderr)
             return 2
+        install_shutdown_log_filter()
         uvicorn.run(
             asgi,
             host=settings.host, port=settings.port, server_header=False,
