@@ -353,6 +353,8 @@ def _quantity(data: Mapping[str, Any]) -> Decimal | None:
         raise ValidationError("El campo «cantidad» debe ser un número.") from None
     if not parsed.is_finite():
         raise ValidationError("El campo «cantidad» debe ser un número finito.")
+    if parsed <= 0:  # before rounding too, so quantize never meets a huge negative value
+        raise ValidationError(QUANTITY_NOT_POSITIVE)
     if parsed >= QUANTITY_LIMIT:  # checked first too, so quantize never meets a huge exponent
         raise ValidationError("El campo «cantidad» admite como máximo nueve cifras enteras.")
     rounded = parsed.quantize(THREE_PLACES, rounding=ROUND_HALF_UP)

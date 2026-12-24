@@ -92,7 +92,8 @@ class NonconformityProductServiceTestCase(ServiceBase):
                          (created.producto_servicio, created.lote, created.cantidad))
 
     def test_a_quantity_that_is_not_positive_is_refused(self) -> None:
-        for bad in (0, "0", -1, "-0.5", "abc", True, "nan", "0.0004", 10 ** 9):
+        for bad in (0, "0", -1, "-0.5", "abc", True, "nan", "0.0004", 10 ** 9, "-1e30",
+                    -(10 ** 30), "1e-40"):
             with self.subTest(bad=bad), self.assertRaises(errors.ValidationError) as caught:
                 self.create(cantidad=bad)
             self.assertIn("cantidad", caught.exception.message)
