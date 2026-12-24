@@ -500,7 +500,6 @@ class AuditoriaForm(BaseForm):
     alcance = TextAreaField('Alcance')
     criterios = TextAreaField('Criterios de auditoría')
     resultado = TextAreaField('Resultado', validators=[DataRequired()])
-    accion_correctiva = TextAreaField('Acción Correctiva')
     estado = SelectField(
         'Estado',
         choices=[(e.name, e.value) for e in EstadoAuditoriaEnum],
@@ -533,6 +532,44 @@ def optional_enum_field(label, enum_cls, empty_label):
                              choices=[('', empty_label), *((m.name, m.value) for m in enum_cls)])
 
 
+def number_text(value):
+    """A decimal as Spanish text without trailing zeros (``Decimal('88.5000')`` is ``88,5``)."""
+    if value is None:
+        return ''
+    value = Decimal(value)
+    if value == 0:
+        return '0'
+    return format(value.normalize(), 'f').replace('.', ',')
+
+
+NOT_FINITE = 'Debe ser un número finito.'
+
+
+class NumberField(DecimalField):
+    """A decimal typed with a point or a comma; shown as ``number_text`` writes it.
+
+    ``Decimal`` reads ``nan``, ``inf``, ``Infinity`` and ``sNaN``; they are a
+    field error (``NOT_FINITE``), like text that is not a number.
+    """
+
+    widget = widgets.TextInput()
+
+    def __init__(self, label=None, validators=None, **kwargs):
+        kwargs.setdefault('render_kw', {'inputmode': 'decimal'})
+        super().__init__(label, validators, places=None, **kwargs)
+
+    def process_formdata(self, valuelist):
+        super().process_formdata([value.strip().replace(',', '.') for value in valuelist])
+        if self.data is not None and not self.data.is_finite():
+            self.data = None
+            raise ValueError(NOT_FINITE)
+
+    def _value(self):
+        if self.raw_data:
+            return self.raw_data[0]
+        return number_text(self.data)
+
+
 # The state is not a field: the service sets it (see ``nonconformities``).
 class NoConformidadForm(BaseForm):
     descripcion = TextAreaField('Descripción', validators=[DataRequired()])
@@ -553,7 +590,10 @@ class NoConformidadForm(BaseForm):
     justificacion_concesion = TextAreaField('Justificación de la concesión')
     contencion = TextAreaField('Contención')
     causa_raiz = TextAreaField('Causa raíz')
-    accion_correctiva = TextAreaField('Acción Correctiva')
+    # Product identification (8.7); optional. The service refuses a quantity that is not positive.
+    producto_servicio = StringField('Producto o servicio afectado', validators=[Length(max=200)])
+    lote = StringField('Lote o partida', validators=[Length(max=100)])
+    cantidad = NumberField('Cantidad afectada', validators=[Optional()])
     # Clause 10.2 links; the routes fill the choices (decisions D8 to D11 of the links).
     riesgos = SelectMultipleField('Riesgos actualizados a raíz de ella (opcional)',
                                   coerce=int, choices=[])
@@ -879,47 +919,9 @@ TARGET_DIRECTIONS = {
 }
 
 
-def number_text(value):
-    """A decimal as Spanish text without trailing zeros (``Decimal('88.5000')`` is ``88,5``)."""
-    if value is None:
-        return ''
-    value = Decimal(value)
-    if value == 0:
-        return '0'
-    return format(value.normalize(), 'f').replace('.', ',')
-
-
 def process_choices(processes):
     """The empty choice, then each process (``ProcesoOperacion``) in the given order."""
     return [NO_PROCESS, *((p.id_proceso, p.proceso) for p in processes)]
-
-
-NOT_FINITE = 'Debe ser un número finito.'
-
-
-class NumberField(DecimalField):
-    """A decimal typed with a point or a comma; shown as ``number_text`` writes it.
-
-    ``Decimal`` reads ``nan``, ``inf``, ``Infinity`` and ``sNaN``; they are a
-    field error (``NOT_FINITE``), like text that is not a number.
-    """
-
-    widget = widgets.TextInput()
-
-    def __init__(self, label=None, validators=None, **kwargs):
-        kwargs.setdefault('render_kw', {'inputmode': 'decimal'})
-        super().__init__(label, validators, places=None, **kwargs)
-
-    def process_formdata(self, valuelist):
-        super().process_formdata([value.strip().replace(',', '.') for value in valuelist])
-        if self.data is not None and not self.data.is_finite():
-            self.data = None
-            raise ValueError(NOT_FINITE)
-
-    def _value(self):
-        if self.raw_data:
-            return self.raw_data[0]
-        return number_text(self.data)
 
 
 class ObjetivoCalidadForm(BaseForm):

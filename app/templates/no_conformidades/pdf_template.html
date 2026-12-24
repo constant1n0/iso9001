@@ -36,6 +36,9 @@
     ('Origen', nc.origen.value if nc.origen else '—'),
     ('Gravedad', nc.gravedad.value if nc.gravedad else '—'),
     ('Proceso', proceso.proceso if proceso else '—'),
+    ('Producto o servicio afectado', nc.producto_servicio or '—'),
+    ('Lote o partida', nc.lote or '—'),
+    ('Cantidad afectada', nc.cantidad | cifra),
     ('Tratamiento', nc.tratamiento.value if nc.tratamiento else '—'),
     ('Concesión autorizada por', personas.get(nc.concesion_autorizada_por_id, '—')),
     ('Fecha de la concesión', fecha(nc.fecha_concesion)),
@@ -85,7 +88,7 @@
     </tbody>
 </table>
 {% endif %}
-{% if nc.accion_correctiva %}{{ section('Acción correctiva (texto anterior)', nc.accion_correctiva) }}{% endif %}
+{% if nc.accion_correctiva %}{{ section('Acción correctiva (texto heredado)', nc.accion_correctiva) }}{% endif %}
 {% macro resumen(otra) %}n.º {{ otra.id }} · {{ otra.descripcion | truncate(80) }}{% endmacro %}
 {% if can('read', 'risks_opportunities') %}
 {{ section('Riesgos actualizados', nc.riesgos | map(attribute='titulo') | join('; '), 'Ninguno') }}

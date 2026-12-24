@@ -37,9 +37,9 @@ bp = Blueprint('no_conformidad', __name__, url_prefix='/no_conformidades')
 # The state is never posted: the service sets it, and cancel/reopen change it.
 # ``proveedor_id`` is kept only with the ``proveedor`` origin (EP4 of external-providers).
 FORM_FIELDS = ('descripcion', 'fecha_detectada', 'origen', 'gravedad', 'responsable',
-               'responsable_id', 'contencion', 'causa_raiz', 'accion_correctiva',
-               'proveedor_id', 'proceso_id', 'tratamiento', 'concesion_autorizada_por_id',
-               'fecha_concesion', 'justificacion_concesion',
+               'responsable_id', 'contencion', 'causa_raiz', 'producto_servicio', 'lote',
+               'cantidad', 'proveedor_id', 'proceso_id', 'tratamiento',
+               'concesion_autorizada_por_id', 'fecha_concesion', 'justificacion_concesion',
                'riesgos', 'oportunidades', 'similares')
 
 
@@ -147,6 +147,7 @@ def listar_no_conformidades():
         origen=_enum_arg('origen', OrigenNoConformidad),
         gravedad=_enum_arg('gravedad', GravedadNoConformidad),
         fecha_detectada=date_arg('fecha_detectada'),
+        producto_lote=request.args.get('producto_lote'),
     )
     personas = people.names(db.session, actor, (nc.responsable_id for nc in no_conformidades))
     return render_template('no_conformidades/listar.html', no_conformidades=no_conformidades,

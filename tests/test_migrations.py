@@ -323,9 +323,9 @@ class MigrationsTestCase(unittest.TestCase):
                     "VALUES (1, 'documento', 1, '2020-01-01'), (1, 'documento', 1, '2020-01-01')",
                 ):
                     connection.execute(text(sql))
-            before = self._rows('SELECT * FROM confirmaciones_lectura ORDER BY id')
+            before = self._named_rows('SELECT * FROM confirmaciones_lectura ORDER BY id')
             upgrade(directory=MIGRATIONS_DIR)
-            self.assertEqual(before, self._rows('SELECT * FROM confirmaciones_lectura ORDER BY id'))
+            self._assert_rows_kept(before, 'SELECT * FROM confirmaciones_lectura ORDER BY id')
             self.assertEqual([(False,)], self._rows('SELECT requires_read_confirmation FROM documents'))
             self.assertEqual([], self._schema_differences())
             with db.engine.begin() as connection:
@@ -339,7 +339,7 @@ class MigrationsTestCase(unittest.TestCase):
                     with db.engine.begin() as connection:
                         connection.execute(text(sql))
             downgrade(directory=MIGRATIONS_DIR, revision='d1f3a5c7e9b2')
-            self.assertEqual(before, self._rows('SELECT * FROM confirmaciones_lectura ORDER BY id'))
+            self._assert_rows_kept(before, 'SELECT * FROM confirmaciones_lectura ORDER BY id')
             self.assertNotIn('read_confirmation_annulments', inspect(db.engine).get_table_names())
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
@@ -350,7 +350,7 @@ class MigrationsTestCase(unittest.TestCase):
             self._insert_legacy_user_and_nc(estado='abierta')
             with db.engine.begin() as connection:
                 connection.execute(text("INSERT INTO roles_responsabilidades (rol) VALUES ('Director')"))
-            before = self._rows('SELECT * FROM no_conformidades')
+            before = self._named_rows('SELECT * FROM no_conformidades')
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([(False,)], self._rows('SELECT alta_direccion FROM roles_responsabilidades'))
             info = inspect(db.engine)
@@ -395,13 +395,13 @@ class MigrationsTestCase(unittest.TestCase):
                     with db.engine.begin() as connection:
                         connection.execute(text(sql))
             self.assertEqual([], self._schema_differences())
-            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self._assert_rows_kept(before, 'SELECT * FROM no_conformidades')
             downgrade(directory=MIGRATIONS_DIR, revision='c0e2f4a6b8d1')
             self.assertFalse(set(tables) & set(inspect(db.engine).get_table_names()))
             self.assertNotIn('alta_direccion', {c['name'] for c in inspect(db.engine).get_columns(
                 'roles_responsabilidades')})
             self.assertEqual([('Director',)], self._rows('SELECT rol FROM roles_responsabilidades'))
-            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self._assert_rows_kept(before, 'SELECT * FROM no_conformidades')
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 
@@ -453,7 +453,7 @@ class MigrationsTestCase(unittest.TestCase):
         with self.app.app_context():
             upgrade(directory=MIGRATIONS_DIR, revision='f7b9c1d3e5a8')
             self._insert_legacy_user_and_nc(estado='abierta')
-            before = self._rows('SELECT * FROM no_conformidades')
+            before = self._named_rows('SELECT * FROM no_conformidades')
             upgrade(directory=MIGRATIONS_DIR)
             info = inspect(db.engine)
             for table in ('awareness_sessions', 'awareness_attendees', 'awareness_revisions'):
@@ -462,11 +462,11 @@ class MigrationsTestCase(unittest.TestCase):
                     self.assertTrue(fk['name'])
                     self.assertEqual('SET NULL' if fk['referred_table'] == 'users' else 'RESTRICT',
                                      fk['options']['ondelete'])
-            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self._assert_rows_kept(before, 'SELECT * FROM no_conformidades')
             self.assertEqual([], self._schema_differences())
             downgrade(directory=MIGRATIONS_DIR, revision='f7b9c1d3e5a8')
             self.assertNotIn('awareness_sessions', inspect(db.engine).get_table_names())
-            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self._assert_rows_kept(before, 'SELECT * FROM no_conformidades')
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 
@@ -474,7 +474,7 @@ class MigrationsTestCase(unittest.TestCase):
         with self.app.app_context():
             upgrade(directory=MIGRATIONS_DIR, revision='e6a8b0c2d4f7')
             self._insert_legacy_user_and_nc(estado='abierta')
-            before = self._rows('SELECT * FROM no_conformidades')
+            before = self._named_rows('SELECT * FROM no_conformidades')
             upgrade(directory=MIGRATIONS_DIR)
             info = inspect(db.engine)
             table = 'metas_satisfaccion'
@@ -497,11 +497,11 @@ class MigrationsTestCase(unittest.TestCase):
                 with self.subTest(statement=statement), self.assertRaises(IntegrityError):
                     with db.engine.begin() as connection:
                         connection.execute(text(statement))
-            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self._assert_rows_kept(before, 'SELECT * FROM no_conformidades')
             self.assertEqual([], self._schema_differences())
             downgrade(directory=MIGRATIONS_DIR, revision='e6a8b0c2d4f7')
             self.assertNotIn(table, inspect(db.engine).get_table_names())
-            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self._assert_rows_kept(before, 'SELECT * FROM no_conformidades')
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 
@@ -586,7 +586,7 @@ class MigrationsTestCase(unittest.TestCase):
         with self.app.app_context():
             upgrade(directory=MIGRATIONS_DIR, revision='d5f7a9b1c3e6')
             self._insert_legacy_user_and_nc(estado='abierta')
-            before = self._rows('SELECT * FROM no_conformidades')
+            before = self._named_rows('SELECT * FROM no_conformidades')
             upgrade(directory=MIGRATIONS_DIR)
             inspector = inspect(db.engine)
             for table in ('controles_operacionales', 'ejecuciones_control'):
@@ -598,11 +598,11 @@ class MigrationsTestCase(unittest.TestCase):
             checks = {c['name'] for c in inspector.get_check_constraints('ejecuciones_control')}
             self.assertLessEqual({'ck_ejec_control_resultado', 'ck_ejec_control_evidencia',
                                   'ck_ejec_control_acciones', 'ck_ejec_control_proxima'}, checks)
-            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self._assert_rows_kept(before, 'SELECT * FROM no_conformidades')
             self.assertEqual([], self._schema_differences())
             downgrade(directory=MIGRATIONS_DIR, revision='d5f7a9b1c3e6')
             self.assertNotIn('controles_operacionales', inspect(db.engine).get_table_names())
-            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self._assert_rows_kept(before, 'SELECT * FROM no_conformidades')
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 
@@ -610,7 +610,7 @@ class MigrationsTestCase(unittest.TestCase):
         with self.app.app_context():
             upgrade(directory=MIGRATIONS_DIR, revision='c4e6f8a0b2d5')
             self._insert_legacy_user_and_nc(estado='abierta')
-            before = self._rows('SELECT * FROM no_conformidades')
+            before = self._named_rows('SELECT * FROM no_conformidades')
             upgrade(directory=MIGRATIONS_DIR)
             inspector = inspect(db.engine)
             for table in ('condiciones_ambiente', 'comprobaciones_ambiente'):
@@ -622,11 +622,11 @@ class MigrationsTestCase(unittest.TestCase):
             checks = {c['name'] for c in inspector.get_check_constraints('comprobaciones_ambiente')}
             self.assertLessEqual({'ck_comp_ambiente_resultado', 'ck_comp_ambiente_evidencia',
                                   'ck_comp_ambiente_acciones', 'ck_comp_ambiente_proxima'}, checks)
-            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self._assert_rows_kept(before, 'SELECT * FROM no_conformidades')
             self.assertEqual([], self._schema_differences())
             downgrade(directory=MIGRATIONS_DIR, revision='c4e6f8a0b2d5')
             self.assertNotIn('condiciones_ambiente', inspect(db.engine).get_table_names())
-            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self._assert_rows_kept(before, 'SELECT * FROM no_conformidades')
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 
@@ -634,7 +634,7 @@ class MigrationsTestCase(unittest.TestCase):
         with self.app.app_context():
             upgrade(directory=MIGRATIONS_DIR, revision='b3d5f7a9c1e4')
             self._insert_legacy_user_and_nc(estado='abierta')
-            before = self._rows('SELECT * FROM no_conformidades')
+            before = self._named_rows('SELECT * FROM no_conformidades')
             upgrade(directory=MIGRATIONS_DIR)
             inspector = inspect(db.engine)
             for table in ('infraestructura', 'infraestructura_procesos', 'mantenimientos_infraestructura'):
@@ -647,11 +647,11 @@ class MigrationsTestCase(unittest.TestCase):
             self.assertLessEqual({'ck_mant_infra_tipo', 'ck_mant_infra_resultado',
                                   'ck_mant_infra_evidencia', 'ck_mant_infra_acciones',
                                   'ck_mant_infra_proxima'}, checks)
-            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self._assert_rows_kept(before, 'SELECT * FROM no_conformidades')
             self.assertEqual([], self._schema_differences())
             downgrade(directory=MIGRATIONS_DIR, revision='b3d5f7a9c1e4')
             self.assertNotIn('infraestructura', inspect(db.engine).get_table_names())
-            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self._assert_rows_kept(before, 'SELECT * FROM no_conformidades')
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 
@@ -718,7 +718,7 @@ class MigrationsTestCase(unittest.TestCase):
         with self.app.app_context():
             upgrade(directory=MIGRATIONS_DIR, revision='f9b1d3e5a7c9')
             self._insert_legacy_user_and_nc(estado='abierta')
-            before = self._rows('SELECT * FROM no_conformidades')
+            before = self._named_rows('SELECT * FROM no_conformidades')
             upgrade(directory=MIGRATIONS_DIR)
             inspector = inspect(db.engine)
             for table in COMMUNICATION_ASSOCIATIONS.values():
@@ -726,11 +726,11 @@ class MigrationsTestCase(unittest.TestCase):
                 for key in inspector.get_foreign_keys(table.name):
                     self.assertEqual('RESTRICT', key['options']['ondelete'])
                     self.assertEqual('RESTRICT', key['options']['onupdate'])
-            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self._assert_rows_kept(before, 'SELECT * FROM no_conformidades')
             self.assertEqual([], self._schema_differences())
             downgrade(directory=MIGRATIONS_DIR, revision='f9b1d3e5a7c9')
             self.assertNotIn('communication_plan', inspect(db.engine).get_table_names())
-            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            self._assert_rows_kept(before, 'SELECT * FROM no_conformidades')
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 
@@ -1234,6 +1234,21 @@ class MigrationsTestCase(unittest.TestCase):
     def _rows(self, sql: str) -> list[tuple]:
         with db.engine.connect() as connection:
             return [tuple(row) for row in connection.execute(text(sql))]
+
+    def _named_rows(self, sql: str) -> list[dict]:
+        """The rows as column-to-value maps, for ``_assert_rows_kept``."""
+        with db.engine.connect() as connection:
+            return [dict(row._mapping) for row in connection.execute(text(sql))]
+
+    def _assert_rows_kept(self, before: list[dict], sql: str) -> None:
+        """Every row of ``before`` is still there with the same values in its columns.
+
+        Columns that later migrations add to the table are left out, so a test of an older
+        step keeps passing when the head grows the table.
+        """
+        after = self._named_rows(sql)
+        self.assertEqual(before, [{column: row[column] for column in before[0]}
+                                  for row in after] if before else after)
 
     def test_documents_become_effective_revisions_and_convert_back(self) -> None:
         moved = {"content", "version", "approved_by", "signature", "issued_date"}
@@ -2033,9 +2048,9 @@ class MigrationsTestCase(unittest.TestCase):
                 connection.execute(text(
                     "INSERT INTO partes_interesadas (nombre, requisitos_identificados) "
                     "VALUES ('Clientes', 'Plazos')"))
-            before = self._rows('SELECT * FROM partes_interesadas')
+            before = self._named_rows('SELECT * FROM partes_interesadas')
             upgrade(directory=MIGRATIONS_DIR)
-            self.assertEqual(before, self._rows('SELECT * FROM partes_interesadas'))
+            self._assert_rows_kept(before, 'SELECT * FROM partes_interesadas')
             inspector = inspect(db.engine)
             columns = {c['name']: c for c in inspector.get_columns(table)}
             self.assertEqual(
@@ -2072,7 +2087,7 @@ class MigrationsTestCase(unittest.TestCase):
                         connection.execute(text(refused))
             downgrade(directory=MIGRATIONS_DIR, revision='f4a6c8e0b2d3')
             self.assertNotIn(table, inspect(db.engine).get_table_names())
-            self.assertEqual(before, self._rows('SELECT * FROM partes_interesadas'))
+            self._assert_rows_kept(before, 'SELECT * FROM partes_interesadas')
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 
@@ -2230,7 +2245,7 @@ class MigrationsTestCase(unittest.TestCase):
     def test_nonconformity_links_upgrade_keeps_data_guards_the_links_and_downgrade_drops_them(self):
         from alembic.script import ScriptDirectory
         scripts = ScriptDirectory(MIGRATIONS_DIR)
-        self.assertEqual(['c2e4a6b8d0f1'], scripts.get_heads())
+        self.assertEqual(1, len(scripts.get_heads()))  # later revisions move the head on
         self.assertEqual('f4b6d8a0c2e3', scripts.get_revision('c2e4a6b8d0f1').down_revision)
         tables = {'nc_riesgos': ('riesgo_id', 'riesgos'),
                   'nc_oportunidades': ('oportunidad_id', 'oportunidades'),
@@ -2250,11 +2265,12 @@ class MigrationsTestCase(unittest.TestCase):
                     "'2026-10-01')",
                 ):
                     connection.execute(text(statement))
-            before = {name: self._rows(f'SELECT * FROM {name}') for name in (
+            before = {name: self._named_rows(f'SELECT * FROM {name}') for name in (
                 'no_conformidades', 'riesgos', 'oportunidades')}
             upgrade(directory=MIGRATIONS_DIR)
             for name, rows in before.items():  # nothing is touched or backfilled
-                self.assertEqual(rows, self._rows(f'SELECT * FROM {name}'), name)
+                with self.subTest(table=name):
+                    self._assert_rows_kept(rows, f'SELECT * FROM {name}')
             inspector = inspect(db.engine)
             for table, (target_column, target) in tables.items():
                 with self.subTest(table=table):
@@ -2297,7 +2313,55 @@ class MigrationsTestCase(unittest.TestCase):
             downgrade(directory=MIGRATIONS_DIR, revision='f4b6d8a0c2e3')
             self.assertFalse(set(tables) & set(inspect(db.engine).get_table_names()))
             for name, rows in before.items():  # the records themselves are kept
-                self.assertEqual(rows, self._rows(f'SELECT * FROM {name}'), name)
+                with self.subTest(table=name):
+                    self._assert_rows_kept(rows, f'SELECT * FROM {name}')
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
+    def test_nonconformity_product_upgrade_keeps_data_and_guards_the_quantity_and_downgrade_drops_it(self):
+        from alembic.script import ScriptDirectory
+        scripts = ScriptDirectory(MIGRATIONS_DIR)
+        self.assertEqual(['d4f6a8c0e2b5'], scripts.get_heads())
+        self.assertEqual('c2e4a6b8d0f1', scripts.get_revision('d4f6a8c0e2b5').down_revision)
+        columns = {'producto_servicio', 'lote', 'cantidad'}
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='c2e4a6b8d0f1')
+            self.assertFalse(columns & {
+                c['name'] for c in inspect(db.engine).get_columns('no_conformidades')})
+            with db.engine.begin() as connection:
+                connection.execute(text(
+                    "INSERT INTO no_conformidades (descripcion, fecha_detectada, estado, "
+                    "accion_correctiva) VALUES ('Pieza', '2026-10-01', 'abierta', 'Texto heredado')"))
+            before = self._rows('SELECT * FROM no_conformidades')
+            upgrade(directory=MIGRATIONS_DIR)
+            inspector = inspect(db.engine)
+            found = {c['name']: c for c in inspector.get_columns('no_conformidades')}
+            self.assertLessEqual(columns, found.keys())
+            self.assertEqual((200, 100, 12, 3), (
+                found['producto_servicio']['type'].length, found['lote']['type'].length,
+                found['cantidad']['type'].precision, found['cantidad']['type'].scale))
+            self.assertTrue(all(found[name]['nullable'] for name in columns))
+            self.assertIn('ck_no_conformidades_cantidad', {
+                c['name'] for c in inspector.get_check_constraints('no_conformidades')})
+            # Nothing is touched or backfilled; the legacy text is kept.
+            self.assertEqual([row + (None, None, None) for row in before],
+                             self._rows('SELECT * FROM no_conformidades'))
+            self.assertEqual([], self._schema_differences())
+            with db.engine.begin() as connection:
+                connection.execute(text(
+                    "UPDATE no_conformidades SET producto_servicio = 'Tornillo', lote = 'L-1', "
+                    "cantidad = 12.5"))
+            for refused in ("UPDATE no_conformidades SET cantidad = 0",
+                            "UPDATE no_conformidades SET cantidad = -1"):
+                with self.subTest(refused=refused), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(refused))
+            with db.engine.begin() as connection:  # none is allowed
+                connection.execute(text("UPDATE no_conformidades SET cantidad = NULL"))
+            downgrade(directory=MIGRATIONS_DIR, revision='c2e4a6b8d0f1')
+            self.assertFalse(columns & {
+                c['name'] for c in inspect(db.engine).get_columns('no_conformidades')})
+            self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 

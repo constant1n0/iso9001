@@ -174,6 +174,17 @@ adapter exposes neither `verify` nor the state functions: they are web-only.
   `nonconformities.CITED_AS_SIMILAR`); deleting a citing nonconformity removes
   its citations.
 
+### Legacy corrective-action text and product identification
+
+- The nonconformity and audit services accept `accion_correctiva` only unchanged
+  (or blank for a record without text), on the web and through MCP
+  (`LEGACY_CORRECTIVE_TEXT`); neither form offers it any more, and the MCP
+  modules return it but do not list it as writable.
+- A nonconformity takes `producto_servicio` (200), `lote` (100) and `cantidad`
+  (`Numeric(12,3)`, greater than zero; CHECK `ck_no_conformidades_cantidad`).
+  `list_` and `list_page` filter by `producto_lote`, a case-insensitive
+  contains over the product or service and the lot.
+
 ## Audit programmes and findings
 
 Decisions AP1-AP7 of `audit-programme` (ISO 9001 clause 9.2). Programmes,

@@ -55,8 +55,8 @@ class FieldDef:
 
     ``type`` is ``string``, ``date`` (YYYY-MM-DD), ``datetime`` (ISO 8601),
     ``integer``, ``integer_list`` (a JSON array of integers), ``number`` (a
-    JSON number or decimal text; records return it as decimal text with four
-    decimals, e.g. ``"95.0000"``), ``boolean``, ``enum`` (one of ``allowed``) or
+    JSON number or decimal text; records return it as decimal text with the
+    decimals of its column, e.g. ``"95.0000"`` or ``"12.500"``), ``boolean``, ``enum`` (one of ``allowed``) or
     ``object`` (a JSON object, shaped as ``note`` says).
     ``members`` names the Python enum a filter must be turned into before the
     service sees it; without it an enum filter is passed on as the plain string.
@@ -891,7 +891,11 @@ _MODULES = (
         _f("gravedad", "enum", members=GravedadNoConformidad),
         _legacy_name("responsable", "responsable_id"), _f("responsable_id", "integer"),
         _f("contencion"), _f("causa_raiz"),
-        _f("accion_correctiva", note="Legacy free-text corrective action."),
+        # ``accion_correctiva`` (legacy free text) is returned in records but not writable.
+        _f("producto_servicio", note="Product or service affected (8.7); up to 200 characters."),
+        _f("lote", note="Lot or batch affected; up to 100 characters."),
+        _f("cantidad", "number", note=(
+            "Quantity affected, greater than zero, up to three decimals (e.g. \"12.5\").")),
         _f("proceso_id", "integer", note="Process (procesos) the nonconformity concerns"),
         _f("tratamiento", "enum", members=TratamientoSalidaNoConforme, note=(
             "concesion requires authority and date; other or null treatments forbid both.")),
@@ -914,13 +918,15 @@ _MODULES = (
     ), (_f("descripcion"), _f("estado", "enum", members=EstadoNoConformidad),
         _f("fecha_detectada", "date"), _f("origen", "enum", members=OrigenNoConformidad),
         _f("gravedad", "enum", members=GravedadNoConformidad),
-        _f("proveedor_id", "integer")), extras=_nonconformity_extras),
+        _f("proveedor_id", "integer"),
+        _f("producto_lote", note="Text contained in the product or service, or in the lot.")),
+        extras=_nonconformity_extras),
     # ``auditor_id`` is the lead auditor. No auditor (lead or team) may be the
     # audited-area owner, and the date must fall in the programme's year.
     Module("auditorias", "Audits", Resource.AUDITS, audits, (
         _f("area_auditada", required=True), _f("fecha", "date", True),
         _legacy_name("auditor", "auditor_id"), _f("auditor_id", "integer"),
-        _f("resultado", required=True), _f("accion_correctiva"),
+        _f("resultado", required=True),  # the legacy ``accion_correctiva`` is not writable
         _f("estado", "enum", members=EstadoAuditoriaEnum),
         _f("programa_id", "integer", note=(
             "Audit programme (programas_auditoria); the audit date must fall in its year.")),

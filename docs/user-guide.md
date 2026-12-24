@@ -508,8 +508,10 @@ corrective actions.
 
 ### Screens
 
-- **The list** filters by **Descripción**, **Estado**, **Origen**, **Gravedad**
-  and **Detectada el** (detection date). Each row has **Ver** (view),
+- **The list** filters by **Descripción**, **Estado**, **Origen**, **Gravedad**,
+  **Detectada el** (detection date) and **Producto o lote** (product or lot),
+  which matches the text in the product or service or the lot, ignoring case.
+  Each row has **Ver** (view),
   **Editar** (while open), **PDF** and, for administrators, **Eliminar**.
 - **+ Nueva no conformidad** opens the form; **Registrar no conformidad**
   saves it.
@@ -529,9 +531,16 @@ corrective actions.
   **Observación**;
 - **Responsable** (legacy free text) and **Responsable (persona)**;
 - **Contención** (containment) and **Causa raíz** (root cause);
-- **Acción Correctiva**: a free-text field kept from earlier versions. The
-  structured corrective actions below replace it; the page shows its text as
-  **Acción correctiva (texto anterior)** when there is one.
+- **Producto o servicio afectado** (product or service affected, up to 200
+  characters) and **Lote o partida** (lot or batch, up to 100): optional;
+- **Cantidad afectada** (quantity affected): optional; a number greater than
+  zero with up to three decimals (comma or point).
+
+The old free-text **Acción Correctiva** field can no longer be written or
+edited: corrective actions are recorded as actions, below. When a
+nonconformity keeps text from earlier versions, its page and PDF show it
+read-only as **Acción correctiva (texto heredado)**. The page and PDF also
+show the product or service, the lot and the quantity affected.
 
 ### Nonconformity links (10.2)
 
@@ -799,8 +808,12 @@ range). Click an audit's area to open its page.
   **Alcance** and **Criterios de auditoría** (for example *ISO 9001:2026,
   procedimientos internos*). Earlier audits have no objectives and show **—**
   until they are filled in;
-- **Resultado** (required) and **Acción Correctiva** (free text);
+- **Resultado** (required);
 - **Estado**: **Pendiente**, **En Proceso**, **Completada** or **Cancelada**.
+
+The audit's old **Acción Correctiva** text can no longer be edited: actions
+come from the findings. Text from earlier versions shows on the page and PDF
+as **Acción correctiva (texto heredado)**.
 
 **Independence.** Neither the lead auditor nor any team member may own the
 audited area. The form comes back with the reason: **El auditor jefe no puede

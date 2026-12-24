@@ -77,8 +77,11 @@
         <li class="list__item"><span class="list__primary">Responsable</span><span class="list__secondary">{{ nc.responsable or '—' }}{% if persona %} · Persona: {{ persona }}{% endif %}</span></li>
         <li class="list__item"><span class="list__primary">Contención</span><span class="list__secondary">{{ nc.contencion or '—' }}</span></li>
         <li class="list__item"><span class="list__primary">Causa raíz</span><span class="list__secondary">{{ nc.causa_raiz or '—' }}</span></li>
+        <li class="list__item"><span class="list__primary">Producto o servicio afectado</span><span class="list__secondary">{{ nc.producto_servicio or '—' }}</span></li>
+        <li class="list__item"><span class="list__primary">Lote o partida</span><span class="list__secondary">{{ nc.lote or '—' }}</span></li>
+        <li class="list__item"><span class="list__primary">Cantidad afectada</span><span class="list__secondary">{{ nc.cantidad | cifra }}</span></li>
         {% if nc.accion_correctiva %}
-        <li class="list__item"><span class="list__primary">Acción correctiva (texto anterior)</span><span class="list__secondary">{{ nc.accion_correctiva }}</span></li>
+        <li class="list__item"><span class="list__primary">Acción correctiva (texto heredado)</span><span class="list__secondary">{{ nc.accion_correctiva }}</span></li>
         {% endif %}
     </ul>
 </article>

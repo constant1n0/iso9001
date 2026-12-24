@@ -37,7 +37,6 @@ VALID = {
     "fecha": date(2026, 10, 1),
     "auditor": "Luis",
     "resultado": "Sin hallazgos",
-    "accion_correctiva": "Ninguna",
 }
 
 
