@@ -1286,7 +1286,7 @@ antes su fecha de realización.**
 ### Cierre, cancelación y reapertura
 
 Al cerrar una no conformidad se guardan quién la cerró y cuándo; la página y
-el PDF lo muestran como **Cerrada por** y **Cerrada el**. Al reabrirla se
+el PDF lo muestran como **Cierre registrado por** y la fecha y hora en que se registró. Al reabrirla se
 borran. Las cerradas antes de esta versión y las canceladas no tienen cerrador.
 
 - **Para cerrarla**, un administrador o un auditor pulsa **Cerrar no

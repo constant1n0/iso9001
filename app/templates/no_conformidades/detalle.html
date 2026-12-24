@@ -42,7 +42,7 @@
     </header>
     <div class="card__body">
         {% if nc.fecha_cierre %}<p class="card__text">{{ 'Cancelada' if nc.estado.name == 'cancelada' else 'Cerrada' }} el {{ nc.fecha_cierre.strftime('%d/%m/%Y') }}.</p>{% endif %}
-        {% if nc.closed_at %}<p class="card__text">Cerrada por: {{ cerrada_por or '—' }}. Cerrada el: {{ nc.closed_at | audit_time }}.</p>{% endif %}
+        {% if nc.closed_at %}<p class="card__text">Cierre registrado por: {{ cerrada_por or '—' }}, el {{ nc.closed_at | audit_time }}.</p>{% endif %}
         {% if nc.motivo_cancelacion %}<p class="card__text">Motivo de la cancelación: {{ nc.motivo_cancelacion }}</p>{% endif %}
         {% if not abierta %}<p class="card__text muted">Una no conformidad cerrada o cancelada no se puede modificar; un administrador puede reabrirla.</p>{% endif %}
         {% if puede_cerrar %}

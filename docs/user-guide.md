@@ -635,8 +635,8 @@ realización.**
 
 ### Closing, cancelling and reopening
 
-Closing a nonconformity records who closed it and when (**Cerrada por** and
-**Cerrada el** on the page and the PDF); reopening clears both. Closings made
+Closing a nonconformity records who closed it and when (**Cierre registrado por**
+and the moment on the page and the PDF); reopening clears both. Closings made
 before this version, and cancelled records, have no closer.
 
 - **To close**, an administrator or auditor presses **Cerrar no conformidad**.

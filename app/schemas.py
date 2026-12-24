@@ -35,7 +35,7 @@ from .models import (
     AuditoriaIndicador,
     EficaciaMejora, EstadoMejora, Mejora, OrigenMejora,
 )
-from .services import process_operations
+from .services import process_operations, roles_responsibilities
 
 # Esquema para Partes Interesadas
 class ParteInteresadaSchema(ma.SQLAlchemyAutoSchema):
@@ -46,10 +46,25 @@ class ParteInteresadaSchema(ma.SQLAlchemyAutoSchema):
 # Esquema para Roles y Responsabilidades
 class RolResponsabilidadSchema(ma.SQLAlchemyAutoSchema):
     reporta_a_id = ma.auto_field()
+    procesos = fields.Method("_process_ids", dump_only=True)
+    lista_responsabilidades = fields.Method("_responsibilities", dump_only=True)
+    lista_autoridades = fields.Method("_authorities", dump_only=True)
 
     class Meta:
         model = RolResponsabilidad
         load_instance = True
+
+    def _process_ids(self, role: RolResponsabilidad) -> list[int]:
+        """Ids of the processes the role is responsible for."""
+        return role.proceso_ids
+
+    def _responsibilities(self, role: RolResponsabilidad) -> list[str]:
+        return roles_responsibilities.items_of(object_session(role), role.id_rol)[
+            roles_responsibilities.RESPONSIBILITIES]
+
+    def _authorities(self, role: RolResponsabilidad) -> list[str]:
+        return roles_responsibilities.items_of(object_session(role), role.id_rol)[
+            roles_responsibilities.AUTHORITIES]
 
 # Esquema para Recursos y Capacitación
 class RecursoCapacitacionSchema(ma.SQLAlchemyAutoSchema):
