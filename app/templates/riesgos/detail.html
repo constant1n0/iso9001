@@ -18,6 +18,7 @@
 {% from "_partials/ui.html" import page_header, delete_form, empty_state %}
 {% from "riesgos/_macros.html" import nivel_badge, prioridad_badge, accion_badge, eficacia_badge, dia, etiqueta %}
 {% from "cambios/_citing.html" import cambios_card %}
+{% from "mejoras/_proponer.html" import boton as proponer_boton with context %}
 {% from "no_conformidades/_vinculos.html" import citantes_card %}
 {% set riesgo = kind.band == 'nivel' %}
 {% set base = kind.bp.name %}
@@ -29,6 +30,7 @@
     {% if can('update', 'risks_opportunities') %}
     <a class="btn" href="{{ url_for(base ~ '.edit_record', record_id=registro.id) }}">Editar</a>
     {% endif %}
+    {% if proponer_mejora %}{{ proponer_boton('oportunidad_id', registro.id) }}{% endif %}
     {% if not borrado_bloqueado and can('delete', 'risks_opportunities') %}
     {{ delete_form(url_for(base ~ '.delete_record', record_id=registro.id), kind.labels.delete.format(registro.titulo)) }}
     {% endif %}

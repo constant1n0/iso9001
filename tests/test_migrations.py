@@ -34,7 +34,7 @@ LATER_AUDITED_TABLES = frozenset(
      "acciones_correctivas", "document_revisions", "programas_auditoria",
      "hallazgos_auditoria", "objetivos_calidad", "mediciones_objetivo",
      "revisiones_direccion", "acciones_revision", "riesgos", "oportunidades",
-     "acciones_riesgo", "proveedores", "evaluaciones_proveedor", "cuestiones_contexto", "historial_pertinencia", "acciones_objetivo", "historial_fecha_prevista", "competencias_certificados",
+     "acciones_riesgo", "proveedores", "evaluaciones_proveedor", "cuestiones_contexto", "historial_pertinencia", "acciones_objetivo", "historial_fecha_prevista", "competencias_certificados", "verificaciones_proveedor", "historial_estado_proveedor",
      'infraestructura', 'mantenimientos_infraestructura',
      'condiciones_ambiente', 'comprobaciones_ambiente',
      'controles_operacionales', 'ejecuciones_control', 'metas_satisfaccion',
@@ -3324,6 +3324,104 @@ class MigrationsTestCase(unittest.TestCase):
             self.assertEqual([('Proyector',)], self._rows(
                 'SELECT recurso_necesario FROM recursos_capacitacion'))
             self.assertEqual([('Apto',)], self._rows('SELECT evaluacion_final FROM capacitaciones'))
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
+
+    def test_supplier_verifications_and_state_history_upgrade_keeps_data_guards_it_and_downgrade_drops_it(self):
+        from alembic.script import ScriptDirectory
+        scripts = ScriptDirectory(MIGRATIONS_DIR)
+        self.assertEqual(1, len(scripts.get_heads()))  # later revisions move the head on
+        self.assertEqual('f6b8d0a2c4e7', scripts.get_revision('a1c3e5b7d9f2').down_revision)
+        tables = {'verificaciones_proveedor', 'historial_estado_proveedor'}
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='f6b8d0a2c4e7')
+            self.assertFalse(tables & set(inspect(db.engine).get_table_names()))
+            with db.engine.begin() as connection:
+                for statement in (
+                    "INSERT INTO personas (nombre) VALUES ('Ana')",
+                    "INSERT INTO proveedores (nombre, tipo_suministro, estado, fecha_estado, "
+                    "motivo_estado) VALUES ('Aceros', 'producto', 'bloqueado', '2026-03-01', "
+                    "'Retrasos')",
+                    "INSERT INTO procesos_operacion (proceso, control_proveedor) "
+                    "VALUES ('Compras', true)",
+                    "INSERT INTO no_conformidades (descripcion, fecha_detectada) "
+                    "VALUES ('Chapa fuera de tolerancia', '2026-04-01')",
+                ):
+                    connection.execute(text(statement))
+            before = {name: self._named_rows(f'SELECT * FROM {name}') for name in (
+                'proveedores', 'procesos_operacion', 'no_conformidades')}
+            upgrade(directory=MIGRATIONS_DIR)
+            for name, rows in before.items():  # nothing is touched, converted or backfilled
+                with self.subTest(table=name):
+                    self._assert_rows_kept(rows, f'SELECT * FROM {name}')
+            inspector = inspect(db.engine)
+            self.assertLessEqual(tables, set(inspector.get_table_names()))
+            self.assertEqual([(0,)], self._rows('SELECT count(*) FROM historial_estado_proveedor'))
+            self.assertEqual({
+                'fk_verificaciones_proveedor_proveedor_id_proveedores': ('proveedores', 'RESTRICT'),
+                'fk_verificaciones_proveedor_verificador_id_personas': ('personas', 'RESTRICT'),
+                'fk_verificaciones_proveedor_no_conformidad_id_no_conformidades':
+                    ('no_conformidades', 'RESTRICT'),
+                'fk_verificaciones_proveedor_created_by_id_users': ('users', 'SET NULL'),
+                'fk_verificaciones_proveedor_updated_by_id_users': ('users', 'SET NULL')}, {
+                f['name']: (f['referred_table'], f['options'].get('ondelete'))
+                for f in inspector.get_foreign_keys('verificaciones_proveedor')})
+            self.assertEqual({
+                'fk_historial_estado_proveedor_proveedor_id_proveedores':
+                    ('proveedores', 'RESTRICT'),
+                'fk_historial_estado_proveedor_persona_id_personas': ('personas', 'RESTRICT'),
+                'fk_historial_estado_proveedor_created_by_id_users': ('users', 'SET NULL'),
+                'fk_historial_estado_proveedor_updated_by_id_users': ('users', 'SET NULL')}, {
+                f['name']: (f['referred_table'], f['options'].get('ondelete'))
+                for f in inspector.get_foreign_keys('historial_estado_proveedor')})
+            self.assertEqual([], self._schema_differences())
+            with db.engine.begin() as connection:
+                for statement in (
+                    "INSERT INTO verificaciones_proveedor (proveedor_id, fecha, descripcion, "
+                    "metodo, resultado, verificador_id, no_conformidad_id) VALUES (1, "
+                    "'2026-04-02', 'Lote 7', 'inspeccion', 'no_conforme', 1, 1)",
+                    "INSERT INTO historial_estado_proveedor (proveedor_id, fecha, persona_id, "
+                    "autor, estado_anterior, estado_nuevo, motivo) VALUES (1, '2026-03-01', 1, "
+                    "'ana', 'pendiente', 'bloqueado', 'Retrasos')",
+                ):
+                    connection.execute(text(statement))
+            for refused in (
+                "INSERT INTO verificaciones_proveedor (proveedor_id, fecha, descripcion, metodo, "
+                "resultado, verificador_id) VALUES (99, '2026-04-02', 'x', 'otro', 'conforme', 1)",
+                "INSERT INTO verificaciones_proveedor (proveedor_id, fecha, descripcion, metodo, "
+                "resultado, verificador_id) VALUES (1, '2026-04-02', 'x', 'otro', 'conforme', 99)",
+                "INSERT INTO verificaciones_proveedor (proveedor_id, fecha, descripcion, metodo, "
+                "resultado, verificador_id, no_conformidad_id) VALUES (1, '2026-04-02', 'x', "
+                "'otro', 'conforme', 1, 99)",
+                "INSERT INTO verificaciones_proveedor (proveedor_id, fecha, descripcion, metodo, "
+                "resultado, verificador_id) VALUES (1, '2026-04-02', 'x', 'magia', 'conforme', 1)",
+                "INSERT INTO verificaciones_proveedor (proveedor_id, fecha, descripcion, metodo, "
+                "resultado, verificador_id) VALUES (1, '2026-04-02', 'x', 'otro', 'quizas', 1)",
+                "INSERT INTO verificaciones_proveedor (proveedor_id, fecha, descripcion, metodo, "
+                "resultado) VALUES (1, '2026-04-02', 'x', 'otro', 'conforme')",
+                "INSERT INTO historial_estado_proveedor (proveedor_id, fecha, autor, "
+                "estado_anterior, estado_nuevo) VALUES (99, '2026-03-01', 'x', 'pendiente', "
+                "'aprobado')",
+                "INSERT INTO historial_estado_proveedor (proveedor_id, fecha, autor, "
+                "estado_anterior, estado_nuevo) VALUES (1, '2026-03-01', 'x', 'pendiente', "
+                "'perdido')",
+                "INSERT INTO historial_estado_proveedor (proveedor_id, fecha, persona_id, autor, "
+                "estado_anterior, estado_nuevo) VALUES (1, '2026-03-01', 99, 'x', 'pendiente', "
+                "'aprobado')",
+                "DELETE FROM proveedores",  # verified and decided
+                "DELETE FROM no_conformidades",  # cited by a verification
+                "DELETE FROM personas",
+            ):
+                with self.subTest(refused=refused), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(refused))
+            downgrade(directory=MIGRATIONS_DIR, revision='f6b8d0a2c4e7')
+            self.assertFalse(tables & set(inspect(db.engine).get_table_names()))
+            self.assertEqual([('Aceros', 'bloqueado')], self._rows(
+                'SELECT nombre, estado FROM proveedores'))
+            self.assertEqual([(True,)], self._rows(
+                'SELECT control_proveedor FROM procesos_operacion'))
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 

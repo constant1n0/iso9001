@@ -32,12 +32,6 @@ RESOURCE_FORM = {
     "recurso_necesario": "Sala de formación con proyector", "capacitacion_personal": "y",
     "descripcion_documentacion": "Reserva según el procedimiento PR-07",
 }
-INDICATOR_FORM = {
-    "area_auditoria": "Compras", "fecha_auditoria": "2026-09-30",
-    "resultado": "Dos proveedores sin evaluar",
-    "accion_correctiva": "Evaluar los proveedores pendientes",
-    "indicador_desempeno": "% de proveedores evaluados",
-}
 
 
 class LegacyScreensBase(RegisterScreensBase):
@@ -115,17 +109,14 @@ class TrainingResourceFlowTestCase(LegacyScreensBase):
 
 
 class AuditIndicatorFlowTestCase(LegacyScreensBase):
-    def test_an_indicator_is_created_listed_and_shown_with_its_date(self) -> None:
+    """The legacy register is read-only history (D19): entries are listed, shown and deleted."""
+
+    def test_an_indicator_is_listed_and_shown_with_its_date(self) -> None:
         self.login(ADMIN)
-        form = self.html(f"{INDICATORS}/nuevo")
-        with self.app.app_context():
-            today = local_today()
-        self.assertIn(f'value="{today.isoformat()}"', form)  # the date starts at today
-        for name in ("area_auditoria", "resultado", "accion_correctiva", "indicador_desempeno"):
-            self.assertIn(f'name="{name}"', form)
-        new = self.created(INDICATORS, INDICATOR_FORM)
-        self.assertIn(("success", "Indicador de auditoría creado."), self.flashes())
-        self.assertEqual(datetime(2026, 9, 30), self.load(AuditoriaIndicador, new).fecha_auditoria)
+        new = self.indicator("Compras", fecha_auditoria=datetime(2026, 9, 30),
+                             resultado="Dos proveedores sin evaluar",
+                             accion_correctiva="Evaluar los proveedores pendientes",
+                             indicador_desempeno="% de proveedores evaluados")
         page = self.html(f"{INDICATORS}/{new}")
         self.assertIn("30/09/2026", self.block(page, "identificacion"))
         for name, text in (("resultado", "Dos proveedores sin evaluar"),
@@ -136,7 +127,7 @@ class AuditIndicatorFlowTestCase(LegacyScreensBase):
         self.assertEqual(["30/09/2026", "Compras", "Dos proveedores sin evaluar",
                           "% de proveedores evaluados"], self.rows(f"{INDICATORS}/")[new][:4])
 
-    def test_the_list_is_newest_first_and_says_the_register_is_legacy(self) -> None:
+    def test_the_list_is_newest_first_and_says_the_register_is_read_only(self) -> None:
         self.login(OPERATIVO)
         empty = self.html(f"{INDICATORS}/")
         self.assertIn("Todavía no hay indicadores de auditoría.", empty)
@@ -145,32 +136,9 @@ class AuditIndicatorFlowTestCase(LegacyScreensBase):
         same_day = self.indicator("Almacén", fecha_auditoria=datetime(2026, 9, 1, 9, 0))
         self.assertEqual([same_day, newer, older], list(self.rows(f"{INDICATORS}/")))
         for html in (empty, self.html(f"{INDICATORS}/")):
-            self.assertIn("Registro heredado: los indicadores nuevos de los procesos se registran"
-                          ' como <a href="/objetivos-calidad/">objetivos de la calidad</a>.', html)
-
-    def test_an_edit_keeps_the_stored_time_unless_the_day_changes(self) -> None:
-        found = self.indicator("Compras", fecha_auditoria=datetime(2026, 9, 30, 14, 45))
-        self.login(AUDITOR)
-        self.assertIn('value="2026-09-30"', self.html(f"{INDICATORS}/{found}/editar"))
-        self.post(f"{INDICATORS}/{found}/editar", INDICATOR_FORM | {"resultado": "Sin hallazgos"},
-                  expect=f"{INDICATORS}/{found}")
-        self.assertIn(("success", "Indicador de auditoría actualizado."), self.flashes())
-        stored = self.load(AuditoriaIndicador, found)
-        self.assertEqual((datetime(2026, 9, 30, 14, 45), "Sin hallazgos"),
-                         (stored.fecha_auditoria, stored.resultado))
-        self.post(f"{INDICATORS}/{found}/editar", INDICATOR_FORM | {"fecha_auditoria": "2026-10-02"},
-                  expect=f"{INDICATORS}/{found}")
-        self.assertEqual(datetime(2026, 10, 2), self.load(AuditoriaIndicador, found).fecha_auditoria)
-
-    def test_a_refused_write_keeps_what_was_typed(self) -> None:
-        self.login(ADMIN)
-        for bad in ({"area_auditoria": "x" * 51}, {"area_auditoria": ""},
-                    {"fecha_auditoria": ""}, {"fecha_auditoria": "30/09/2026"}):
-            with self.subTest(bad=bad):
-                html = self.rerendered(f"{INDICATORS}/nuevo", INDICATOR_FORM | bad)
-                self.assertIn("field--invalid", html)
-                self.assertIn("Dos proveedores sin evaluar", html)
-        self.assertEqual(0, self.count(AuditoriaIndicador))
+            self.assertIn("Histórico de solo lectura: ya no se registran ni se editan indicadores"
+                          " aquí. Los indicadores nuevos se registran como "
+                          '<a href="/objetivos-calidad/">objetivos de calidad</a>', html)
 
     def test_an_administrator_deletes_an_indicator(self) -> None:
         found = self.indicator()
@@ -191,13 +159,16 @@ class AccessTestCase(LegacyScreensBase):
             for base, record in ((RESOURCES, resource_id), (INDICATORS, indicator_id)):
                 with self.subTest(role=role.name, base=base):
                     listing, page = self.html(f"{base}/"), self.html(f"{base}/{record}")
-                    self.assertEqual(role in writers, f'href="{base}/nuevo"' in listing)
-                    self.assertEqual(role in writers, f'href="{base}/{record}/editar"' in listing)
+                    # The indicators are read-only history: nobody is offered a form (D19).
+                    editable = role in writers and base == RESOURCES
+                    self.assertEqual(editable, f'href="{base}/nuevo"' in listing)
+                    self.assertEqual(editable, f'href="{base}/{record}/editar"' in listing)
                     self.assertNotIn("/eliminar", listing)
-                    self.assertEqual(role in writers, f'href="{base}/{record}/editar"' in page)
+                    self.assertEqual(editable, f'href="{base}/{record}/editar"' in page)
                     self.assertEqual(role is ADMIN, f'action="{base}/{record}/eliminar"' in page)
         forms = [f"{RESOURCES}/nuevo", f"{RESOURCES}/{resource_id}/editar",
                  f"{INDICATORS}/nuevo", f"{INDICATORS}/{indicator_id}/editar"]
+        refused = forms[2:]  # the writers are sent back to the list with the reason (D19)
         deletes = [f"{RESOURCES}/{resource_id}/eliminar", f"{INDICATORS}/{indicator_id}/eliminar"]
         self.login(OPERATIVO)
         for method, url in [*((m, u) for u in forms for m in ("get", "post")),
@@ -205,9 +176,14 @@ class AccessTestCase(LegacyScreensBase):
             with self.subTest(role="OPERATIVO", method=method, url=url):
                 self.denied(method, url)
         self.login(AUDITOR)
-        for url in forms:
+        for url in forms[:2]:
             with self.subTest(role="AUDITOR", url=url):
                 self.html(url)
+        for url in refused:
+            with self.subTest(role="AUDITOR", url=url):
+                response = self.client.get(url)
+                self.assertEqual((302, f"{INDICATORS}/"), (
+                    response.status_code, response.headers["Location"]))
         for url in deletes:
             with self.subTest(role="AUDITOR", url=url):
                 self.denied("post", url)
@@ -256,7 +232,7 @@ class CsrfTestCase(LegacyScreensBase):
                 self.assertIn(action, found)
                 self.assertTrue(found[action]["fields"].get("csrf_token"))
                 self.assertEqual(400, self.client.post(action).status_code)
-            for url in (f"{base}/nuevo", f"{page}/editar"):
+            for url in ((f"{base}/nuevo", f"{page}/editar") if base == RESOURCES else ()):
                 with self.subTest(url=url):
                     self.assertIn('name="csrf_token"', self.html(url))
                     self.assertEqual(400, self.client.post(url, data={

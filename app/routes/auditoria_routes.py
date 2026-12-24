@@ -41,7 +41,9 @@ from ..models import Auditoria, EstadoAuditoriaEnum, HallazgoAuditoria
 from ..audit_notifications import local_today
 from ..forms import AuditoriaForm, HallazgoForm, person_choices, programme_choices
 from ..extensions import db
-from ..services import audit_findings, audit_programmes, audits, people, process_operations
+from ..services import (
+    audit_findings, audit_programmes, audits, improvements, people, process_operations,
+)
 from ..services.actor import Actor
 from ..services.errors import Conflict, NotFound, ValidationError
 from ..utils.permissions import require_permission
@@ -223,6 +225,7 @@ def ver_auditoria(id: int) -> ResponseReturnValue:
         **_audit_context(actor, auditoria),
         cancelada=auditoria.estado is EstadoAuditoriaEnum.CANCELADA,
         cambios=citing_changes(actor, 'auditoria', id),
+        proponer_mejora=improvements.may_propose(actor, 'hallazgo_id', None),
     )
 
 

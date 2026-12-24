@@ -455,7 +455,8 @@ class CsrfTestCase(ScreensBase):
         page.feed(self.html(self.detail()))
         actions_ = sorted(form["action"] for form in page.forms)
         self.assertEqual(sorted([f"{BASE}/cancelar/{self.nc}", f"{BASE}/cerrar/{self.nc}",
-                                 self.action_url(verified, "eliminar")]), actions_)
+                                 self.action_url(verified, "eliminar"),
+                                 f"/mejoras/proponer/no_conformidad_id/{self.nc}"]), actions_)
         for form in page.forms:
             with self.subTest(action=form["action"]):
                 self.assertTrue(form["fields"].get("csrf_token"))

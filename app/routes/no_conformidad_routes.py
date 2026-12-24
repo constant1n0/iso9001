@@ -20,7 +20,7 @@ from ..audit_notifications import local_today
 from ..forms import NoConformidadForm, person_choices, process_choices, provider_choices
 from ..extensions import db
 from ..models import EstadoNoConformidad, GravedadNoConformidad, OrigenNoConformidad
-from ..services import (corrective_actions, nonconformities, people, process_operations,
+from ..services import (corrective_actions, improvements, nonconformities, people, process_operations,
                         providers)
 from ..services import risks as risk_register
 from ..services.errors import ValidationError
@@ -199,6 +199,7 @@ def ver_no_conformidad(id):
         puede_cancelar=nonconformities.may_cancel(actor, no_conformidad),
         puede_reabrir=nonconformities.may_reopen(actor, no_conformidad),
         cambios=citing_changes(actor, 'no_conformidad', id),
+        proponer_mejora=improvements.may_propose(actor, 'no_conformidad_id', no_conformidad),
     )
 
 # Ruta para editar una no conformidad

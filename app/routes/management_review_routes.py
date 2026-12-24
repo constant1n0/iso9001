@@ -71,7 +71,9 @@ from ..models import (
     ResultadoEvaluacion, RevisionDireccion, TipoAccionRevision, TipoContexto, TipoHallazgo,
 )
 from ..services import management_reviews as mr
-from ..services import conformity_analysis, people, risk_effectiveness, satisfaction_analysis
+from ..services import (
+    conformity_analysis, improvements, people, risk_effectiveness, satisfaction_analysis,
+)
 from ..services.actor import Actor
 from ..services.errors import NotFound, PermissionDenied
 from ..utils.pdf import pdf_response, render_pdf
@@ -155,6 +157,12 @@ class _TipoAnterior(Enum):
 
 
 _UNSET = {'sin_indicar': 'Sin indicar', 'sin_valorar': 'Sin valorar'}
+
+
+def _rate(row: Mapping[str, Any]) -> str:
+    """The effectiveness rate of a trend row as ``50,0 %``, or a dash without reviews."""
+    value = row.get('tasa_eficacia')
+    return '—' if not isinstance(value, (int, float)) else f'{value:.1f}'.replace('.', ',') + ' %'
 
 
 def _member(enum_cls: Any, name: Any) -> str:
@@ -418,6 +426,18 @@ def input_sections(datos: Mapping[str, Any]) -> list[dict[str, Any]]:
         ('Mejoras implantadas en el periodo', n('mejoras', 'total')),
     ], ('Mejora', 'Fecha'), ((m.get('descripcion'), _day(m.get('fecha')))
                              for m in rows('mejoras', 'lista')))
+    trend = _at(datos, 'mejoras', 'tendencia')
+    trend_blocks = [] if not isinstance(trend, Mapping) else [_block(
+        'Tendencia de la eficacia de las mejoras', [],
+        ('Periodo', 'Implantadas', 'Eficaces', 'No eficaces', 'Pendientes de revisión',
+         'Tasa de eficacia'),
+        ((f"{row.get('anio')} T{row.get('trimestre')}" if 'trimestre' in row
+          else f"Año {row.get('anio')}", *(_number(row.get(key)) for key in (
+              'implantadas', 'eficaces', 'no_eficaces', 'pendientes')), _rate(row))
+         for row in (*rows('mejoras', 'tendencia', 'trimestres'),
+                     *rows('mejoras', 'tendencia', 'anios')) if isinstance(row, Mapping)),
+        'Mejoras implantadas por trimestre y año; la tasa de eficacia es el porcentaje de '
+        'eficaces entre las que tienen la eficacia revisada.')]
     effectiveness = []
     if isinstance(_at(datos, 'eficacia_riesgos'), Mapping):
         metrics = risk_effectiveness.FIGURES
@@ -446,7 +466,7 @@ def input_sections(datos: Mapping[str, Any]) -> list[dict[str, Any]]:
                                  *conformity_blocks, *cambios],
         'comentario_recursos': [capacitaciones],
         'comentario_riesgos': effectiveness,
-        'comentario_mejora': [mejoras],
+        'comentario_mejora': [mejoras, *trend_blocks],
     }
     return [{'titulo': titulo, 'comentario': field, 'bloques': blocks[field]}
             for field, titulo in REVIEW_INPUTS.items()]
@@ -508,10 +528,13 @@ def _review_context(actor: Actor, review_id: int) -> dict[str, Any]:
 @require_permission('read', 'management_review')
 def show_review(review_id: int) -> ResponseReturnValue:
     """A review's page: the meeting, the inputs with their comments, conclusions, actions."""
-    return render_template('revisiones_direccion/detail.html',
-                           **_review_context(current_actor(), review_id),
+    actor = current_actor()
+    context = _review_context(actor, review_id)
+    return render_template('revisiones_direccion/detail.html', **context,
                            puede_decidir=may_decide(),
-                           puede_planificar=can('create', 'qms_changes'))
+                           puede_planificar=can('create', 'qms_changes'),
+                           proponer={a.id: improvements.may_propose(
+                               actor, 'accion_revision_id', a) for a in context['acciones']})
 
 
 @bp.route('/<int:review_id>/pdf', methods=['GET'])

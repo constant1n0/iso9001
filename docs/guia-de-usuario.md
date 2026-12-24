@@ -2066,8 +2066,10 @@ Para añadir un proceso, pulse **+ Nuevo proceso** y rellene:
 - **Entradas**, **Salidas** y **Recursos**;
 - **Criterios de operación** (8.1) y **Criterios de aceptación** de sus
   salidas;
-- **Requiere control de proveedores externos**;
 - **Notas**.
+
+«Control de proveedores externos» ya no se marca a mano: es «Sí» cuando al
+menos un proveedor cita el proceso.
 
 **Reglas:**
 
@@ -2774,6 +2776,22 @@ estado.
 - Una evaluación nunca cambia el estado por sí sola: el administrador decide a
   la vista de los resultados. Los agentes de IA nunca deciden el estado.
 
+### Verificaciones del suministro y historial
+
+**Verificaciones del suministro (8.4.2 d).** En la ficha del proveedor,
+**+ Nueva verificación** registra qué producto o servicio suministrado se ha
+verificado: fecha (no futura), qué se verificó, método (inspección,
+certificado del proveedor, ensayo, revisión documental u otro), resultado
+(conforme o no conforme), quién verificó y, si dio lugar a una no
+conformidad, esta. Administradores y auditores crean y editan; solo los
+administradores eliminan, con un motivo. Un proveedor con verificaciones no se
+puede eliminar.
+
+**Historial de decisiones.** Cada vez que un administrador aprueba, condiciona
+o bloquea, la ficha añade una línea con la fecha, quién decidió, el estado
+anterior, el nuevo y el motivo. Las decisiones anteriores a este historial
+solo constan en el registro de auditoría.
+
 ### Evaluaciones
 
 En **Evaluaciones**, en la página del proveedor, **+ Nueva evaluación**
@@ -3291,6 +3309,18 @@ una persona. La revisión no puede ser anterior a la implantación ni futura;
 que se registra la implantación real: solo esas mejoras alimentan la entrada
 de la revisión por la dirección correspondiente a su periodo.
 
+**Proponer mejora.** En la página de una no conformidad, un hallazgo de
+auditoría, una acción de la revisión por la dirección, una oportunidad o un
+objetivo, el botón **Proponer mejora** crea en un paso la mejora vinculada,
+con la descripción del registro, su origen, la fecha de hoy y, si el usuario
+está vinculado a una persona activa, esa persona como responsable, y la abre
+para editarla. No se ofrece sobre registros cancelados o descartados.
+
+**Tendencia de la eficacia.** Bajo la lista, una tabla por trimestre y año con
+las mejoras implantadas, las eficaces, las no eficaces, las pendientes de
+revisión y la tasa de eficacia (eficaces entre las revisadas); también figura
+entre las entradas de la revisión por la dirección.
+
 MCP y la API JSON permiten crear y editar los datos ordinarios, nunca cambiar
 el estado ni las evidencias del ciclo. Las personas citadas no pueden
 eliminarse; deben desactivarse si dejan de participar.
@@ -3353,9 +3383,11 @@ auditada** (obligatoria, hasta 50 caracteres), **Fecha de la auditoría**
   heredado: los indicadores nuevos de los procesos se registran como
   [objetivos de la calidad](#objetivos-de-la-calidad), con su meta y sus
   mediciones.
-- Todos los roles los consultan; los administradores y los auditores los crean
-  y los editan; solo los administradores los eliminan, desde la página del
-  indicador.
+- Es un histórico de solo lectura: ya no se crean ni se editan indicadores
+  aquí (ni por la web, ni por la API JSON, ni por MCP). Los indicadores nuevos
+  se registran como objetivos de calidad. Los administradores aún pueden
+  eliminar una entrada, con un motivo.
+- Todos los roles los consultan.
 
 ## Informes y notificaciones por correo electrónico
 

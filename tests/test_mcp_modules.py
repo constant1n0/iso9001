@@ -30,7 +30,8 @@ SLUGS = {
     "programas_auditoria", "hallazgos_auditoria", "objetivos_calidad", "mediciones_objetivo",
     "acciones_objetivo",
     "revisiones_direccion", "acciones_revision", "riesgos", "oportunidades", "acciones_riesgo",
-    "proveedores", "evaluaciones_proveedor", "cuestiones_contexto", "alcances_sgc",
+    "proveedores", "evaluaciones_proveedor", "verificaciones_proveedor", "cuestiones_contexto",
+    "alcances_sgc",
     "cambios_sgc", "tareas_cambio", "clientes", "reclamaciones", "confirmaciones_lectura",
     "stakeholder_requirements", "registro_auditoria",
 }
@@ -47,7 +48,7 @@ SHARED_REVIEWS = ("revisiones_direccion", "acciones_revision")
 # Risks, opportunities and their actions (decision RO6 of risks-opportunities).
 SHARED_RISKS = ("riesgos", "oportunidades", "acciones_riesgo")
 # External providers and their evaluations (decision EP5 of external-providers).
-SHARED_PROVIDERS = ("proveedores", "evaluaciones_proveedor")
+SHARED_PROVIDERS = ("proveedores", "evaluaciones_proveedor", "verificaciones_proveedor")
 # Context issues and the QMS scope (decision OC4 of organization-context).
 SHARED_CONTEXT = ("cuestiones_contexto", "alcances_sgc")
 # Changes to the QMS and their tasks (decision CP5 of change-planning).
@@ -168,6 +169,7 @@ class RegistryTestCase(unittest.TestCase):
                                frozenset(f.name for f in training.SPEC.fields if f.required)),
             "documentos": (frozenset(), frozenset()),  # read-only through MCP (DC-1)
             "registro_auditoria": (frozenset(), frozenset()),  # read-only module
+            "indicadores_auditoria": (frozenset(), frozenset()),  # legacy, read-only (D19)
             "revisiones_direccion": (management_reviews.REVIEW_WRITABLE,
                                      management_reviews.REVIEW_REQUIRED),
             # Columns plus ``relacionados``, written to ``proceso_relaciones`` (RG-1).

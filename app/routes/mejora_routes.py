@@ -36,6 +36,7 @@ from ..utils.permissions import can, require_permission
 from ..utils.web_actor import current_actor
 from .auditoria_routes import committed
 from .change_routes import _valid, _written
+from .people_routes import saved
 from .json_register import register_json_api
 
 bp = Blueprint('mejora', __name__, url_prefix='/mejoras')
@@ -107,7 +108,8 @@ def listar_mejoras():
     return render_template(
         'mejoras/listar.html', mejoras=mejoras, pagination=_Pagination(page, per_page, total),
         personas=people.names(db.session, actor, (m.responsable_id for m in mejoras)),
-        estados=EstadoMejora, origenes=OrigenMejora, filtros=filters, per_page=per_page)
+        estados=EstadoMejora, origenes=OrigenMejora, filtros=filters, per_page=per_page,
+        tendencia=improvements.trend(db.session, actor))
 
 
 @bp.route('/nueva', methods=['GET', 'POST'])
@@ -122,6 +124,32 @@ def nueva_mejora():
         flash('Mejora registrada exitosamente', 'success')
         return redirect(url_for('mejora.listar_mejoras'))
     return render_template('mejoras/nueva.html', form=form, links=MEJORA_LINKS)
+
+
+def _back(default):
+    """Where to return after a refused proposal: the page the button was on (a path of this
+    site) or ``default``."""
+    target = request.form.get('next', '')
+    if target.startswith('/') and not target.startswith(('//', '/\\')):
+        return redirect(target)
+    return redirect(default)
+
+
+@bp.route('/proponer/<any(%s):column>/<int:source_id>' % ', '.join(MEJORA_LINKS), methods=['POST'])
+@login_required
+@require_permission('create', 'improvements')
+def proponer_mejora(column, source_id):
+    """Propose an improvement from its source record in one step and open it for editing (D18)."""
+    existing = improvements.open_for(db.session, column, source_id)
+    created = saved(lambda: improvements.propose(
+        db.session, current_actor(), column, source_id, today=local_today()))
+    if created is None:
+        return _back(url_for('mejora.listar_mejoras'))
+    if existing is not None and existing.id_mejora == created.id_mejora:
+        flash('Ya hay una mejora abierta para este registro.', 'info')
+        return redirect(url_for('mejora.editar_mejora', id=created.id_mejora))
+    flash('Mejora propuesta a partir del registro de origen.', 'success')
+    return redirect(url_for('mejora.editar_mejora', id=created.id_mejora))
 
 
 @bp.route('/editar/<int:id>', methods=['GET', 'POST'])

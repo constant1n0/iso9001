@@ -1,0 +1,57 @@
+<!--
+# Este archivo es parte de "ISO9001 QMS".
+#
+# "ISO9001 QMS" es software libre: puede redistribuirlo y/o modificarlo
+# bajo los términos de la Licencia Pública General GNU publicada por la
+# Free Software Foundation, ya sea la versión 3 de la Licencia o (a su
+# elección) cualquier versión posterior.
+#
+# "ISO9001 QMS" se distribuye con la esperanza de que sea útil,
+# pero SIN NINGUNA GARANTÍA; incluso sin la garantía implícita de
+# COMERCIABILIDAD o IDONEIDAD PARA UN PROPÓSITO PARTICULAR. Consulte la
+# Licencia Pública General GNU para obtener más detalles.
+#
+# Debería haber recibido una copia de la Licencia Pública General GNU
+# junto con este programa. En caso contrario, consulte <https://www.gnu.org/licenses/>.
+ -->
+{# The effectiveness trend of the implemented improvements by quarter and year (D18, 10.1). #}
+{% macro tasa(value) %}{{ ('%.1f' | format(value)) | replace('.', ',') ~ ' %' if value is not none else '—' }}{% endmacro %}
+
+{% macro tabla(tendencia) %}
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th scope="col">Periodo</th>
+                <th scope="col" class="num">Implantadas</th>
+                <th scope="col" class="num">Eficaces</th>
+                <th scope="col" class="num">No eficaces</th>
+                <th scope="col" class="num">Pendientes de revisión</th>
+                <th scope="col" class="num">Tasa de eficacia</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for fila in tendencia.trimestres %}
+            <tr>
+                <th scope="row">{{ fila.anio }} T{{ fila.trimestre }}</th>
+                <td class="num">{{ fila.implantadas }}</td>
+                <td class="num">{{ fila.eficaces }}</td>
+                <td class="num">{{ fila.no_eficaces }}</td>
+                <td class="num">{{ fila.pendientes }}</td>
+                <td class="num">{{ tasa(fila.tasa_eficacia) }}</td>
+            </tr>
+            {% endfor %}
+            {% for fila in tendencia.anios %}
+            <tr>
+                <th scope="row">Año {{ fila.anio }}</th>
+                <td class="num">{{ fila.implantadas }}</td>
+                <td class="num">{{ fila.eficaces }}</td>
+                <td class="num">{{ fila.no_eficaces }}</td>
+                <td class="num">{{ fila.pendientes }}</td>
+                <td class="num">{{ tasa(fila.tasa_eficacia) }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}

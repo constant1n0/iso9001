@@ -112,7 +112,8 @@ def _clean_data(module: Module, data: dict[str, Any]) -> dict[str, Any]:
 
 def _require_writable(module: Module) -> None:
     if module.read_only:
-        raise PermissionDenied(f"El módulo «{module.slug}» es de solo lectura.")
+        note = f" {module.read_only_note}" if module.read_only_note else ""
+        raise PermissionDenied(f"El módulo «{module.slug}» es de solo lectura.{note}")
 
 
 def create_record(session: Session, actor: Actor, module: Module, data: dict[str, Any]) -> dict[str, Any]:

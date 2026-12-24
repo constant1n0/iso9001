@@ -37,7 +37,7 @@ from .models import (
     DesignInputType, DesignOutputType, DesignControlKind, DesignControlResult, ProductionKind,
     ProductionControlKind, PreservationAspect, ProductionResult, PropertyIncidentKind, PostDeliveryKind,
     MetodoDisposicion, EstadoRecursoCapacitacion, ResultadoEvaluacionCapacitacion,
-    TipoRecursoCapacitacion,
+    TipoRecursoCapacitacion, MetodoVerificacionProveedor, ResultadoVerificacionProveedor,
 )
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField
@@ -1270,7 +1270,6 @@ class ProcesoForm(BaseForm):
     recursos = TextAreaField('Recursos')
     criterio_calidad = TextAreaField('Criterios de operación')
     criterios_aceptacion = TextAreaField('Criterios de aceptación')
-    control_proveedor = BooleanField('Requiere control de proveedores externos')
     no_conformidad = TextAreaField('Notas')
 
 
@@ -1316,19 +1315,6 @@ class RecursoCapacitacionForm(BaseForm):
                          validators=[DataRequired()])
     capacitacion_personal = BooleanField('Requiere capacitación del personal')
     descripcion_documentacion = TextAreaField('Descripción y documentación')
-
-
-class IndicadorAuditoriaForm(BaseForm):
-    """An audit indicator (clause 9.1, legacy): its current fields only (decision PR4).
-
-    The stored audit date has a time; the form takes the day.
-    """
-
-    area_auditoria = StringField('Área auditada', validators=[DataRequired(), Length(max=50)])
-    fecha_auditoria = DateField('Fecha de la auditoría', validators=[DataRequired()])
-    resultado = TextAreaField('Resultado')
-    accion_correctiva = TextAreaField('Acción correctiva')
-    indicador_desempeno = TextAreaField('Indicador de desempeño')
 
 
 # External providers and their evaluations (``external-providers``, EP-2). The
@@ -1442,6 +1428,19 @@ class EvaluacionProveedorForm(BaseForm):
     documentacion = _evaluation_score('Documentación (1-5)')
     comentario = TextAreaField('Comentario')
     fecha_proxima = DateField('Próxima evaluación', validators=[Optional()])
+
+
+class VerificacionProveedorForm(BaseForm):
+    """A verification of what a provider supplied (8.4.2 d, D17)."""
+
+    fecha = DateField('Fecha de la verificación', validators=[DataRequired()])
+    descripcion = TextAreaField('Qué se ha verificado', validators=[DataRequired()])
+    metodo = _choice('Método', MetodoVerificacionProveedor)
+    resultado = _choice('Resultado', ResultadoVerificacionProveedor)
+    verificador_id = required_person_field('Verificado por')
+    no_conformidad_id = SelectField('No conformidad que originó (opcional)', coerce=optional_id,
+                                    choices=[])
+    comentario = TextAreaField('Comentario')
 
 
 # Context issues, interested parties and the QMS scope (``organization-context``,

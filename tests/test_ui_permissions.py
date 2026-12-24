@@ -588,11 +588,12 @@ class UiPermissionsTestCase(unittest.TestCase):
             for role in RoleEnum:
                 listing = self._page(role, f"{base}/").get_data(as_text=True)
                 page = self._page(role, f"{base}/{record}").get_data(as_text=True)
+                editable = role in writers and base == "/recursos-formacion"
                 with self.subTest(base=base, role=role.name):
-                    self.assertEqual(role in writers, f'href="{base}/nuevo"' in listing)
-                    self.assertEqual(role in writers, f'href="{base}/{record}/editar"' in listing)
+                    self.assertEqual(editable, f'href="{base}/nuevo"' in listing)
+                    self.assertEqual(editable, f'href="{base}/{record}/editar"' in listing)
                     self.assertNotIn("/eliminar", listing)
-                    self.assertEqual(role in writers, f'href="{base}/{record}/editar"' in page)
+                    self.assertEqual(editable, f'href="{base}/{record}/editar"' in page)
                     self.assertEqual(role == ADMIN, f'action="{base}/{record}/eliminar"' in page)
 
     def test_provider_controls_follow_role_and_state(self) -> None:

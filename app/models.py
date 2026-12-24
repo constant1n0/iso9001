@@ -2723,6 +2723,118 @@ class EvaluacionProveedor(RecordMetadataMixin, db.Model):
         return f'<EvaluacionProveedor {self.proveedor_id} {self.fecha}>'
 
 
+class MetodoVerificacionProveedor(enum.Enum):
+    """How what a provider supplies was verified (clause 8.4.2 d, decision D17)."""
+
+    inspeccion = 'Inspección'
+    certificado = 'Certificado del proveedor'
+    ensayo = 'Ensayo'
+    revision_documental = 'Revisión documental'
+    otro = 'Otro'
+
+
+class ResultadoVerificacionProveedor(enum.Enum):
+    """What a verification of supplied products or services found (decision D17)."""
+
+    conforme = 'Conforme'
+    no_conforme = 'No conforme'
+
+
+class VerificacionProveedor(RecordMetadataMixin, db.Model):
+    """A verification of the products or services an external provider supplied (8.4.2 d).
+
+    Decision D17 of ``quality-hardening``: the day (never in the future), what was verified, the
+    method, the result, the person who verified it, the nonconformity it raised (optional) and a
+    comment. A provider with verifications is never deleted.
+    """
+
+    __tablename__ = 'verificaciones_proveedor'
+    __table_args__ = (
+        db.ForeignKeyConstraint(
+            ['proveedor_id'], ['proveedores.id'],
+            name='fk_verificaciones_proveedor_proveedor_id_proveedores', ondelete='RESTRICT',
+        ),
+        db.ForeignKeyConstraint(
+            ['verificador_id'], ['personas.id'],
+            name='fk_verificaciones_proveedor_verificador_id_personas', ondelete='RESTRICT',
+        ),
+        db.ForeignKeyConstraint(
+            ['no_conformidad_id'], ['no_conformidades.id'],
+            name='fk_verificaciones_proveedor_no_conformidad_id_no_conformidades',
+            ondelete='RESTRICT',
+        ),
+        db.Index('ix_verificaciones_proveedor_proveedor_id', 'proveedor_id'),
+        db.Index('ix_verificaciones_proveedor_verificador_id', 'verificador_id'),
+        db.Index('ix_verificaciones_proveedor_no_conformidad_id', 'no_conformidad_id'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    proveedor_id = db.Column(db.Integer, nullable=False)
+    fecha = db.Column(db.Date, nullable=False)
+    descripcion = db.Column(db.Text, nullable=False)  # what was verified
+    metodo = db.Column(
+        text_enum(MetodoVerificacionProveedor, 'ck_verificaciones_proveedor_metodo', length=30),
+        nullable=False,
+    )
+    resultado = db.Column(
+        text_enum(ResultadoVerificacionProveedor, 'ck_verificaciones_proveedor_resultado'),
+        nullable=False,
+    )
+    verificador_id = db.Column(db.Integer, nullable=False)
+    no_conformidad_id = db.Column(db.Integer, nullable=True)
+    comentario = db.Column(db.Text)
+
+    def __repr__(self):
+        return f'<VerificacionProveedor {self.proveedor_id} {self.fecha}>'
+
+
+class HistorialEstadoProveedor(RecordMetadataMixin, db.Model):
+    """One decision on the state of an external provider (8.4, decision D17).
+
+    Written by ``services.providers`` with each approval, condition or block: the day, the
+    deciding person (when the user is linked to one; ``autor`` is the actor's label anyway), the
+    previous and the new state and the reason. Never changed; it goes only with its provider.
+    """
+
+    __tablename__ = 'historial_estado_proveedor'
+    __table_args__ = (
+        db.ForeignKeyConstraint(
+            ['proveedor_id'], ['proveedores.id'],
+            name='fk_historial_estado_proveedor_proveedor_id_proveedores', ondelete='RESTRICT',
+        ),
+        db.ForeignKeyConstraint(
+            ['persona_id'], ['personas.id'],
+            name='fk_historial_estado_proveedor_persona_id_personas', ondelete='RESTRICT',
+        ),
+        db.Index('ix_historial_estado_proveedor_proveedor_id', 'proveedor_id'),
+        db.Index('ix_historial_estado_proveedor_persona_id', 'persona_id'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    proveedor_id = db.Column(db.Integer, nullable=False)
+    fecha = db.Column(db.Date, nullable=False)
+    persona_id = db.Column(db.Integer, nullable=True)
+    autor = db.Column(db.String(150), nullable=False)
+    estado_anterior = db.Column(
+        text_enum(EstadoProveedor, 'ck_historial_estado_proveedor_estado_anterior'),
+        nullable=False,
+    )
+    estado_nuevo = db.Column(
+        text_enum(EstadoProveedor, 'ck_historial_estado_proveedor_estado_nuevo'),
+        nullable=False,
+    )
+    motivo = db.Column(db.Text)
+
+    def __repr__(self):
+        return f'<HistorialEstadoProveedor {self.proveedor_id} {self.fecha}>'
+
+
+@event.listens_for(HistorialEstadoProveedor, 'before_update')
+@event.listens_for(HistorialEstadoProveedor, 'before_delete')
+def _provider_state_history_is_immutable(mapper, connection, target):
+    raise ValueError('El historial de estados del proveedor no se modifica ni se elimina.')
+
+
 # Modelo para Control Documental
 class KnowledgeType(enum.Enum):
     """Knowledge register classification, stored by member name (7.1.6)."""

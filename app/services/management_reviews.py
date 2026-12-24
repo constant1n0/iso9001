@@ -83,7 +83,7 @@ from ..models import (
     SatisfaccionCliente, TipoAccionRevision, TipoHallazgo,
 )
 from . import (
-    audit, conformity_analysis, context_issues, crud, fields, people, policy,
+    audit, conformity_analysis, context_issues, crud, fields, improvements, people, policy,
     providers, qms_changes, risk_effectiveness,
     quality_objectives, risks, satisfaction_analysis,
 )
@@ -106,6 +106,7 @@ OPEN_STATES = (EstadoAccionRevision.pendiente, EstadoAccionRevision.en_curso)
 TRANSITION_ROLES = frozenset({RoleEnum.ADMINISTRADOR})
 YEAR_MIN, YEAR_MAX = 1, 9999  # ``date`` years
 LIST_LIMIT = 10  # items in each list of ``inputs``
+TREND_QUARTERS = 8  # quarters of the improvements' effectiveness trend in ``inputs``
 SHORT_TEXT = 120  # characters of a text in ``inputs``
 
 REVIEW_NOT_FOUND = "Revisión por la dirección no encontrada."
@@ -996,6 +997,10 @@ def _audits(session: Session, desde: date, hasta: date) -> dict[str, Any]:
 
 
 def _improvements(session: Session, desde: date, hasta: date) -> dict[str, Any]:
+    """The improvements implemented in the period and, in ``tendencia``, the effectiveness trend
+    by quarter and year up to its end (D18, ``improvements.trend_of``): the last
+    ``TREND_QUARTERS`` quarters, with the reviews and the pending ones as they stand when the
+    inputs are computed (a held review freezes them)."""
     dated = Mejora.fecha_implementacion.between(desde, hasta)
     listed = session.scalars(select(Mejora).where(dated).order_by(
         Mejora.fecha_implementacion, Mejora.id_mejora).limit(LIST_LIMIT))
@@ -1003,6 +1008,7 @@ def _improvements(session: Session, desde: date, hasta: date) -> dict[str, Any]:
         "total": _count(session, Mejora, dated),
         "lista": [{"id": found.id_mejora, "descripcion": _short(found.descripcion),
                    "fecha": found.fecha_implementacion} for found in listed],
+        "tendencia": improvements.trend_of(session, until=hasta, quarters=TREND_QUARTERS),
     }
 
 

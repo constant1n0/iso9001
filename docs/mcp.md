@@ -68,7 +68,7 @@ nunca puede eliminar.
 `competencias_acreditadas`, `acciones_correctivas`, `objetivos_calidad`,
 `mediciones_objetivo`, `acciones_objetivo`, `revisiones_direccion`, `acciones_revision`,
 `riesgos`, `oportunidades`, `acciones_riesgo`, `proveedores`,
-`evaluaciones_proveedor`, `cuestiones_contexto`, `alcances_sgc`,
+`evaluaciones_proveedor`, `verificaciones_proveedor`, `cuestiones_contexto`, `alcances_sgc`,
 `cambios_sgc`, `tareas_cambio`, `clientes`, `reclamaciones`, `confirmaciones_lectura`, `sensibilizacion`, `leadership_evidence` y `registro_auditoria`. Cada campo tiene un `type`, un indicador
 `required`, los valores `allowed` de los enumerados y, cuando los indicadores
 no bastan, una breve `note`.
@@ -736,6 +736,9 @@ Mejoras (cláusula 10.1):
   `estado` es de solo lectura: `propuesta`, `aprobada`, `implantada`,
   `eficacia_revisada`, `cancelada`. Los registros MCP devuelven etiquetas en
   español (por ejemplo, `"Propuesta"`); los filtros toman nombres de miembro.
+- «Proponer mejora» (crear en un paso la mejora vinculada a una no conformidad,
+  un hallazgo, una acción de revisión, una oportunidad o un objetivo) y la
+  tendencia de eficacia por trimestre y año son solo de la web.
 - Aprobar, implantar, revisar la eficacia y cancelar se hacen solo en la web.
   Ninguna herramienta escribe fechas del ciclo, personas aprobadora o revisora,
   resultado de eficacia ni motivo de cancelación. La fecha de implantación es
@@ -1107,8 +1110,12 @@ leen ambos módulos, y solo los tokens de ADMIN o AUDITOR (con el ámbito
   - `responsable_id` cita a la persona responsable del proceso, que después
     no puede eliminarse.
   - `entradas`, `salidas`, `recursos`, `criterio_calidad` (los criterios de
-    operación, 8.1), `criterios_aceptacion` (los de sus salidas),
-    `control_proveedor` y `no_conformidad` son opcionales.
+    operación, 8.1), `criterios_aceptacion` (los de sus salidas) y
+    `no_conformidad` son opcionales.
+  - `control_proveedor` ya no se escribe (rechazado como campo no permitido):
+    se deriva de los proveedores. Los registros devuelven `control_proveedor`
+    `true` cuando al menos un proveedor cita el proceso y `proveedores` con los
+    ids de esos proveedores.
   - `relacionados` es una lista de ids de `procesos` que sustituye a la
     actual; una lista vacía quita todas las relaciones. La relación es mutua:
     cada proceso relacionado también lista este. Un proceso nunca se relaciona
@@ -1245,7 +1252,12 @@ elimina, celebra ni cierra una revisión.
     las vigentes, las pertinentes y las relacionadas con el cambio climático;
     y `alcance`: la `version` vigente del alcance del SGC y su
     `fecha_aprobacion` (`null` sin versión vigente). Las revisiones celebradas
-    antes de que existieran no los tienen. `proveedores` (9.1.3 f) cuenta los proveedores
+    antes de que existieran no los tienen. `mejoras` añade `tendencia` (10.1):
+    `trimestres` y `anios`, con las mejoras implantadas (`implantadas`), las
+    `eficaces` y `no_eficaces` ya revisadas, las `pendientes` de revisión y la
+    `tasa_eficacia` (porcentaje de eficaces entre las revisadas, `null` sin
+    revisiones), de los últimos ocho trimestres hasta el fin del periodo; las
+    revisiones celebradas antes no la tienen. `proveedores` (9.1.3 f) cuenta los proveedores
     por su estado actual, los que tienen la evaluación vencida en la fecha de
     corte, las evaluaciones del periodo con su media (texto decimal) y sus
     resultados, los proveedores con una evaluación `no_apto` en el periodo y
@@ -1378,7 +1390,10 @@ decide el estado de un proveedor.
   - Los registros añaden `procesos`, `puntuacion_media` (de todas sus
     evaluaciones), `ultimo_resultado` (de la última evaluación, por `fecha` y
     después por id) y `evaluacion_vencida` (no `bloqueado`, con
-    `fecha_proxima_evaluacion` anterior a hoy).
+    `fecha_proxima_evaluacion` anterior a hoy) y `historial_estados`: cada
+    decisión sobre el estado (`fecha`, `estado_anterior`, `estado_nuevo`,
+    `persona_id`, `autor` y `motivo`), la más reciente primero. Los
+    proveedores decididos antes de que existiera el historial no lo tienen.
   - Filtros: `nombre` (contiene), `estado`, `tipo_suministro`, `proceso_id`,
     `evaluacion_vencida` y `ultimo_resultado` (`apto`, `condicionado`,
     `no_apto`).
@@ -1398,11 +1413,24 @@ decide el estado de un proveedor.
     fecha, la toma; si no queda ninguna, conserva la suya. Una escritura que
     no cambia esa fecha mantiene la que se editó en el proveedor.
   - Filtros: `proveedor_id` y `evaluador_id`; las más recientes primero.
+- `verificaciones_proveedor` (8.4.2 d): `proveedor_id` (nunca cambia), `fecha`
+  (nunca futura), `descripcion` (qué se verificó), `metodo` (`inspeccion`,
+  `certificado`, `ensayo`, `revision_documental`, `otro`), `resultado`
+  (`conforme`, `no_conforme`) y `verificador_id` (una persona, activa cuando se
+  elige) son obligatorios; `no_conformidad_id` (una no conformidad existente) y
+  `comentario` son opcionales.
+  - Los enumerados se devuelven con su etiqueta en español. Escribir y leer
+    `no_conformidad_id` exige el permiso de lectura de las no conformidades: sin
+    él, el campo no se devuelve y escribirlo se rechaza (omítelo para conservar el
+    vínculo actual).
+  - Una verificación no cambia el estado del proveedor, que se puede verificar
+    aunque esté bloqueado. Filtros: `proveedor_id`, `verificador_id` y
+    `resultado`; las más recientes primero.
 - «Hoy» es la fecha local del servidor (`APP_TIMEZONE`).
 - Solo en la web: aprobar, condicionar y bloquear (administradores), todas
   las eliminaciones, el filtro `con_procesos` y el PDF de proveedores
-  aprobados. Un proveedor con evaluaciones o no conformidades nunca se
-  elimina.
+  aprobados. Un proveedor con evaluaciones, verificaciones o no
+  conformidades nunca se elimina.
 
 Contexto de la organización (cláusulas 4.1, 4.2 y 4.3 de ISO 9001:2026).
 `cuestiones_contexto` y `alcances_sgc` comparten un mismo permiso: todos los
@@ -1560,6 +1588,14 @@ token elimina ni cambia el estado de un cambio.
   (administradores y auditores),
   eliminar un cambio propuesto o una tarea, y los dos PDF (el registro de
   cambios y el plan de cada cambio).
+
+Indicadores de auditoría (cláusula 9.1.1 de ISO 9001): `indicadores_auditoria` es
+un registro heredado y ahora un módulo de **solo lectura**, igual que
+`registro_auditoria`: `qms_create` y `qms_update` se rechazan antes de llegar al
+servicio, `qms_modules` muestra `create` y `update` como falsos y no declara
+campos. `qms_list` y `qms_get` siguen devolviendo las entradas existentes. Los
+indicadores nuevos se registran como objetivos de calidad (`objetivos_calidad`,
+con sus `mediciones_objetivo`).
 
 Registro de auditoría (cláusula 7.5.3 de ISO 9001):
 

@@ -1236,9 +1236,10 @@ To add a process, click **+ Nuevo proceso** and fill in:
 - **Entradas**, **Salidas** and **Recursos** (inputs, outputs and resources);
 - **Criterios de operación** (operating criteria, 8.1) and **Criterios de
   aceptación** (acceptance criteria) of its outputs;
-- **Requiere control de proveedores externos** (needs external supplier
-  control);
 - **Notas**.
+
+"Control de proveedores externos" (external supplier control) is no longer
+ticked by hand: it is "Sí" (yes) when at least one provider cites the process.
 
 **Rules:**
 
@@ -1753,6 +1754,22 @@ state.
 - An evaluation never changes the state by itself: the administrator decides
   in the light of the results. AI agents never decide the state.
 
+### Supply verifications and decision history
+
+**Supply verifications (8.4.2 d).** On the provider's page, **+ Nueva
+verificación** records which supplied product or service was verified: date
+(not in the future), what was verified, method (inspection, supplier
+certificate, test, document review or other), result (conforming or
+nonconforming), who verified and, when it led to a nonconformity, that
+nonconformity. Administrators and auditors create and edit; only
+administrators delete, with a reason. A provider with verifications cannot be
+deleted.
+
+**Decision history.** Each time an administrator approves, conditions or
+blocks, the page adds a line with the date, who decided, the previous state,
+the new one and the reason. Decisions made before this history exist only in
+the audit log.
+
 ### Evaluations
 
 Under **Evaluaciones** on the provider's page, **+ Nueva evaluación** records
@@ -2153,6 +2170,17 @@ Notes:
 - **Satisfacción** filters by **Cliente** and **Puntuación mínima** (minimum
   score), and each survey has a **PDF** (**Encuesta de satisfacción**).
 - **Mejoras** lists ten improvements per page.
+- **Proponer mejora** (propose an improvement). On the page of a
+  nonconformity, an audit finding, a management review action, an opportunity
+  or an objective, the **Proponer mejora** button creates the linked
+  improvement in one step, with the record's description, its origin, today's
+  date and, when the user is linked to an active person, that person as the
+  owner, and opens it for editing. It is not offered on cancelled or
+  discarded records.
+- **Effectiveness trend.** Below the list, a table by quarter and year shows
+  the improvements implemented, the effective ones, the ineffective ones, those
+  pending review and the effectiveness rate (effective over reviewed); it also
+  appears among the management review inputs.
 - Every role records training, improvements and surveys; only administrators
   delete them.
 
@@ -2211,8 +2239,11 @@ performance indicators (clause 9.1). Each indicator has **Área auditada**
   legacy: new process indicators are recorded as
   [quality objectives](#quality-objectives), with their target and
   measurements.
-- Every role reads them; administrators and auditors create and edit them;
-  only administrators delete them, from the indicator's page.
+- It is a read-only history: indicators are no longer created or edited here
+  (not on the web, nor through the JSON API, nor through MCP). New indicators
+  are recorded as quality objectives. Administrators can still delete an
+  entry, with a reason.
+- Every role reads them.
 
 ## Reports and e-mail notifications
 

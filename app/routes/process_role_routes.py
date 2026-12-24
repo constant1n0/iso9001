@@ -71,8 +71,7 @@ roles_bp = Blueprint('rol', __name__, url_prefix='/roles')
 PROCESSES, ROLES = 'process_operations', 'roles_responsibilities'
 PROCESS_FIELDS = ('proceso', 'tipo', 'responsable_id', 'relacionados', 'anteriores', 'siguientes',
                   'documentos', 'entradas', 'salidas',
-                  'recursos', 'criterio_calidad', 'criterios_aceptacion', 'control_proveedor',
-                  'no_conformidad')
+                  'recursos', 'criterio_calidad', 'criterios_aceptacion', 'no_conformidad')
 ROLE_FIELDS = ('rol', 'reporta_a_id', 'procesos', 'compromiso_calidad', 'alta_direccion',
                'descripcion_politica_calidad')
 ROLE_LISTS = (roles_responsibilities.RESPONSIBILITIES, roles_responsibilities.AUTHORITIES)
@@ -152,6 +151,7 @@ def show_process(process_id: int) -> ResponseReturnValue:
         anteriores=secuencia.anteriores, siguientes=secuencia.siguientes,
         documentos=[document for document in proceso.documentos if document.id in visibles],
         alcances=alcances, roles=responsables, environment=environment, controls=controls, changes=changes,
+        proveedores=process_operations.provider_ids(db.session, process_id),
         responsable=people.names(db.session, actor, [proceso.responsable_id]).get(
             proceso.responsable_id),
         # Unknown change or scope citations are not proof that deletion is safe.

@@ -36,9 +36,10 @@ from ..models import (
     ProductionControlKind, PreservationAspect, ProductionResult, PropertyStatus, PropertyIncidentKind,
     PostDeliveryKind, PostDeliveryStatus, ReleaseStatus, CustomerOrderKind, CustomerOrderStatus,
     EstadoRecursoCapacitacion, ResultadoEvaluacionCapacitacion, TipoRecursoCapacitacion,
+    MetodoVerificacionProveedor, ResultadoVerificacionProveedor,
 )
 from ..services import (
-    audit_findings, audit_indicators, audit_log, audit_programmes, audits, clientes, competence, context_issues,
+    audit, audit_findings, audit_indicators, audit_log, audit_programmes, audits, clientes, competence, context_issues,
     awareness, leadership, reclamaciones, read_confirmations, equipment, equipment_certificates, infrastructure, process_environment,
     operational_controls, knowledge, communication, communication_log,
     corrective_actions, document_revisions, documents, improvements, management_reviews,
@@ -95,6 +96,8 @@ class Module:
     #: A read-only module is never written through the tools: ``qms_create`` and
     #: ``qms_update`` refuse it before the service, and ``qms_modules`` reports read only.
     read_only: bool = False
+    #: Appended to the refusal of a write on a read-only module: where to write instead.
+    read_only_note: str = ""
     #: Turns a row into the record the tools return, instead of its plain columns.
     render: Callable[[Any], dict[str, Any]] | None = None
 
@@ -123,9 +126,12 @@ def _process_extras(process: Any) -> dict[str, Any]:
     """The ids of the related processes (mutual), the previous and next ones and the documents."""
     session = object_session(process)
     previous, following = process_operations.sequence_ids(session, process.id_proceso)
+    cited_by = process_operations.provider_ids(session, process.id_proceso)
     return {"relacionados": process_operations.related_ids(session, process.id_proceso),
             "anteriores": previous, "siguientes": following,
-            "documentos": _readable_document_ids(session, process.documento_ids)}
+            "documentos": _readable_document_ids(session, process.documento_ids),
+            # Derived (D17): under provider control when a provider cites the process.
+            "control_proveedor": bool(cited_by), "proveedores": cited_by}
 
 
 def _role_extras(role: Any) -> dict[str, Any]:
@@ -250,7 +256,25 @@ def _provider_extras(provider: Any) -> dict[str, Any]:
             "puntuacion_media": providers.average_score(session, provider.id),
             "ultimo_resultado": None if latest is None else providers.resultado(
                 providers.puntuacion(latest)),
-            "evaluacion_vencida": providers.evaluacion_vencida(provider, today=local_today())}
+            "evaluacion_vencida": providers.evaluacion_vencida(provider, today=local_today()),
+            "historial_estados": [{
+                "fecha": line.fecha, "estado_anterior": line.estado_anterior,
+                "estado_nuevo": line.estado_nuevo, "persona_id": line.persona_id,
+                "autor": line.autor, "motivo": line.motivo,
+            } for line in providers.status_history(session, provider.id)]}
+
+
+def _verification_render(verification: Any) -> dict[str, Any]:
+    """A verification's columns; the nonconformity link only for callers who may read them."""
+    record = audit.snapshot(verification)
+    record["id"] = verification.id
+    try:
+        readable = can(current_actor(), Action.READ, Resource.NONCONFORMITIES)
+    except ToolError:  # serialised outside a tool call: the caller is not privileged
+        readable = False
+    if not readable:
+        record.pop("no_conformidad_id", None)
+    return record
 
 
 def _evaluation_extras(evaluation: Any) -> dict[str, Any]:
@@ -497,7 +521,8 @@ def _provider_modules() -> tuple[Module, ...]:
     ``estado`` and its decision columns, which no tool writes: approving, conditioning
     and blocking are web-only, for administrators (EP2). They add ``procesos``,
     ``puntuacion_media`` (over every evaluation), ``ultimo_resultado`` (of the latest
-    evaluation) and ``evaluacion_vencida``; evaluation records add ``puntuacion`` (the
+    evaluation), ``evaluacion_vencida`` and ``historial_estados`` (each decision on the state,
+    the newest first; providers decided before the history existed have none); evaluation records add ``puntuacion`` (the
     mean of the four scores, two decimals) and ``resultado`` (apto from 3.5,
     condicionado from 2.5, no_apto below).
     """
@@ -544,6 +569,23 @@ def _provider_modules() -> tuple[Module, ...]:
                 "leaves that date alone keeps a date edited on the provider.")),
         ), (_f("proveedor_id", "integer"), _f("evaluador_id", "integer")),
             extras=_evaluation_extras),
+        Module("verificaciones_proveedor", "External provider verifications",
+               Resource.EXTERNAL_PROVIDERS, _DatedWrites(providers.verifications), (
+            _f("proveedor_id", "integer", True, note=(
+                "Provider (proveedores) whose supply was verified; it cannot change later.")),
+            _f("fecha", "date", True, note="Not in the future."),
+            _f("descripcion", required=True, note="What was verified."),
+            _f("metodo", "enum", True, members=MetodoVerificacionProveedor),
+            _f("resultado", "enum", True, members=ResultadoVerificacionProveedor),
+            _f("verificador_id", "integer", True, note=(
+                "Person (personas) who verified it, active when newly chosen.")),
+            _f("no_conformidad_id", "integer", note=(
+                "Nonconformity (no_conformidades) the verification raised. Reading and "
+                "writing it needs the read grant of nonconformities.")),
+            _f("comentario"),
+        ), (_f("proveedor_id", "integer"), _f("verificador_id", "integer"),
+            _f("resultado", "enum", members=ResultadoVerificacionProveedor)),
+            render=_verification_render),
     )
 
 
@@ -1225,6 +1267,8 @@ _MODULES = (
         _f("estado", "enum", members=EstadoRecursoCapacitacion, note="activo unless given."),
     ), (_f("tipo", "enum", members=TipoRecursoCapacitacion),
         _f("estado", "enum", members=EstadoRecursoCapacitacion))),
+    # ``control_proveedor`` is no longer written (D17): records show it derived, true when a
+    # provider cites the process, with those providers' ids in ``proveedores``.
     # Records add ``relacionados``; ``tipo`` shows the Spanish label, the filter takes the
     # member name.
     Module("procesos", "Process operations", Resource.PROCESS_OPERATIONS,
@@ -1234,7 +1278,7 @@ _MODULES = (
         _f("entradas"), _f("salidas"), _f("recursos"),
         _f("criterio_calidad", note="Operating criteria (8.1)."),
         _f("criterios_aceptacion", note="Acceptance criteria of its outputs."),
-        _f("control_proveedor", "boolean"), _f("no_conformidad"),
+        _f("no_conformidad"),
         _f("relacionados", "integer_list", note=(
             "Processes (procesos) it interacts with; replaces them. The relation is mutual: "
             "each related process lists this one too.")),
@@ -1293,11 +1337,13 @@ _MODULES = (
         _f('acciones', note='Required for no_conforme; no NC citation.'),
         _f('fecha_proxima', 'date', True, note='Explicit date after fecha; atomically updates and audits condition.'),
     ), (_f('condicion_id', 'integer'), _f('resultado', 'enum', members=ResultadoMantenimiento))),
-    Module("indicadores_auditoria", "Audit indicators", Resource.AUDIT_INDICATORS,
-           audit_indicators, (
-        _f("area_auditoria", required=True), _f("fecha_auditoria", "datetime"),
-        _f("resultado"), _f("accion_correctiva"), _f("indicador_desempeno"),
-    )),
+    # Legacy free text kept as history (D19): readable, never written; new indicators are
+    # quality objectives (``objetivos_calidad``) with their measurements.
+    Module("indicadores_auditoria",
+           "Audit indicators (legacy, read only: register new indicators as quality objectives, "
+           "objetivos_calidad)", Resource.AUDIT_INDICATORS, audit_indicators, (),
+           read_only=True,
+           read_only_note="Los indicadores nuevos se registran como objetivos de calidad."),
     # ``rol_ids`` replaces the roles held; ``user_id`` links at most one user account.
     Module("personas", "People", Resource.PEOPLE, people, (
         _f("nombre", required=True), _f("email"), _f("user_id", "integer"),

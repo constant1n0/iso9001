@@ -18,8 +18,8 @@ from app.services import audit
 
 JSON_REGISTERS = ('controles_operacionales', 'ejecuciones_control', 'condiciones_ambiente', 'comprobaciones_ambiente', 'infraestructura', 'mantenimientos_infraestructura', 'customer_orders', 'customer_order_revisions', 'product_releases', 'release_verifications', 'post_delivery_activities', 'customer_property', 'property_incidents', 'production_changes', 'production_orders', 'design_projects', 'design_stages', 'design_inputs', 'design_outputs',
                   'design_planned_controls', 'design_control_records', 'design_changes', "communication", "communication_log", "knowledge", "roles_responsabilidades", "recursos_capacitacion", "procesos",
-                  "indicadores_auditoria", "riesgos", "oportunidades", "acciones_riesgo",
-                  "proveedores", "evaluaciones_proveedor", "cuestiones_contexto",
+                  "riesgos", "oportunidades", "acciones_riesgo",
+                  "proveedores", "evaluaciones_proveedor", "verificaciones_proveedor", "cuestiones_contexto",
                   "alcances_sgc", "cambios_sgc", "tareas_cambio",
                   "equipos_medicion", "comprobaciones_equipo")
 
@@ -48,8 +48,9 @@ class EveryModuleTestCase(McpDbCase):
     async def test_every_module_creates_and_updates_with_audit_and_stamping(self) -> None:
         actor = mcp_actor(ADMIN)
         writable = {slug: module for slug, module in MODULES.items() if module.fields}
-        # documents are web only (DC-1); the audit log is a read-only module
-        self.assertEqual({"documentos", "registro_auditoria"}, MODULES.keys() - writable.keys())
+        # documents are web only (DC-1); the audit log and the legacy indicators are read-only
+        self.assertEqual({"documentos", "registro_auditoria", "indicadores_auditoria"},
+                         MODULES.keys() - writable.keys())
         for slug, module in writable.items():
             with self.subTest(module=slug):
                 if slug == 'leadership_evidence':

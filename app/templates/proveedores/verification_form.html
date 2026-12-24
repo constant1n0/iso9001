@@ -16,10 +16,11 @@
  -->
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, form_card %}
-{% set titulo = 'Editar el indicador de auditoría' if indicador else 'Nuevo indicador de auditoría' %}
-{% block title %}{{ titulo }}{% endblock %}
-{% block crumb %}Calidad · Indicadores de auditoría{% endblock %}
+{% set titulo = 'Editar la verificación' if verificacion else 'Nueva verificación' %}
+{% block title %}{{ titulo }} · {{ proveedor.nombre }}{% endblock %}
+{% block crumb %}Calidad · Proveedores{% endblock %}
 {% block content %}
-{{ page_header('Cláusula 9.1 · Indicadores de auditoría', titulo) }}
-{{ form_card(form, url_for('indicador_auditoria.show_indicator', indicator_id=indicador.id_auditoria) if indicador else url_for('indicador_auditoria.list_indicators'), 'Guardar cambios' if indicador else 'Crear') }}
+{{ page_header('Cláusula 8.4.2 d · ' ~ proveedor.nombre, titulo) }}
+<p class="muted">Anota qué producto o servicio suministrado se ha verificado, con qué método y con qué resultado. Si la verificación dio lugar a una no conformidad, cítala. La verificación no cambia el estado del proveedor, que decide un administrador.</p>
+{{ form_card(form, url_for('proveedor.show_provider', provider_id=proveedor.id), 'Guardar cambios' if verificacion else 'Registrar verificación') }}
 {% endblock %}

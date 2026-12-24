@@ -309,6 +309,10 @@ filter is used.
 Decisions PR1-PR3 and PR5 of `process-role-registers` (ISO 9001:2026 clauses
 4.4, 5.3 and 8.1).
 
+- **Derived supplier control (D17)**: `ProcesoOperacion.control_proveedor` is
+  no longer written; `process_operations.provider_ids(session, process_id)`
+  returns the providers that cite the process and the flag is true when it is
+  not empty. The web, the JSON schema and MCP all show that derived value.
 - **Processes** (`process_operations`, `ProcesoOperacion`): a unique name
   (`Conflict` on a duplicate), a type (`TipoProceso` by member name; blank
   means none), an owner (`responsable_id`, checked by
@@ -435,6 +439,21 @@ Decisions QO1-QO4 of `quality-objectives` (ISO 9001:2026 clause 6.2).
   `mediciones_objetivo` (no deletes); and the monthly report, which judges the
   active objectives with `summary` on the month's last day, or on today when
   earlier.
+
+## Improvements and legacy audit indicators
+
+- `improvements.propose(session, actor, column, source_id, today=)` creates the
+  improvement linked to a source record (nonconformity, finding, management
+  review action, opportunity or objective) with its description, origin,
+  `today` and, when the actor's user is linked to an active person, that
+  person as owner; `improvements.may_propose(actor, column, source)` says whether the source accepts
+  it (never a cancelled or discarded one).
+- `improvements.trend(session, actor)` groups the implemented improvements by
+  quarter and year (`trend_of` is the pure computation over rows): implemented,
+  effective, ineffective, pending review and the rate (effective over
+  reviewed). The management review exposes it as `mejoras.tendencia`.
+- `audit_indicators` is read-only (D19): `refuse_create` and `refuse_update` back
+  the web, JSON and MCP refusals, and ADMIN still deletes, with a reason. New indicators are quality objectives.
 
 ## Management reviews
 
@@ -594,6 +613,16 @@ Services never read the clock: adapters pass `today`.
   forms, the provider picker on nonconformities, the dashboard card, the
   approved-providers PDF (`/proveedores/pdf`); the MCP modules `proveedores`
   and `evaluaciones_proveedor` (no deletes and no decisions).
+- **D17, verifications and history**: `providers.verifications` is the
+  register of supply verifications (`VerificacionProveedor`, clause 8.4.2 d):
+  a date not after `today`, what was verified, a method, a result, who
+  verified and an optional nonconformity (`no_conformidad_id`, which
+  `nonconformities.REFERENCES` protects). ADMIN and AUDITOR write; ADMIN
+  deletes, with a reason; a provider with verifications is never deleted.
+  `providers.status_history` lists the immutable `HistorialEstadoProveedor`
+  rows that `approve`, `condition` and `block` append (date, decider, previous
+  and new state, reason); earlier decisions live only in the audit log. The
+  MCP module `verificaciones_proveedor` exposes the verifications.
 
 ## Organization context
 

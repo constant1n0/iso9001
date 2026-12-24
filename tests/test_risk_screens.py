@@ -473,7 +473,8 @@ class CsrfTestCase(RiskScreensBase):
         empty = self.opportunity()
         self.login(ADMIN)
         for page, expected in ((f"{RISKS}/{rid}", {f"{RISKS}/{rid}/acciones/{aid}/eliminar"}),
-                               (f"{OPPORTUNITIES}/{empty}", {f"{OPPORTUNITIES}/{empty}/eliminar"})):
+                               (f"{OPPORTUNITIES}/{empty}", {f"{OPPORTUNITIES}/{empty}/eliminar",
+                                                          f"/mejoras/proponer/oportunidad_id/{empty}"})):
             forms = _PostForms()
             forms.feed(self.html(page))
             actions = {form["action"]: form for form in forms.forms}

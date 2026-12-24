@@ -704,13 +704,15 @@ class CsrfTestCase(ScreensBase):
         audit_id = self.audit()
         finding_id, _ = self.finding(audit_id)
         self.login(ADMIN)
-        cases = ((f"{PROG}/{pid}", f"{PROG}/{pid}/eliminar", f"{PROG}/"),
+        cases = ((f"{PROG}/{pid}", f"{PROG}/{pid}/eliminar", f"{PROG}/", 1),
                  (self.detail(audit_id), self.finding_url(audit_id, finding_id, "eliminar"),
-                  self.detail(audit_id)))
-        for page, action, target in cases:
+                  self.detail(audit_id), 2))  # plus «Proponer mejora» on the finding
+        for page, action, target, count in cases:
             with self.subTest(page=page):
-                (form,) = self.forms(page)
-                self.assertEqual(action, form["action"])
+                found = self.forms(page)
+                self.assertEqual(count, len(found))
+                (form,) = (f for f in found if f["action"] == action)
+                self.assertTrue(all(f["fields"].get("csrf_token") for f in found))
                 self.assertTrue(form["fields"].get("csrf_token"))
                 self.assertEqual(400, self.client.post(action).status_code)
                 self.post(action, form["fields"], expect=target)

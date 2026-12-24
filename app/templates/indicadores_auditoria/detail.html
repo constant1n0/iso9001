@@ -20,13 +20,11 @@
 {% block crumb %}Calidad · Indicadores de auditoría{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 9.1 · Indicador de auditoría', indicador.area_auditoria) %}
-    {% if can('update', 'audit_indicators') %}
-    <a class="btn" href="{{ url_for('indicador_auditoria.edit_indicator', indicator_id=indicador.id_auditoria) }}">Editar</a>
-    {% endif %}
     {% if can('delete', 'audit_indicators') %}
     {{ delete_form(url_for('indicador_auditoria.delete_indicator', indicator_id=indicador.id_auditoria), '¿Eliminar el indicador de auditoría de «' ~ indicador.area_auditoria ~ '»?') }}
     {% endif %}
 {% endcall %}
+<p class="muted">Histórico de solo lectura: los indicadores nuevos se registran como <a href="{{ url_for('objetivo_calidad.list_objectives') }}">objetivos de calidad</a>.</p>
 
 <section class="grid grid--2" aria-label="Identificación y resultado">
     <article class="card">
