@@ -84,6 +84,21 @@
     {% else %}
     <p class="texto muted">Sin mediciones.</p>
     {% endif %}
+    <h3>Acciones planificadas</h3>
+    {% if acciones[objetivo.id] %}
+    <table class="mediciones">
+        <thead>
+            <tr><th>Qué se va a hacer</th><th>Responsable</th><th>Fecha límite</th><th>Estado</th><th>Resultado</th></tr>
+        </thead>
+        <tbody>
+            {% for accion in acciones[objetivo.id] %}
+            <tr><td>{{ accion.descripcion }}</td><td>{{ personas.get(accion.responsable_id, '—') }}</td><td>{{ accion.fecha_limite.strftime('%d/%m/%Y') }}{% if accion.id in acciones_vencidas %} · Vencida{% endif %}</td><td>{{ accion.estado.value }}</td><td>{{ accion.resultado or '—' }}{% if accion.fecha_completada %} ({{ accion.fecha_completada.strftime('%d/%m/%Y') }}){% endif %}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="texto muted">Sin acciones planificadas.</p>
+    {% endif %}
 </section>
 {% endfor %}
 {% endblock %}

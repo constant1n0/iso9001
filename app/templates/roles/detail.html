@@ -31,16 +31,33 @@
 <p>Alta dirección: {{ 'Sí' if rol.alta_direccion else 'No' }} · <a href="{{ url_for('leadership.top_management') }}">Ver alta dirección</a></p>
 
 <section class="grid grid--3" aria-label="Responsabilidades, autoridades y política de calidad">
-    {% for titulo, texto in [('Responsabilidades', rol.responsabilidades), ('Autoridades', rol.autoridades),
-                             ('Política de calidad', rol.descripcion_politica_calidad)] %}
+    {% for titulo, elementos, anterior in [('Responsabilidades', items.lista_responsabilidades, rol.responsabilidades), ('Autoridades', items.lista_autoridades, rol.autoridades)] %}
     <article class="card">
-        <header class="card__header">
-            <h2 class="card__title">{{ titulo }}</h2>
-            {% if loop.last %}<span class="badge{{ ' badge--ok' if rol.compromiso_calidad }}">Compromiso con la calidad: {{ 'Sí' if rol.compromiso_calidad else 'No' }}</span>{% endif %}
-        </header>
-        {% if texto %}<div class="card__body"><p class="card__text">{{ texto }}</p></div>{% else %}<p class="empty">Sin indicar.</p>{% endif %}
+        <header class="card__header"><h2 class="card__title">{{ titulo }}</h2></header>
+        {% if elementos %}<div class="card__body"><ul>{% for elemento in elementos %}<li>{{ elemento }}</li>{% endfor %}</ul></div>{% elif not anterior %}<p class="empty">Sin indicar.</p>{% endif %}
+        {% if anterior %}<div class="card__body"><p class="muted">Texto anterior</p><p class="card__text">{{ anterior }}</p></div>{% endif %}
     </article>
     {% endfor %}
+    <article class="card">
+        <header class="card__header">
+            <h2 class="card__title">Política de calidad</h2>
+            <span class="badge{{ ' badge--ok' if rol.compromiso_calidad }}">Compromiso con la calidad: {{ 'Sí' if rol.compromiso_calidad else 'No' }}</span>
+        </header>
+        {% if rol.descripcion_politica_calidad %}<div class="card__body"><p class="card__text">{{ rol.descripcion_politica_calidad }}</p></div>{% else %}<p class="empty">Sin indicar.</p>{% endif %}
+    </article>
+</section>
+
+<section class="grid grid--2" aria-label="Procesos de los que es responsable">
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="procesos">Procesos de los que es responsable</h2><span class="badge">{{ rol.procesos | length }}</span></header>
+        {% if rol.procesos %}
+        <ul class="list">
+            {% for proceso in rol.procesos %}
+            <li class="list__item"><a class="list__primary" href="{{ url_for('proceso.show_process', process_id=proceso.id_proceso) }}">{{ proceso.proceso }}</a></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="empty">Este rol no tiene procesos asignados.</p>{% endif %}
+    </article>
 </section>
 
 <section class="grid grid--2" aria-label="Línea de reporte y roles a su cargo">

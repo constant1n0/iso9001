@@ -1019,8 +1019,16 @@ rol. Para añadir un rol, pulse **+ Nuevo rol** y rellene:
 
 - **Nombre** (obligatorio y único: **Ya existe un rol con ese nombre.**);
 - **Reporta a**: el rol del que depende, o **— No reporta a ningún rol —**;
-- **Responsabilidades** y **Autoridades**;
+- **Responsabilidades** y **Autoridades**, como elementos, uno por línea
+  (hasta 500 caracteres cada uno);
+- **Procesos**: los procesos de los que el rol es responsable;
 - **Compromiso con la calidad** y **Política de calidad**.
+
+Cada rol cita los procesos de los que es responsable (la ficha del proceso
+lista los roles responsables; un proceso citado por un rol, o un rol con
+procesos, no se elimina). Las responsabilidades y las autoridades se escriben
+como elementos, uno por línea (hasta 500 caracteres cada uno). El texto libre
+escrito antes se muestra como «Texto anterior» y ya no se edita.
 
 **Reglas:**
 
@@ -2306,6 +2314,17 @@ En la página del objetivo, **+ Nueva medición** registra:
   no se puede eliminar (elimine antes sus mediciones, mientras esté activo).
   Su periodo debe seguir incluyéndolas.
 
+### Acciones del objetivo
+
+En la página del objetivo se planifican las acciones (qué se va a hacer,
+responsable, fecha límite, estado y resultado): una acción completada necesita
+su fecha de finalización (no futura) y su resultado; las vencidas llevan la
+etiqueta «Vencida» y aparecen en el PDF anual. Solo se añaden acciones a un
+objetivo activo, un objetivo con acciones no se elimina y eliminar una acción
+pide el motivo. El objetivo cita además la versión publicada de la política de
+calidad que apoya y los riesgos y oportunidades que aborda (un riesgo u
+oportunidad citado por un objetivo no se elimina).
+
 ### Cumplimiento y tendencia
 
 - Cada medición cumple la meta o no, y lo mismo el objetivo, según su última
@@ -2389,6 +2408,11 @@ Pulse **+ Nuevo cambio** y rellene:
 
 Un registro que da origen a un cambio no se puede eliminar; por ejemplo:
 **No se puede eliminar un riesgo al que se refieren cambios en el SGC.**
+
+Una vez implantado el cambio, cada documento afectado puede indicar la
+revisión que lo implanta (administradores y auditores). Cada cambio de la fecha
+prevista queda en un historial inmutable (fecha, persona, fecha anterior y
+nueva, motivo); con el cambio aprobado el motivo es obligatorio.
 
 ### Tareas del cambio
 

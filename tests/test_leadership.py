@@ -28,8 +28,8 @@ class LeadershipScreens(RegisterRoutesBase):
 
     def flag(self):
         response = self.client.post('/roles/1/editar', data={
-            'rol': 'Director', 'alta_direccion': 'y', 'responsabilidades': 'Lead',
-            'autoridades': 'Decide', 'compromiso_calidad': 'y'})
+            'rol': 'Director', 'alta_direccion': 'y', 'lista_responsabilidades': 'Lead',
+            'lista_autoridades': 'Decide', 'compromiso_calidad': 'y'})
         self.assertEqual(302, response.status_code)
 
     def create(self, **changes):
@@ -62,8 +62,11 @@ class LeadershipScreens(RegisterRoutesBase):
         self.flag()
         role = self.fetch(RolResponsabilidad, 1)
         self.assertTrue(role.alta_direccion)
-        self.assertEqual(('Director', 'Lead', 'Decide', True),
-                         (role.rol, role.responsabilidades, role.autoridades, role.compromiso_calidad))
+        with self.app.app_context():
+            items = roles_responsibilities.items_of(db.session, 1)
+        self.assertEqual(('Director', ['Lead'], ['Decide'], True),
+                         (role.rol, items['lista_responsabilidades'], items['lista_autoridades'],
+                          role.compromiso_calidad))
         self.assertEqual(302, self.client.post('/roles/1/editar', data={'rol': 'Renamed'}).status_code)
         self.assertFalse(self.fetch(RolResponsabilidad, 1).alta_direccion)
 
@@ -277,14 +280,14 @@ class LeadershipMcp(McpDbCase):
 
     async def test_roles_mcp_flag_and_previous_fields(self):
         result = await self.call(mcp_actor(), 'qms_create', {'module': 'roles_responsabilidades',
-            'data': {'rol': 'Director', 'responsabilidades': 'Lead'}})
+            'data': {'rol': 'Director', 'lista_responsabilidades': ['Lead']}})
         self.assertFalse(result.is_error)
         self.assertIs(False, result.structured_content.get('alta_direccion'))
         changed = await self.call(mcp_actor(), 'qms_update', {'module': 'roles_responsabilidades',
-            'id': 1, 'data': {'alta_direccion': True, 'autoridades': 'Decide'}})
+            'id': 1, 'data': {'alta_direccion': True, 'lista_autoridades': ['Decide']}})
         self.assertFalse(changed.is_error)
-        self.assertEqual(('Director', 'Lead', 'Decide', True), tuple(changed.structured_content[k]
-            for k in ('rol', 'responsabilidades', 'autoridades', 'alta_direccion')))
+        self.assertEqual(('Director', ['Lead'], ['Decide'], True), tuple(changed.structured_content[k]
+            for k in ('rol', 'lista_responsabilidades', 'lista_autoridades', 'alta_direccion')))
 
     async def test_mcp_create_list_immutability_permissions_and_unknown_filters(self):
         await self.prepare()

@@ -28,7 +28,7 @@
     {{ action_form(url_for('objetivo_calidad.change_state', objective_id=objetivo.id, estado=estado), etiqueta, aviso) }}
     {% endfor %}
     {% endif %}
-    {% if not mediciones and can('delete', 'quality_objectives') %}
+    {% if not mediciones and not acciones and can('delete', 'quality_objectives') %}
     {{ delete_form(url_for('objetivo_calidad.delete_objective', objective_id=objetivo.id), '¿Eliminar el objetivo «' ~ objetivo.titulo ~ '»?') }}
     {% endif %}
 {% endcall %}
@@ -66,6 +66,72 @@
         {% if texto %}<div class="card__body"><p class="card__text">{{ texto }}</p></div>{% else %}<p class="empty">Sin indicar.</p>{% endif %}
     </article>
     {% endfor %}
+</section>
+
+<section class="grid grid--2" aria-label="Política, riesgos y oportunidades">
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="politica">Política de calidad que apoya</h2></header>
+        {% if politica %}<ul class="list"><li class="list__item"><a class="list__primary" href="{{ url_for('document.view_document', document_id=politica.document_id) }}">{{ politica.document.code }} · {{ politica.document.title }}</a><span class="list__secondary">Revisión {{ politica.numero }} · {{ politica.estado.value }}</span></li></ul>{% else %}<p class="empty">No cita ninguna versión de la política.</p>{% endif %}
+    </article>
+    {% if riesgos is not none %}
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="riesgos">Riesgos y oportunidades que aborda</h2><span class="badge">{{ riesgos | length + oportunidades | length }}</span></header>
+        {% if riesgos or oportunidades %}
+        <ul class="list">
+            {% for riesgo in riesgos %}<li class="list__item"><a class="list__primary" href="{{ url_for('riesgo.show_record', record_id=riesgo.id) }}">{{ riesgo.titulo }}</a><span class="list__secondary">Riesgo</span></li>{% endfor %}
+            {% for oportunidad in oportunidades %}<li class="list__item"><a class="list__primary" href="{{ url_for('oportunidad.show_record', record_id=oportunidad.id) }}">{{ oportunidad.titulo }}</a><span class="list__secondary">Oportunidad</span></li>{% endfor %}
+        </ul>
+        {% else %}<p class="empty">No cita ningún riesgo ni oportunidad.</p>{% endif %}
+    </article>
+    {% endif %}
+</section>
+
+<section aria-labelledby="acciones">
+    <div class="section-header">
+        <h2 id="acciones">Acciones planificadas</h2>
+        {% if activo and can('create', 'quality_objectives') %}
+        <a class="btn btn--primary btn--sm" href="{{ url_for('objetivo_calidad.new_action', objective_id=objetivo.id) }}">+ Nueva acción</a>
+        {% endif %}
+    </div>
+    {% if acciones %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Qué se va a hacer</th>
+                    <th scope="col">Responsable</th>
+                    <th scope="col">Fecha límite</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Resultado</th>
+                    <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for accion in acciones %}
+                <tr id="accion-{{ accion.id }}">
+                    <td>{{ accion.descripcion }}</td>
+                    <td>{{ personas.get(accion.responsable_id, '—') }}</td>
+                    <td class="date">{{ accion.fecha_limite.strftime('%d/%m/%Y') }}{% if accion.id in vencidas %} <span class="badge badge--warn">Vencida</span>{% endif %}</td>
+                    <td>{{ accion.estado.value }}</td>
+                    <td>{{ accion.resultado or '—' }}{% if accion.fecha_completada %} <span class="muted">({{ accion.fecha_completada.strftime('%d/%m/%Y') }})</span>{% endif %}</td>
+                    <td>
+                        <div class="table__actions">
+                            {% if can('update', 'quality_objectives') %}
+                            <a class="btn btn--sm" href="{{ url_for('objetivo_calidad.edit_action', objective_id=objetivo.id, action_id=accion.id) }}">Editar</a>
+                            {% endif %}
+                            {% if can('delete', 'quality_objectives') %}
+                            {{ delete_form(url_for('objetivo_calidad.delete_action', objective_id=objetivo.id, action_id=accion.id), '¿Eliminar la acción «' ~ (accion.descripcion | truncate(60)) ~ '»?') }}
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        {{ empty_state('Sin acciones planificadas todavía.') }}
+    {% endif %}
 </section>
 
 <section aria-labelledby="mediciones">

@@ -321,11 +321,13 @@ class RoleLineTestCase(Helpers, ServiceBase):
     def test_a_role_records_its_responsibilities_authorities_and_reporting_line(self) -> None:
         direccion = self.role()
         created = rr().create(db.session, CLI, {
-            "rol": "Responsable de calidad", "responsabilidades": "Mantener el SGC",
-            "autoridades": "Detener envíos no conformes", "reporta_a_id": direccion})
+            "rol": "Responsable de calidad", "lista_responsabilidades": ["Mantener el SGC"],
+            "lista_autoridades": ["Detener envíos no conformes"], "reporta_a_id": direccion})
         db.session.commit()
-        self.assertEqual(("Mantener el SGC", "Detener envíos no conformes", direccion),
-                         (created.responsabilidades, created.autoridades, created.reporta_a_id))
+        self.assertEqual(direccion, created.reporta_a_id)
+        self.assertEqual({"lista_responsabilidades": ["Mantener el SGC"],
+                          "lista_autoridades": ["Detener envíos no conformes"]},
+                         rr().items_of(db.session, created.id_rol))
         self.assertEqual(direccion, self.rows("roles_responsabilidades")[-1].after["reporta_a_id"])
         self.assertIsNone(rr().update(db.session, CLI, created.id_rol,
                                       {"reporta_a_id": None}).reporta_a_id)
@@ -536,12 +538,13 @@ class McpTestCase(McpDbCase):
         self.assertEqual([], cleared.structured_content["relacionados"])
         direccion = self.seed("roles_responsabilidades", rol="Dirección")
         calidad = await self.call(who, "qms_create", {"module": "roles_responsabilidades", "data": {
-            "rol": "Calidad", "responsabilidades": "Mantener el SGC",
-            "autoridades": "Detener envíos", "reporta_a_id": direccion}})
+            "rol": "Calidad", "lista_responsabilidades": ["Mantener el SGC"],
+            "lista_autoridades": ["Detener envíos"], "reporta_a_id": direccion}})
         self.assertFalse(calidad.is_error, calidad.content)
         role = calidad.structured_content
-        self.assertEqual((direccion, "Mantener el SGC", "Detener envíos"),
-                         (role["reporta_a_id"], role["responsabilidades"], role["autoridades"]))
+        self.assertEqual((direccion, ["Mantener el SGC"], ["Detener envíos"]),
+                         (role["reporta_a_id"], role["lista_responsabilidades"],
+                          role["lista_autoridades"]))
         cycle = await self.call(who, "qms_update", {"module": "roles_responsabilidades",
                                                     "id": direccion,
                                                     "data": {"reporta_a_id": role["id"]}})
@@ -558,9 +561,9 @@ class McpTestCase(McpDbCase):
         self.assertEqual({"tipo", "responsable_id"},
                          {f["name"] for f in described["procesos"]["filters"]})
         roles = {f["name"]: f for f in described["roles_responsabilidades"]["fields"]}
-        self.assertEqual(("integer", "string", "string"),
-                         (roles["reporta_a_id"]["type"], roles["responsabilidades"]["type"],
-                          roles["autoridades"]["type"]))
+        self.assertEqual(("integer", "string_list", "string_list"),
+                         (roles["reporta_a_id"]["type"], roles["lista_responsabilidades"]["type"],
+                          roles["lista_autoridades"]["type"]))
 
 
 class JsonRoundTripTestCase(RegisterRoutesBase):
@@ -612,10 +615,30 @@ class JsonRoundTripTestCase(RegisterRoutesBase):
         self.assertEqual((None, None, None), tuple(top[key] for key in (
             "reporta_a_id", "responsabilidades", "autoridades")))
         payload = {"rol": "Calidad", "reporta_a_id": top["id_rol"],
-                   "responsabilidades": "Mantener el SGC", "autoridades": "Detener envíos"}
+                   "lista_responsabilidades": ["Mantener el SGC"],
+                   "lista_autoridades": ["Detener envíos"]}
         created = self._post(self.ROLES, payload)
-        self.assertEqual(payload, {key: created[key] for key in payload})
+        self.assertEqual({"rol": "Calidad", "reporta_a_id": top["id_rol"]},
+                         {key: created[key] for key in ("rol", "reporta_a_id")})
         self.assertEqual(created, self._listed(self.ROLES, "id_rol")[created["id_rol"]])
+        with self.app.app_context():
+            self.assertEqual({"lista_responsabilidades": ["Mantener el SGC"],
+                              "lista_autoridades": ["Detener envíos"]},
+                             rr().items_of(db.session, created["id_rol"]))
+            # legacy free text: set straight in the table, read-only
+            db.session.execute(RolResponsabilidad.__table__.update().where(
+                RolResponsabilidad.id_rol == created["id_rol"]).values(
+                    responsabilidades="Mantener el SGC", autoridades="Detener envíos"))
+            db.session.commit()
+        url = f"{self.ROLES}{created['id_rol']}"
+        legacy = self._listed(self.ROLES, "id_rol")[created["id_rol"]]
+        self.assertEqual(("Mantener el SGC", "Detener envíos"),
+                         (legacy["responsabilidades"], legacy["autoridades"]))
+        unchanged = self.client.put(url, json={"responsabilidades": "Mantener el SGC"})
+        self.assertEqual(200, unchanged.status_code, unchanged.get_json())
+        refused = self.client.put(url, json={"autoridades": "Otra cosa"})
+        self.assertEqual((422, rr().LEGACY_TEXT), (refused.status_code, refused.get_json()["error"]))
+        self.assertEqual(legacy, self._listed(self.ROLES, "id_rol")[created["id_rol"]])
         cycle = self.client.put(f"{self.ROLES}{top['id_rol']}",
                                 json={"reporta_a_id": created["id_rol"]})
         self.assertEqual((422, rr().REPORTING_CYCLE), (cycle.status_code, cycle.get_json()["error"]))

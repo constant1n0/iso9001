@@ -165,6 +165,44 @@ class StakeholderRequirement(RecordMetadataMixin, db.Model):
     how_addressed = db.Column(db.Text, nullable=False)
 
 
+# The processes a role is responsible for (decision D12 of ``quality-hardening``) and the
+# responsibilities and authorities of a role as ordered items (``tipo`` tells the two lists
+# apart). Plain tables, not audited themselves: the audit rows of a role carry ``procesos``,
+# ``lista_responsabilidades`` and ``lista_autoridades`` when they change. The links are
+# ``ON DELETE RESTRICT`` (a process a role cites cannot be deleted); the items go with their role.
+rol_procesos = db.Table(
+    'rol_procesos',
+    db.Column('rol_id', db.Integer, nullable=False),
+    db.Column('proceso_id', db.Integer, nullable=False),
+    db.PrimaryKeyConstraint('rol_id', 'proceso_id', name='pk_rol_procesos'),
+    db.ForeignKeyConstraint(
+        ['rol_id'], ['roles_responsabilidades.id_rol'],
+        name='fk_rol_procesos_rol_id_roles_responsabilidades', ondelete='RESTRICT',
+    ),
+    db.ForeignKeyConstraint(
+        ['proceso_id'], ['procesos_operacion.id_proceso'],
+        name='fk_rol_procesos_proceso_id_procesos_operacion', ondelete='RESTRICT',
+    ),
+    db.Index('ix_rol_procesos_proceso_id', 'proceso_id'),
+)
+
+rol_elementos = db.Table(
+    'rol_elementos',
+    db.Column('rol_id', db.Integer, nullable=False),
+    db.Column('tipo', db.String(15), nullable=False),
+    db.Column('posicion', db.Integer, nullable=False),
+    db.Column('texto', db.String(500), nullable=False),
+    db.PrimaryKeyConstraint('rol_id', 'tipo', 'posicion', name='pk_rol_elementos'),
+    db.ForeignKeyConstraint(
+        ['rol_id'], ['roles_responsabilidades.id_rol'],
+        name='fk_rol_elementos_rol_id_roles_responsabilidades', ondelete='CASCADE',
+    ),
+    db.CheckConstraint("tipo IN ('responsabilidad', 'autoridad')", name='ck_rol_elementos_tipo'),
+    db.CheckConstraint('posicion >= 1', name='ck_rol_elementos_posicion'),
+    db.CheckConstraint('length(trim(texto)) > 0', name='ck_rol_elementos_texto'),
+)
+
+
 class RolResponsabilidad(RecordMetadataMixin, db.Model):
     """A QMS role, its responsibilities and its authorities (ISO 9001 clause 5.3).
 
@@ -190,9 +228,20 @@ class RolResponsabilidad(RecordMetadataMixin, db.Model):
     compromiso_calidad = db.Column(db.Boolean, default=False)
     alta_direccion = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     descripcion_politica_calidad = db.Column(db.Text)
+    # The old free text, kept read-only on the screens; the items (``rol_elementos``) replace it.
     responsabilidades = db.Column(db.Text)
     autoridades = db.Column(db.Text)
     reporta_a_id = db.Column(db.Integer, nullable=True)
+
+    # Loaded on demand: most readers of roles (the competence matrix, the pickers) never need it.
+    procesos = db.relationship(
+        'ProcesoOperacion', secondary=rol_procesos, order_by='ProcesoOperacion.proceso',
+    )
+
+    @property
+    def proceso_ids(self) -> list[int]:
+        """Ids of the processes the role is responsible for, ascending."""
+        return sorted(process.id_proceso for process in self.procesos)
 
 # Modelo para Recursos y Capacitación del personal
 class RecursoCapacitacion(RecordMetadataMixin, db.Model):
@@ -1368,6 +1417,43 @@ class EstadoObjetivo(enum.Enum):
     cancelado = 'Cancelado'
 
 
+# What a quality objective addresses (6.2.1 and 6.1, decision D13 of ``quality-hardening``): the
+# risks and the opportunities it answers. Plain tables like ``nc_riesgos``: the audit rows of an
+# objective carry ``riesgos`` and ``oportunidades`` when they change. Every key is ``ON DELETE
+# RESTRICT``: a risk or an opportunity an objective cites cannot be deleted.
+objetivo_riesgos = db.Table(
+    'objetivo_riesgos',
+    db.Column('objetivo_id', db.Integer, nullable=False),
+    db.Column('riesgo_id', db.Integer, nullable=False),
+    db.PrimaryKeyConstraint('objetivo_id', 'riesgo_id', name='pk_objetivo_riesgos'),
+    db.ForeignKeyConstraint(
+        ['objetivo_id'], ['objetivos_calidad.id'],
+        name='fk_objetivo_riesgos_objetivo_id_objetivos_calidad', ondelete='RESTRICT',
+    ),
+    db.ForeignKeyConstraint(
+        ['riesgo_id'], ['riesgos.id'],
+        name='fk_objetivo_riesgos_riesgo_id_riesgos', ondelete='RESTRICT',
+    ),
+    db.Index('ix_objetivo_riesgos_riesgo_id', 'riesgo_id'),
+)
+
+objetivo_oportunidades = db.Table(
+    'objetivo_oportunidades',
+    db.Column('objetivo_id', db.Integer, nullable=False),
+    db.Column('oportunidad_id', db.Integer, nullable=False),
+    db.PrimaryKeyConstraint('objetivo_id', 'oportunidad_id', name='pk_objetivo_oportunidades'),
+    db.ForeignKeyConstraint(
+        ['objetivo_id'], ['objetivos_calidad.id'],
+        name='fk_objetivo_oportunidades_objetivo_id_objetivos_calidad', ondelete='RESTRICT',
+    ),
+    db.ForeignKeyConstraint(
+        ['oportunidad_id'], ['oportunidades.id'],
+        name='fk_objetivo_oportunidades_oportunidad_id_oportunidades', ondelete='RESTRICT',
+    ),
+    db.Index('ix_objetivo_oportunidades_oportunidad_id', 'oportunidad_id'),
+)
+
+
 class ObjetivoCalidad(RecordMetadataMixin, db.Model):
     """A measurable quality objective (ISO 9001 clause 6.2, decision QO1 of ``quality-objectives``).
 
@@ -1389,8 +1475,14 @@ class ObjetivoCalidad(RecordMetadataMixin, db.Model):
             ['responsable_id'], ['personas.id'],
             name='fk_objetivos_calidad_responsable_id_personas', ondelete='RESTRICT',
         ),
+        db.ForeignKeyConstraint(
+            ['politica_revision_id'], ['document_revisions.id'],
+            name='fk_objetivos_calidad_politica_revision_id_document_revisions',
+            ondelete='RESTRICT',
+        ),
         db.Index('ix_objetivos_calidad_proceso_id', 'proceso_id'),
         db.Index('ix_objetivos_calidad_responsable_id', 'responsable_id'),
+        db.Index('ix_objetivos_calidad_politica_revision_id', 'politica_revision_id'),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -1417,9 +1509,83 @@ class ObjetivoCalidad(RecordMetadataMixin, db.Model):
         default=EstadoObjetivo.activo,
         server_default=EstadoObjetivo.activo.name,
     )
+    # The published revision of the quality policy (a ``POLITICA_CALIDAD`` document) the
+    # objective supports (5.2 and 6.2.1 a); optional.
+    politica_revision_id = db.Column(db.Integer, nullable=True)
+
+    politica_revision = db.relationship('DocumentRevision')
+    riesgos = db.relationship('Riesgo', secondary=objetivo_riesgos, order_by='Riesgo.id',
+                              lazy='selectin')
+    oportunidades = db.relationship('Oportunidad', secondary=objetivo_oportunidades,
+                                    order_by='Oportunidad.id', lazy='selectin')
+
+    @property
+    def riesgo_ids(self) -> list[int]:
+        """Ids of the risks the objective addresses, ascending."""
+        return sorted(risk.id for risk in self.riesgos)
+
+    @property
+    def oportunidad_ids(self) -> list[int]:
+        """Ids of the opportunities the objective addresses, ascending."""
+        return sorted(opportunity.id for opportunity in self.oportunidades)
 
     def __repr__(self):
         return f'<ObjetivoCalidad {self.id} {self.titulo}>'
+
+
+class EstadoAccionObjetivo(enum.Enum):
+    """Where a planned action of a quality objective stands (decision D13)."""
+
+    pendiente = 'Pendiente'
+    en_curso = 'En curso'
+    completada = 'Completada'
+    cancelada = 'Cancelada'
+
+
+_OBJECTIVE_ACTION_DONE = (
+    "(estado = 'completada' AND fecha_completada IS NOT NULL AND resultado IS NOT NULL "
+    "AND length(trim(resultado)) > 0) OR (estado <> 'completada' AND fecha_completada IS NULL)"
+)
+
+
+class AccionObjetivo(RecordMetadataMixin, db.Model):
+    """A planned action of a quality objective: what will be done, who, by when (6.2.2 a-d).
+
+    An owner, a deadline and its follow-up; a completed action records when and its result.
+    The objective cannot be deleted while it has actions (``ON DELETE RESTRICT``).
+    """
+
+    __tablename__ = 'acciones_objetivo'
+    __table_args__ = (
+        db.CheckConstraint(_OBJECTIVE_ACTION_DONE, name='ck_acciones_objetivo_completada'),
+        db.ForeignKeyConstraint(
+            ['objetivo_id'], ['objetivos_calidad.id'],
+            name='fk_acciones_objetivo_objetivo_id_objetivos_calidad', ondelete='RESTRICT',
+        ),
+        db.ForeignKeyConstraint(
+            ['responsable_id'], ['personas.id'],
+            name='fk_acciones_objetivo_responsable_id_personas', ondelete='RESTRICT',
+        ),
+        db.Index('ix_acciones_objetivo_objetivo_id', 'objetivo_id'),
+        db.Index('ix_acciones_objetivo_responsable_id', 'responsable_id'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    objetivo_id = db.Column(db.Integer, nullable=False)
+    descripcion = db.Column(db.Text, nullable=False)
+    responsable_id = db.Column(db.Integer, nullable=False)
+    fecha_limite = db.Column(db.Date, nullable=False)
+    estado = db.Column(
+        text_enum(EstadoAccionObjetivo, 'ck_acciones_objetivo_estado'),
+        nullable=False,
+        default=EstadoAccionObjetivo.pendiente,
+        server_default=EstadoAccionObjetivo.pendiente.name,
+    )
+    fecha_completada = db.Column(db.Date)
+    resultado = db.Column(db.Text)
+
+    def __repr__(self):
+        return f'<AccionObjetivo {self.id} {self.estado.name if self.estado else None}>'
 
 
 class MedicionObjetivo(RecordMetadataMixin, db.Model):
@@ -3700,10 +3866,14 @@ cambio_procesos = db.Table(
     db.Index('ix_cambio_procesos_proceso_id', 'proceso_id'),
 )
 
+# ``revision_id`` is the revision of the document that implements the change (decision D14 of
+# ``quality-hardening``): optional, set once the change is implemented, and a revision of that
+# document (the service checks it). ``ON DELETE RESTRICT`` like the other keys.
 cambio_documentos = db.Table(
     'cambio_documentos',
     db.Column('cambio_id', db.Integer, nullable=False),
     db.Column('documento_id', db.Integer, nullable=False),
+    db.Column('revision_id', db.Integer, nullable=True),
     db.PrimaryKeyConstraint('cambio_id', 'documento_id', name='pk_cambio_documentos'),
     db.ForeignKeyConstraint(
         ['cambio_id'], ['cambios_sgc.id'],
@@ -3713,7 +3883,12 @@ cambio_documentos = db.Table(
         ['documento_id'], ['documents.id'],
         name='fk_cambio_documentos_documento_id_documents', ondelete='RESTRICT',
     ),
+    db.ForeignKeyConstraint(
+        ['revision_id'], ['document_revisions.id'],
+        name='fk_cambio_documentos_revision_id_document_revisions', ondelete='RESTRICT',
+    ),
     db.Index('ix_cambio_documentos_documento_id', 'documento_id'),
+    db.Index('ix_cambio_documentos_revision_id', 'revision_id'),
 )
 
 
@@ -3868,6 +4043,49 @@ class CambioSGC(RecordMetadataMixin, db.Model):
 
     def __repr__(self):
         return f'<CambioSGC {self.id} {self.titulo}>'
+
+
+class HistorialFechaPrevista(RecordMetadataMixin, db.Model):
+    """One change of the planned implementation date of a QMS change (6.3, decision D14).
+
+    Written by ``services.qms_changes`` whenever ``fecha_prevista`` changes after the change was
+    proposed, with the day, the acting person (when the user is linked to one; ``autor`` is the
+    actor's label anyway), the previous and the new value and the reason (required once the
+    change is approved). Never changed; it goes only with its change, which is deleted only
+    while proposed.
+    """
+
+    __tablename__ = 'historial_fecha_prevista'
+    __table_args__ = (
+        db.ForeignKeyConstraint(
+            ['cambio_id'], ['cambios_sgc.id'],
+            name='fk_historial_fecha_prevista_cambio_id_cambios_sgc', ondelete='RESTRICT',
+        ),
+        db.ForeignKeyConstraint(
+            ['persona_id'], ['personas.id'],
+            name='fk_historial_fecha_prevista_persona_id_personas', ondelete='RESTRICT',
+        ),
+        db.Index('ix_historial_fecha_prevista_cambio_id', 'cambio_id'),
+        db.Index('ix_historial_fecha_prevista_persona_id', 'persona_id'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    cambio_id = db.Column(db.Integer, nullable=False)
+    fecha = db.Column(db.Date, nullable=False)
+    persona_id = db.Column(db.Integer, nullable=True)
+    autor = db.Column(db.String(150), nullable=False)
+    fecha_anterior = db.Column(db.Date)
+    fecha_nueva = db.Column(db.Date)
+    motivo = db.Column(db.Text)
+
+    def __repr__(self):
+        return f'<HistorialFechaPrevista {self.cambio_id} {self.fecha}>'
+
+
+@event.listens_for(HistorialFechaPrevista, 'before_update')
+@event.listens_for(HistorialFechaPrevista, 'before_delete')
+def _planned_date_history_is_immutable(mapper, connection, target):
+    raise ValueError('El historial de la fecha prevista no se modifica ni se elimina.')
 
 
 class TareaCambio(RecordMetadataMixin, db.Model):

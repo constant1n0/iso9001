@@ -104,6 +104,9 @@ SEEDS = {
                           "frecuencia": "mensual"},
     # Cites the objective above (id 1), on a past date inside its period.
     "mediciones_objetivo": {"objetivo_id": 1, "fecha": "2026-01-31", "valor": 92.5},
+    # Cites the objective and the person seeded above (both id 1).
+    "acciones_objetivo": {"objetivo_id": 1, "descripcion": "Contratar un repartidor",
+                          "responsable_id": 1, "fecha_limite": "2026-12-31"},
     "revisiones_direccion": {"fecha": "2026-10-01", "periodo_desde": "2026-01-01",
                              "periodo_hasta": "2026-09-30"},
     # Cites the review and the person seeded above (both id 1).
@@ -325,7 +328,8 @@ class McpDbCase(unittest.IsolatedAsyncioTestCase):
             self.seed("cambios_sgc")
         if slug == "acciones_riesgo" and db.session.get(Riesgo, 1) is None:
             self.seed("riesgos")
-        if slug == "mediciones_objetivo" and db.session.get(ObjetivoCalidad, 1) is None:
+        if slug in ("mediciones_objetivo", "acciones_objetivo") and db.session.get(
+                ObjetivoCalidad, 1) is None:
             self.seed("objetivos_calidad")
         if slug == "acciones_revision" and db.session.get(RevisionDireccion, 1) is None:
             self.seed("revisiones_direccion")

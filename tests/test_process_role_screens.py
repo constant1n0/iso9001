@@ -38,7 +38,8 @@ PROCESS_FORM = {
 }
 ROLE_FORM = {
     "rol": "Responsable de calidad", "reporta_a_id": "",
-    "responsabilidades": "Mantener el SGC", "autoridades": "Detener envíos no conformes",
+    "lista_responsabilidades": "Mantener el SGC",
+    "lista_autoridades": "Detener envíos no conformes",
     "compromiso_calidad": "y", "descripcion_politica_calidad": "Difunde la política",
 }
 
@@ -311,7 +312,7 @@ class RoleFlowTestCase(RegisterScreensBase):
         picker = self.select(self.html(f"{ROLES}/{direccion}/editar"), "reporta_a_id")
         self.assertNotIn(f'value="{direccion}"', picker)
         self.assertIn(f'<option value="{tecnico}">Técnico</option>', picker)
-        data = ROLE_FORM | {"rol": "Dirección", "responsabilidades": "Fijar la estrategia"}
+        data = ROLE_FORM | {"rol": "Dirección", "lista_responsabilidades": "Fijar la estrategia"}
         html = self.rerendered(f"{ROLES}/{direccion}/editar",
                                data | {"reporta_a_id": str(tecnico)})
         self.assertIn(roles.REPORTING_CYCLE, html)
@@ -319,6 +320,8 @@ class RoleFlowTestCase(RegisterScreensBase):
         self.assertIn(f'<option selected value="{tecnico}">Técnico</option>', html)
         stored = self.load(RolResponsabilidad, direccion)
         self.assertEqual((None, None), (stored.reporta_a_id, stored.responsabilidades))
+        with self.app.app_context():
+            self.assertEqual([], roles.items_of(db.session, direccion)["lista_responsabilidades"])
         html = self.rerendered(f"{ROLES}/{direccion}/editar",
                                data | {"reporta_a_id": str(direccion)})
         self.assertIn("field--invalid", html)  # no browser offers the role itself

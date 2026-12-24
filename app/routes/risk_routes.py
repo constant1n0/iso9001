@@ -76,7 +76,7 @@ from ..models import (
     NivelRiesgo, OrigenRiesgo, PrioridadOportunidad, ProcesoOperacion, nivel,
 )
 from ..services import (context_issues, crud, nonconformities, people, process_operations,
-                        stakeholders)
+                        quality_objectives, stakeholders)
 from ..services import risks as ro
 from ..services.actor import Actor
 from ..services.errors import NotFound
@@ -334,6 +334,14 @@ def _citing_nonconformities(actor: Actor, kind: Kind, record_id: int) -> list | 
     return citing(db.session, actor, record_id)
 
 
+def _citing_objectives(actor: Actor, kind: Kind, record_id: int) -> list | None:
+    """The quality objectives that address the record (6.2); ``None`` without their read grant."""
+    if not can('read', 'quality_objectives'):
+        return None
+    citing = quality_objectives.citing_risk if kind is RISKS else quality_objectives.citing_opportunity
+    return citing(db.session, actor, record_id)
+
+
 def _show(kind: Kind, record_id: int) -> ResponseReturnValue:
     """A record's page: its fields, levels and actions."""
     actor = current_actor()
@@ -355,6 +363,7 @@ def _show(kind: Kind, record_id: int) -> ResponseReturnValue:
             registro.responsable_id, *(a.responsable_id for a in acciones))),
         cambios=citing_changes(actor, 'riesgo' if kind is RISKS else 'oportunidad', record_id),
         citantes=_citing_nonconformities(actor, kind, record_id),
+        objetivos=_citing_objectives(actor, kind, record_id),
         borrado_bloqueado=ro.deletion_blocked(db.session, actor, kind.register, record_id),
     )
 

@@ -47,7 +47,8 @@ Risks and opportunities:
   to the QMS names as its origin (``RISK_CITED_BY_CHANGES``,
   ``OPPORTUNITY_CITED_BY_CHANGES``, CP1 of ``change-planning``), nor one that a
   nonconformity cites (``RISK_CITED_BY_NONCONFORMITIES``,
-  ``OPPORTUNITY_CITED_BY_NONCONFORMITIES``, 10.2).
+  ``OPPORTUNITY_CITED_BY_NONCONFORMITIES``, 10.2) or a quality objective addresses
+  (``RISK_CITED_BY_OBJECTIVES``, ``OPPORTUNITY_CITED_BY_OBJECTIVES``, 6.2).
 - Both filter by ``cuestion_id`` too. The screens (RO-3) also filter by
   ``abierto``, risks by one cell of the heat map (``probabilidad`` and
   ``impacto``, each alone too) and by ``alto_sin_accion``, the open high or
@@ -83,7 +84,8 @@ from ..models import (
     ESCALA_MAX, ESCALA_MIN, AccionRiesgo, CambioSGC, CuestionContexto, DecisionOportunidad,
     EficaciaAccion, EstadoAccionRiesgo, EstadoCuestion, EstadoOportunidad, EstadoRiesgo,
     NivelRiesgo, Oportunidad, OrigenRiesgo, ParteInteresada, PrioridadOportunidad,
-    ProcesoOperacion, Riesgo, TratamientoRiesgo, nc_oportunidades, nc_riesgos, nivel, prioridad,
+    ProcesoOperacion, Riesgo, TratamientoRiesgo, nc_oportunidades, nc_riesgos, nivel, objetivo_oportunidades,
+    objetivo_riesgos, prioridad,
 )
 from . import crud, fields, people, policy
 from .actor import Actor
@@ -120,6 +122,10 @@ RISK_CITED_BY_NONCONFORMITIES = (
     "No se puede eliminar un riesgo que citan no conformidades: quita antes esa cita.")
 OPPORTUNITY_CITED_BY_NONCONFORMITIES = (
     "No se puede eliminar una oportunidad que citan no conformidades: quita antes esa cita.")
+RISK_CITED_BY_OBJECTIVES = (
+    "No se puede eliminar un riesgo que citan objetivos de calidad: quita antes esa cita.")
+OPPORTUNITY_CITED_BY_OBJECTIVES = (
+    "No se puede eliminar una oportunidad que citan objetivos de calidad: quita antes esa cita.")
 DELETE_CONFLICT = (
     "No se ha podido eliminar el registro porque sus datos han cambiado entretanto; "
     "vuelve a intentarlo.")
@@ -307,18 +313,32 @@ def _link_key(model: type) -> str:
     return name
 
 
+def _objective_table(model: type) -> Any:
+    """The table through which quality objectives cite ``model`` (6.2)."""
+    return objetivo_riesgos if model is Riesgo else objetivo_oportunidades
+
+
+def _objective_key(model: type) -> str:
+    """Name of the foreign key of that table to ``model``'s table."""
+    (name,) = {fk.constraint.name for fk in _objective_table(model).foreign_keys
+               if fk.column.table is model.__table__}
+    return name
+
+
 # -- risks and opportunities -----------------------------------------------------------
 
 
 def _writes(spec: crud.Spec, has_actions: str, cited_by_changes: str,
-            cited_by_nonconformities: str) -> tuple[Callable, Callable, Callable]:
+            cited_by_nonconformities: str,
+            cited_by_objectives: str) -> tuple[Callable, Callable, Callable]:
     """``create``, ``update`` and ``delete`` of the risks' or the opportunities' register."""
     model = spec.model
     # The message for each foreign key whose violation means "still has actions"
     # or "still cited by a change".
     refusals = {_foreign_key(AccionRiesgo, model): has_actions,
                 _foreign_key(CambioSGC, model): cited_by_changes,
-                _link_key(model): cited_by_nonconformities}
+                _link_key(model): cited_by_nonconformities,
+                _objective_key(model): cited_by_objectives}
 
     def create(session: Session, actor: Actor, data: Mapping[str, Any], *, today: date) -> Any:
         """Create a record; ``fecha_identificacion`` defaults to ``today``."""
@@ -358,6 +378,8 @@ def _writes(spec: crud.Spec, has_actions: str, cited_by_changes: str,
             raise Conflict(cited_by_changes)
         if _cited_by_nonconformities(session, model, found.id):
             raise Conflict(cited_by_nonconformities)
+        if _cited_by_objectives(session, model, found.id):
+            raise Conflict(cited_by_objectives)
         try:
             crud.delete(spec, session, actor, found.id)
         except Conflict as exc:
@@ -597,10 +619,11 @@ def is_overdue(action: AccionRiesgo, *, today: date) -> bool:
 # -- the registers ---------------------------------------------------------------------
 
 _create_risk, _update_risk, _delete_risk = _writes(
-    RISK_SPEC, RISK_HAS_ACTIONS, RISK_CITED_BY_CHANGES, RISK_CITED_BY_NONCONFORMITIES)
+    RISK_SPEC, RISK_HAS_ACTIONS, RISK_CITED_BY_CHANGES, RISK_CITED_BY_NONCONFORMITIES,
+    RISK_CITED_BY_OBJECTIVES)
 _create_opportunity, _update_opportunity, _delete_opportunity = _writes(
     OPPORTUNITY_SPEC, OPPORTUNITY_HAS_ACTIONS, OPPORTUNITY_CITED_BY_CHANGES,
-    OPPORTUNITY_CITED_BY_NONCONFORMITIES)
+    OPPORTUNITY_CITED_BY_NONCONFORMITIES, OPPORTUNITY_CITED_BY_OBJECTIVES)
 
 risks = Register(
     SPEC=RISK_SPEC,
@@ -703,7 +726,7 @@ def _changed(spec: crud.Spec, found: Any, data: Any) -> bool:
 
 
 def deletion_blocked(session: Session, actor: Actor, register: Any, record_id: int) -> bool:
-    """Whether actions, or a citation by a QMS change or a nonconformity, keep a record of
+    """Whether actions, or a citation by a QMS change, a nonconformity or an objective, keep a record of
     ``register`` (``risks`` or ``opportunities``) from being deleted (read grant).
 
     The answer does not depend on what the viewer may read of those other registers, so a
@@ -715,7 +738,8 @@ def deletion_blocked(session: Session, actor: Actor, register: Any, record_id: i
     model = register.SPEC.model
     return (_has_actions(session, model, record_id)
             or _cited_by_changes(session, model, record_id)
-            or _cited_by_nonconformities(session, model, record_id))
+            or _cited_by_nonconformities(session, model, record_id)
+            or _cited_by_objectives(session, model, record_id))
 
 
 def _has_actions(session: Session, model: type, record_id: int) -> bool:
@@ -730,6 +754,12 @@ def _cited_by_changes(session: Session, model: type, record_id: int) -> bool:
 
 def _cited_by_nonconformities(session: Session, model: type, record_id: int) -> bool:
     table = _link_table(model)
+    column = table.c.riesgo_id if model is Riesgo else table.c.oportunidad_id
+    return bool(session.scalar(select(exists().where(column == record_id))))
+
+
+def _cited_by_objectives(session: Session, model: type, record_id: int) -> bool:
+    table = _objective_table(model)
     column = table.c.riesgo_id if model is Riesgo else table.c.oportunidad_id
     return bool(session.scalar(select(exists().where(column == record_id))))
 

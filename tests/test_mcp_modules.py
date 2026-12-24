@@ -28,6 +28,7 @@ SLUGS = {
     "procesos", "indicadores_auditoria", "personas",
     "competencias_requeridas", "competencias_acreditadas", "acciones_correctivas",
     "programas_auditoria", "hallazgos_auditoria", "objetivos_calidad", "mediciones_objetivo",
+    "acciones_objetivo",
     "revisiones_direccion", "acciones_revision", "riesgos", "oportunidades", "acciones_riesgo",
     "proveedores", "evaluaciones_proveedor", "cuestiones_contexto", "alcances_sgc",
     "cambios_sgc", "tareas_cambio", "clientes", "reclamaciones", "confirmaciones_lectura",
@@ -40,7 +41,7 @@ SHARED_RELEASE = ('product_releases', 'release_verifications')
 SHARED_RESOURCE = ("competencias_requeridas", "competencias_acreditadas")
 SHARED_AUDITS = ("auditorias", "programas_auditoria", "hallazgos_auditoria")
 # Quality objectives and their measurements (decision QO4 of quality-objectives).
-SHARED_OBJECTIVES = ("objetivos_calidad", "mediciones_objetivo")
+SHARED_OBJECTIVES = ("objetivos_calidad", "mediciones_objetivo", "acciones_objetivo")
 # Management reviews and their actions (decision MR5 of management-review).
 SHARED_REVIEWS = ("revisiones_direccion", "acciones_revision")
 # Risks, opportunities and their actions (decision RO6 of risks-opportunities).
@@ -134,6 +135,7 @@ class RegistryTestCase(unittest.TestCase):
         from app.services import (
             audit_findings, audit_programmes, audits, management_reviews, nonconformities,
             communication, communication_log, customer_orders, design, knowledge, people, process_operations, production, providers, qms_changes, qms_scope,
+            quality_objectives, roles_responsibilities,
         )
 
         bespoke = {
@@ -176,6 +178,12 @@ class RegistryTestCase(unittest.TestCase):
             # Columns plus ``procesos`` and ``documentos``, written to ``cambio_procesos``
             # and ``cambio_documentos`` (CP-2).
             "cambios_sgc": (qms_changes.CHANGE_WRITABLE, qms_changes.CHANGE_REQUIRED),
+            # Columns plus ``procesos`` and the two item lists (D12).
+            "roles_responsabilidades": (roles_responsibilities.WRITABLE_FIELDS,
+                                        roles_responsibilities.REQUIRED_ON_CREATE),
+            # Columns plus ``riesgos`` and ``oportunidades`` (D13).
+            "objetivos_calidad": (quality_objectives.OBJECTIVE_WRITABLE, frozenset(
+                f.name for f in quality_objectives.OBJECTIVE_SPEC.fields if f.required)),
         }
         for slug, module in registry().MODULES.items():
             with self.subTest(module=slug):

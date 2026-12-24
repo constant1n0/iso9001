@@ -387,9 +387,16 @@ role. To add a role, click **+ Nuevo rol** and fill in:
 - **Reporta a** (reports to): the role it reports to, or **— No reporta a
   ningún rol —** (reports to no role);
 - **Responsabilidades** and **Autoridades** (responsibilities and
-  authorities);
+  authorities), as items, one per line (up to 500 characters each);
+- **Procesos** (processes): the processes the role is responsible for;
 - **Compromiso con la calidad** (commitment to quality) and **Política de
   calidad** (quality policy).
+
+Each role cites the processes it is responsible for (the process page lists
+its responsible roles; a process cited by a role, or a role with processes, is
+not deleted). Responsibilities and authorities are written as items, one per
+line (up to 500 characters each). Free text written earlier is shown as
+**Texto anterior** (previous text) and is no longer edited.
 
 **Rules:**
 
@@ -1475,6 +1482,17 @@ On the objective's page, **+ Nueva medición** records:
   it cannot be deleted (delete its measurements first, while it is active).
   Its period must keep including them.
 
+### Actions of an objective
+
+On the objective's page, actions are planned (what is to be done, person
+responsible, deadline, state and result). A completed action needs its
+completion date (not in the future) and its result; overdue ones carry the
+**Vencida** (overdue) label and appear in the yearly PDF. Actions are added
+only to an active objective, an objective with actions is not deleted, and
+deleting an action asks for the reason. The objective also cites the published
+version of the quality policy it supports and the risks and opportunities it
+addresses (a risk or opportunity cited by an objective is not deleted).
+
 ### Status and trend
 
 - Each measurement meets the target or not, and so does the objective,
@@ -1559,6 +1577,11 @@ Press **+ Nuevo cambio** and fill in:
 
 A record a change comes from cannot be deleted; for example: **No se puede
 eliminar un riesgo al que se refieren cambios en el SGC.**
+
+Once the change is implemented, each affected document can name the revision
+that implements it (administrators and auditors). Every change of the planned
+date is kept in an immutable history (date, person, previous and new date,
+reason); once the change is approved the reason is mandatory.
 
 ### Tasks of a change
 
