@@ -74,7 +74,7 @@ from ..models import (
 from . import audit, crud, fields, people, policy
 from .actor import Actor
 from .attribution import stamp_created, stamp_updated
-from .errors import Conflict, NotFound, ValidationError
+from .errors import Conflict, NotFound, PermissionDenied, ValidationError
 from .policy import Action, Resource
 
 TEXT_MAX = 200  # mirrors ``titulo`` and ``indicador``
@@ -109,6 +109,8 @@ RISK_IDS = "El campo «riesgos» debe ser una lista de identificadores de riesgo
 OPPORTUNITY_IDS = "El campo «oportunidades» debe ser una lista de identificadores de oportunidad."
 UNKNOWN_RISKS = "Riesgos desconocidos en «riesgos»: {ids}."
 UNKNOWN_OPPORTUNITIES = "Oportunidades desconocidas en «oportunidades»: {ids}."
+LINKS_NEED_READ = ("Sin permiso para leer riesgos y oportunidades no se pueden indicar los campos "
+                   "«riesgos» y «oportunidades»; omítelos para conservar los vínculos actuales.")
 UNKNOWN_POLICY = (
     "El campo «politica_revision_id» no corresponde a ninguna revisión publicada de la "
     "política de calidad."
@@ -302,7 +304,7 @@ MEASUREMENTS_FK = _measurements_foreign_key()
 def _create_objective(session: Session, actor: Actor, data: Mapping[str, Any]) -> ObjetivoCalidad:
     """Create an objective; it starts ``activo`` unless ``estado`` is given."""
     policy.require(actor, Action.CREATE, Resource.QUALITY_OBJECTIVES)
-    columns, links = _split(session, data)
+    columns, links = _split(session, actor, data)
     _check_period(session, columns, None)
     columns = _default_year(session, columns, None)
     fields.require_keys(columns, frozenset(f.name for f in OBJECTIVE_SPEC.fields if f.required))
@@ -326,7 +328,7 @@ def _update_objective(session: Session, actor: Actor, objective_id: int,
     """
     policy.require(actor, Action.UPDATE, Resource.QUALITY_OBJECTIVES)
     found = _lock_objective(session, objective_id)
-    columns, links = _split(session, data)
+    columns, links = _split(session, actor, data)
     _check_period(session, columns, found)
     values = _clean_columns(session, columns, found)
     changes = {key: value for key, value in values.items() if getattr(found, key) != value}
@@ -374,11 +376,14 @@ def _delete_objective(session: Session, actor: Actor, objective_id: int) -> None
         raise Conflict(message) from exc
 
 
-def _split(session: Session, data: Any) -> tuple[dict[str, Any], dict[str, list[Any]]]:
+def _split(session: Session, actor: Actor, data: Any) -> tuple[dict[str, Any], dict[str, list[Any]]]:
     """The column keys of ``data`` and the risks and opportunities it names, as records."""
     if not isinstance(data, Mapping):
         raise ValidationError(NOT_A_MAPPING)
     fields.reject_unknown(data, OBJECTIVE_WRITABLE)
+    if any(key in data for key in LINK_KEYS) and not policy.can(
+            actor, Action.READ, Resource.RISKS_OPPORTUNITIES):
+        raise PermissionDenied(LINKS_NEED_READ)  # the caller cannot see what it would replace
     columns = {key: value for key, value in data.items() if key not in LINK_KEYS}
     links: dict[str, list[Any]] = {}
     if RISKS in data:

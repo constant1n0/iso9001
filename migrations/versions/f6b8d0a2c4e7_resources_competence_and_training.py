@@ -16,9 +16,10 @@ and ``evaluacion_comentario``.
 No row is converted: existing resources keep no type and no owner and are ``activo``, existing
 trainings are ``pendiente`` and keep their free-text ``evaluacion_final`` (now read-only).
 
-The downgrade drops the table and the columns, so the certificates (their files stay on disk for
-``flask cleanup-document-files``) and the types, owners, states and evaluations recorded after this
-revision are lost.
+The downgrade drops the table and the columns, so the certificates and the types, owners, states
+and evaluations recorded after this revision are lost. The certificate files stay on disk under
+``competence-certificates/``: the code of the previous revision does not know that directory, so
+remove it by hand after a downgrade (after copying it, if the certificates may be needed).
 
 Revision ID: f6b8d0a2c4e7
 Revises: e2a4c6b8d0f3

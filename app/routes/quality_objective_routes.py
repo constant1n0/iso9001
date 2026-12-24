@@ -301,9 +301,11 @@ def _objective_form(actor: Actor, objetivo: ObjetivoCalidad | None = None, *,
         *((revision.id, f'{revision.document.code} · {revision.document.title} · '
                         f'revisión {revision.numero} ({revision.estado.value})')
           for revision in qo.policy_revisions(db.session))]
-    form.riesgos.choices = [(r.id, r.titulo) for r in risks.risks.list_(db.session, actor)]
-    form.oportunidades.choices = [(o.id, o.titulo)
-                                  for o in risks.opportunities.list_(db.session, actor)]
+    readable = can('read', 'risks_opportunities')
+    form.riesgos.choices = [(r.id, r.titulo) for r in risks.risks.list_(
+        db.session, actor)] if readable else []
+    form.oportunidades.choices = [(o.id, o.titulo) for o in risks.opportunities.list_(
+        db.session, actor)] if readable else []
     if objetivo is not None and request.method == 'GET':
         form.riesgos.data, form.oportunidades.data = objetivo.riesgo_ids, objetivo.oportunidad_ids
     if locked:
@@ -314,8 +316,10 @@ def _objective_form(actor: Actor, objetivo: ObjetivoCalidad | None = None, *,
 
 def _objective_data(form: ObjetivoCalidadForm) -> dict[str, Any]:
     """The service payload by posted name; a blank year is left out (the service keeps
-    or derives it)."""
-    data = {f.name: f.data for f in form if f.name in OBJECTIVE_FIELDS}
+    or derives it). Without the read grant on risks and opportunities their pickers were
+    empty, so their links are left out and the service keeps the current ones."""
+    hidden = () if can('read', 'risks_opportunities') else ('riesgos', 'oportunidades')
+    data = {f.name: f.data for f in form if f.name in OBJECTIVE_FIELDS and f.name not in hidden}
     if data.get('anio') is None:
         data.pop('anio', None)
     return data
