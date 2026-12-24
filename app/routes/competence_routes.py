@@ -23,6 +23,11 @@ today in the application's time zone. Every role reads; administrators and
 auditors create and edit; administrators delete (policy ``COMPETENCE``,
 decision Q1 of ``qms-people``).
 
+Certificates (D16 of ``quality-hardening``): a record's edit page lists its files and takes new
+ones (administrators and auditors); every role reads and downloads them, and administrators
+delete them with a reason. Files are kept by ``services.competence`` in the certificates'
+subdirectory of the document storage and served as downloads, never rendered by the browser.
+
 A service ``ValidationError`` or ``Conflict`` is rolled back and flashed on the
 re-rendered form, which keeps what was typed. A refused delete (a requirement
 that records cite, or any other ``Conflict``) is rolled back and flashed. Other
@@ -30,7 +35,12 @@ domain errors reach the global handlers (an unknown id is a 404, a policy
 refusal redirects to the dashboard).
 """
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+import logging
+import os
+
+from flask import (
+    Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for,
+)
 from flask.typing import ResponseReturnValue
 from flask_login import login_required
 
@@ -41,14 +51,15 @@ from ..forms import (
     requirement_choices, role_choices, training_choices,
 )
 from ..models import CompetenceRecord, CompetenceRequirement
-from ..services import competence, people, training
+from ..services import competence, document_files, people, training
 from ..services.actor import Actor
-from ..services.errors import Conflict
+from ..services.errors import Conflict, ValidationError
 from ..utils.permissions import require_permission
 from ..utils.web_actor import current_actor
 from .people_routes import all_roles, form_data, requirement_labels, saved
 
 bp = Blueprint('competence', __name__, url_prefix='/competencias')
+logger = logging.getLogger(__name__)
 
 REQUIREMENT_FIELDS = ('rol_id', 'tipo', 'descripcion', 'criterio')
 RECORD_FIELDS = (
@@ -195,7 +206,11 @@ def edit_record(record_id: int) -> ResponseReturnValue:
         flash('Competencia actualizada exitosamente', 'success')
         return redirect(url_for('people.show_person', person_id=person_id))
     return render_template('competence/form.html', form=form, person=person,
-                           record=record)
+                           record=record, accept=document_files.CERTIFICATE_ACCEPT,
+                           human_size=document_files.human_size,
+                           max_size=document_files.human_size(min(
+                               current_app.config['DOCUMENT_MAX_BYTES'],
+                               competence.CERTIFICATE_MAX_BYTES)))
 
 
 @bp.route('/<int:record_id>/eliminar', methods=['POST'])
@@ -214,3 +229,101 @@ def delete_record(record_id: int) -> ResponseReturnValue:
     else:
         flash('Competencia eliminada exitosamente', 'success')
     return redirect(url_for('people.show_person', person_id=person_id))
+
+
+# -- certificates of a record -------------------------------------------------------
+
+
+def _storage() -> str:
+    return competence.certificate_storage(current_app.config['DOCUMENT_STORAGE_DIR'])
+
+
+def _remove_file(stored_name: str) -> None:
+    """Delete a stored file nothing references; a failure leaves it for the cleanup command."""
+    try:
+        document_files.remove(_storage(), stored_name)
+    except OSError:
+        logger.warning('Stored certificate %s could not be deleted; '
+                       'flask cleanup-document-files will remove it.', stored_name)
+
+
+@bp.route('/<int:record_id>/certificados', methods=['POST'])
+@login_required
+@require_permission('update', 'competence')
+def upload_certificate(record_id: int) -> ResponseReturnValue:
+    """Attach the uploaded ``file`` to a record as a certificate."""
+    actor = current_actor()
+    competence.records.get(db.session, actor, record_id)  # an unknown record is a 404
+    back = redirect(url_for('competence.edit_record', record_id=record_id))
+    upload = request.files.get('file')
+    if upload is None or not upload.filename:
+        flash('Selecciona un fichero.', 'danger')
+        return back
+    stored = None
+    try:
+        stored = competence.store_certificate(
+            current_app.config['DOCUMENT_STORAGE_DIR'], upload.stream, upload.filename,
+            max_bytes=current_app.config['DOCUMENT_MAX_BYTES'])
+        competence.add_certificate(db.session, actor, record_id, stored)
+    except BaseException as error:  # refused before the commit: nothing records the file
+        db.session.rollback()
+        if stored is not None:
+            _remove_file(stored.stored_name)
+        if isinstance(error, (ValidationError, Conflict)):
+            flash(error.message, 'danger')
+            return back
+        raise
+    try:
+        db.session.commit()
+    except BaseException:
+        # The commit may have succeeded with its acknowledgement lost: keep the file.
+        db.session.rollback()
+        logger.error('The commit of a competence certificate failed; stored file %s is kept '
+                     'for flask cleanup-document-files.', stored.stored_name)
+        raise
+    flash('Certificado adjuntado.', 'success')
+    return back
+
+
+@bp.route('/certificados/<int:certificate_id>', methods=['GET'])
+@login_required
+@require_permission('read', 'competence')
+def download_certificate(certificate_id: int) -> ResponseReturnValue:
+    """Send a certificate as a download, never rendered by the browser.
+
+    The ETag is the file's SHA-256 and ranges are served from the size on disk.
+    """
+    certificate = competence.get_certificate(db.session, current_actor(), certificate_id)
+    try:
+        handle = document_files.open_stored(_storage(), certificate.attachment_path)
+    except (ValueError, FileNotFoundError):
+        logger.error('The stored file of competence certificate %s is missing or invalid.',
+                     certificate_id)
+        abort(404)
+    try:
+        size = os.fstat(handle.fileno()).st_size
+        response = send_file(handle, mimetype=certificate.attachment_mime, conditional=False,
+                             etag=certificate.attachment_sha256, max_age=None)
+        response.content_length = size
+        response.headers['Content-Disposition'] = document_files.content_disposition(
+            certificate.attachment_name)
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['Cache-Control'] = 'no-store'
+        return response.make_conditional(request, accept_ranges=True, complete_length=size)
+    except BaseException:  # the response never took the handle over: close it here
+        handle.close()
+        raise
+
+
+@bp.route('/certificados/<int:certificate_id>/eliminar', methods=['POST'])
+@login_required
+@require_permission('delete', 'competence')
+def delete_certificate(certificate_id: int) -> ResponseReturnValue:
+    """Delete a certificate (administrators, with a reason) and then its file."""
+    actor = current_actor()
+    record_id = competence.get_certificate(db.session, actor, certificate_id).competencia_id
+    stored_name = competence.delete_certificate(db.session, actor, certificate_id)
+    db.session.commit()
+    _remove_file(stored_name)
+    flash('Certificado eliminado.', 'success')
+    return redirect(url_for('competence.edit_record', record_id=record_id))

@@ -63,11 +63,11 @@ bounded: the page is clamped to `1..crud.MAX_PAGE` and the size to
 | `providers.py` | External providers and their evaluations: state decisions, scores and results, the next-evaluation rule, performance and the dashboard's flags (see below) |
 | `context_issues.py`, `qms_scope.py`, `stakeholders.py` | Context issues and their link to risks; the versioned QMS scope with its applicability; interested parties with their context fields (see below) |
 | `qms_changes.py` | Planned changes to the QMS and their tasks: origin links, editing by state, the approval, implementation, effectiveness and cancellation transitions, the dashboard's flags and the period's changes for the management review (see below) |
-| `people.py`, `competence.py` | People (each linked to at most one user and holding QMS roles), and competence required per role and demonstrated per person, with the required-versus-demonstrated matrix |
+| `people.py`, `competence.py` | People (each linked to at most one user and holding QMS roles), and competence required per role and demonstrated per person, with the required-versus-demonstrated matrix. `competence` also holds the certificate files of a competence record: `add_certificate`, `certificates`, `get_certificate`, `delete_certificate` (with a reason) and `store_certificate` (subdirectory `competence-certificates`, 10 MB, PDF/PNG/JPEG) |
 | `crud.py` | Generic helper driven by a `Spec` (model, resource, fields, ordering) |
-| `training.py`, `satisfaction.py`, `improvements.py` | Plain HTML registers on `crud` |
+| `training.py`, `satisfaction.py`, `improvements.py` | Plain HTML registers on `crud`. `training.create/update(..., today=)` validate the structured final evaluation (result, date between the training and `today`, evaluator); `WRITABLE_FIELDS` excludes the legacy free text `evaluacion_final`, whose changes are refused with `LEGACY_FINAL_EVALUATION` |
 | `process_operations.py`, `roles_responsibilities.py` | Processes with their related processes and the records citing them; roles with their reporting line and holders (see below) |
-| `training_resources.py`, `audit_indicators.py` | Legacy registers on `crud`, with web screens and JSON endpoints |
+| `training_resources.py`, `audit_indicators.py` | Legacy registers on `crud`, with web screens and JSON endpoints. Training resources have a type (optional), an owner (active person) and a status (active or withdrawn) |
 | `users.py` | User accounts: administration and self-service (see below) |
 | `api_tokens.py` | Bearer tokens for non-browser adapters (see below) |
 | `audit_log.py` | Read-only view of the append-only audit log for the web screen: filters on indexed columns, `api_tokens` rows hidden from viewers who may not read `API_TOKENS`, and sensitive keys dropped again for display (`audit.is_sensitive`). Also the service of the read-only MCP module `registro_auditoria`, which renders each entry through `changes` (never the raw snapshots) and returns the reason of a delete (`motivo`). Every delete goes through `audit.record(..., "delete")`, which requires `Actor.reason` (the web actor takes it from the posted `motivo`) or an explicit `reason=`, and raises `ValidationError` otherwise; an update that removes child rows uses `audit.reason_or(actor, fixed_text)` |
@@ -833,8 +833,9 @@ document's row (`lock_document`, `SELECT … FOR UPDATE`) and through `_change`
 Attachments (DC7) are stored before they are recorded, and a file is deleted
 only once nothing committed references it:
 
-1. **Store**: `document_files.store(base_dir, stream, original_name, *, max_bytes)`
-   checks the size, the extension and the content (magic bytes, ZIP
+1. **Store**: `document_files.store(base_dir, stream, original_name, *, max_bytes,
+   allowed=None)` (`allowed` maps extensions to MIME types for callers other
+   than the document revisions) checks the size, the extension and the content (magic bytes, ZIP
    structure), writes the file atomically under a random name (mode 0600) and
    returns a `StoredFile` (names, size, SHA-256, MIME type). It knows nothing
    of the database. The adapter calls `require_draft` first.

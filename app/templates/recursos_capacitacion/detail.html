@@ -28,6 +28,21 @@
     {% endif %}
 {% endcall %}
 
+<section class="grid grid--3" aria-label="Tipo, responsable y estado">
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="tipo">Tipo</h2></header>
+        <div class="card__body"><p class="card__text">{{ recurso.tipo.value if recurso.tipo else 'Sin indicar.' }}</p></div>
+    </article>
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="responsable">Responsable</h2></header>
+        <div class="card__body"><p class="card__text">{{ owner or 'Sin indicar.' }}</p></div>
+    </article>
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="estado">Estado</h2></header>
+        <div class="card__body"><p class="card__text"><span class="badge badge--{{ 'ok' if recurso.estado.name == 'activo' else 'danger' }}">{{ recurso.estado.value }}</span></p></div>
+    </article>
+</section>
+
 <section class="grid grid--3" aria-label="Recurso, capacitación y documentación">
     <article class="card">
         <header class="card__header"><h2 class="card__title" id="recurso">Recurso necesario</h2></header>

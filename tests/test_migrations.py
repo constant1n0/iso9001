@@ -34,7 +34,7 @@ LATER_AUDITED_TABLES = frozenset(
      "acciones_correctivas", "document_revisions", "programas_auditoria",
      "hallazgos_auditoria", "objetivos_calidad", "mediciones_objetivo",
      "revisiones_direccion", "acciones_revision", "riesgos", "oportunidades",
-     "acciones_riesgo", "proveedores", "evaluaciones_proveedor", "cuestiones_contexto", "historial_pertinencia", "acciones_objetivo", "historial_fecha_prevista",
+     "acciones_riesgo", "proveedores", "evaluaciones_proveedor", "cuestiones_contexto", "historial_pertinencia", "acciones_objetivo", "historial_fecha_prevista", "competencias_certificados",
      'infraestructura', 'mantenimientos_infraestructura',
      'condiciones_ambiente', 'comprobaciones_ambiente',
      'controles_operacionales', 'ejecuciones_control', 'metas_satisfaccion',
@@ -3221,6 +3221,109 @@ class MigrationsTestCase(unittest.TestCase):
                 c['name'] for c in inspector.get_columns('cambio_documentos')})
             self.assertEqual([(1,)], self._rows('SELECT count(*) FROM objetivos_calidad'))
             self.assertEqual([(1,)], self._rows('SELECT count(*) FROM cambio_documentos'))
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
+
+    def test_resources_competence_and_training_upgrade_keeps_data_guards_it_and_downgrade_drops_it(self):
+        from alembic.script import ScriptDirectory
+        scripts = ScriptDirectory(MIGRATIONS_DIR)
+        self.assertEqual(1, len(scripts.get_heads()))  # later revisions move the head on
+        self.assertEqual('e2a4c6b8d0f3', scripts.get_revision('f6b8d0a2c4e7').down_revision)
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='e2a4c6b8d0f3')
+            self.assertNotIn('competencias_certificados', set(inspect(db.engine).get_table_names()))
+            with db.engine.begin() as connection:
+                for statement in (
+                    "INSERT INTO personas (nombre) VALUES ('Ana')",
+                    "INSERT INTO recursos_capacitacion (recurso_necesario, capacitacion_personal) "
+                    "VALUES ('Proyector', true)",
+                    "INSERT INTO capacitaciones (tema, fecha, personal, evaluacion_final) "
+                    "VALUES ('Seguridad', '2026-10-01', 'Ana', 'Apto')",
+                    "INSERT INTO competencias_acreditadas (persona_id, evidencia, fecha_obtencion, "
+                    "evaluacion_eficacia) VALUES (1, 'Diploma', '2026-01-10', 'pendiente')",
+                ):
+                    connection.execute(text(statement))
+            before = {name: self._named_rows(f'SELECT * FROM {name}') for name in (
+                'recursos_capacitacion', 'capacitaciones', 'competencias_acreditadas')}
+            upgrade(directory=MIGRATIONS_DIR)
+            for name, rows in before.items():  # nothing is touched or converted
+                with self.subTest(table=name):
+                    self._assert_rows_kept(rows, f'SELECT * FROM {name}')
+            self.assertEqual([(None, None, 'activo')], self._rows(
+                'SELECT tipo, responsable_id, estado FROM recursos_capacitacion'))
+            self.assertEqual([('Apto', 'pendiente', None, None, None)], self._rows(
+                'SELECT evaluacion_final, evaluacion_resultado, fecha_evaluacion, evaluador_id, '
+                'evaluacion_comentario FROM capacitaciones'))
+            inspector = inspect(db.engine)
+            self.assertIn('competencias_certificados', inspector.get_table_names())
+            self.assertEqual({
+                'fk_competencias_certificados_competencia_id':
+                    ('competencias_acreditadas', 'RESTRICT'),
+                'fk_competencias_certificados_created_by_id_users': ('users', 'SET NULL'),
+                'fk_competencias_certificados_updated_by_id_users': ('users', 'SET NULL')}, {
+                f['name']: (f['referred_table'], f['options'].get('ondelete'))
+                for f in inspector.get_foreign_keys('competencias_certificados')})
+            for table, name in (
+                    ('recursos_capacitacion', 'fk_recursos_capacitacion_responsable_id_personas'),
+                    ('capacitaciones', 'fk_capacitaciones_evaluador_id_personas')):
+                with self.subTest(table=table):
+                    (found,) = [f for f in inspector.get_foreign_keys(table) if f['name'] == name]
+                    self.assertEqual(('personas', 'RESTRICT'), (
+                        found['referred_table'], found['options'].get('ondelete')))
+            self.assertLessEqual(
+                {'ck_competencias_certificados_size', 'ck_competencias_certificados_mime'},
+                {c['name'] for c in inspector.get_check_constraints('competencias_certificados')})
+            self.assertEqual([], self._schema_differences())
+            with db.engine.begin() as connection:
+                for statement in (
+                    "UPDATE recursos_capacitacion SET tipo = 'curso', responsable_id = 1, "
+                    "estado = 'retirado'",
+                    "UPDATE capacitaciones SET evaluacion_resultado = 'eficaz', "
+                    "fecha_evaluacion = '2026-10-20', evaluador_id = 1, evaluacion_comentario = 'ok'",
+                    "INSERT INTO competencias_certificados (competencia_id, attachment_path, "
+                    "attachment_name, attachment_size, attachment_sha256, attachment_mime) "
+                    f"VALUES (1, '{'a' * 32}', 'cert.pdf', 10, '{'0' * 64}', 'application/pdf')",
+                ):
+                    connection.execute(text(statement))
+            for refused in (
+                "UPDATE recursos_capacitacion SET tipo = 'libro'",
+                "UPDATE recursos_capacitacion SET estado = 'perdido'",
+                "UPDATE recursos_capacitacion SET estado = NULL",
+                "UPDATE recursos_capacitacion SET responsable_id = 99",
+                "UPDATE capacitaciones SET evaluacion_resultado = 'mal'",
+                "UPDATE capacitaciones SET evaluacion_resultado = NULL",
+                "UPDATE capacitaciones SET evaluador_id = 99",
+                "INSERT INTO competencias_certificados (competencia_id, attachment_path, "
+                "attachment_name, attachment_size, attachment_sha256, attachment_mime) "
+                f"VALUES (99, '{'b' * 32}', 'c.pdf', 10, '{'0' * 64}', 'application/pdf')",
+                "INSERT INTO competencias_certificados (competencia_id, attachment_path, "
+                "attachment_name, attachment_size, attachment_sha256, attachment_mime) "
+                f"VALUES (1, '{'a' * 32}', 'c.pdf', 10, '{'0' * 64}', 'application/pdf')",  # once
+                "INSERT INTO competencias_certificados (competencia_id, attachment_path, "
+                "attachment_name, attachment_size, attachment_sha256, attachment_mime) "
+                f"VALUES (1, '{'c' * 32}', 'c.pdf', 0, '{'0' * 64}', 'application/pdf')",
+                "INSERT INTO competencias_certificados (competencia_id, attachment_path, "
+                "attachment_name, attachment_size, attachment_sha256, attachment_mime) "
+                f"VALUES (1, '{'d' * 32}', 'c.gif', 10, '{'0' * 64}', 'image/gif')",
+                "DELETE FROM competencias_acreditadas",  # has a certificate
+                "DELETE FROM personas",  # owns a resource, evaluates a training
+            ):
+                with self.subTest(refused=refused), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(refused))
+            downgrade(directory=MIGRATIONS_DIR, revision='e2a4c6b8d0f3')
+            inspector = inspect(db.engine)
+            self.assertNotIn('competencias_certificados', inspector.get_table_names())
+            for table, dropped in (
+                    ('recursos_capacitacion', {'tipo', 'responsable_id', 'estado'}),
+                    ('capacitaciones', {'evaluacion_resultado', 'fecha_evaluacion',
+                                        'evaluador_id', 'evaluacion_comentario'})):
+                with self.subTest(table=table):
+                    self.assertFalse(dropped & {c['name'] for c in inspector.get_columns(table)})
+            self.assertEqual([('Proyector',)], self._rows(
+                'SELECT recurso_necesario FROM recursos_capacitacion'))
+            self.assertEqual([('Apto',)], self._rows('SELECT evaluacion_final FROM capacitaciones'))
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 

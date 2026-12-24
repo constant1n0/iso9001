@@ -496,6 +496,13 @@ On a person's page, **+ Añadir competencia** records evidence:
   fecha de evaluación y el evaluador.**
 - The evaluation date cannot be before the date obtained.
 
+On a demonstrated competence's page (**Editar**) you can **attach
+certificates** (PDF, PNG or JPEG, up to 10 MB). Administrators and auditors
+upload them; every role downloads them from the record or from the person's
+page; only administrators delete them, giving the reason. A competence with
+certificates cannot be deleted until they are removed. Through MCP they are
+read only (name, size, type and SHA-256).
+
 ### Competence matrix
 
 **Matriz de competencias** (`/competencias/matriz`) shows, for every role with
@@ -2138,6 +2145,11 @@ Notes:
 - **Capacitaciones** filters by **Tema**, **Fecha** and **Personal**, and each
   session has a **PDF** (**Registro de capacitación**). Demonstrated competence
   can cite a session as evidence.
+- A training session's **final evaluation** records the result (Eficaz, No
+  eficaz or Pendiente), the date (not later than today nor earlier than the
+  training), the evaluator and a comment. A result other than "Pendiente" needs
+  the date and the evaluator. The earlier free text is shown as "Evaluación
+  final (texto heredado)" (legacy text) and can no longer be edited.
 - **Satisfacción** filters by **Cliente** and **Puntuación mínima** (minimum
   score), and each survey has a **PDF** (**Encuesta de satisfacción**).
 - **Mejoras** lists ten improvements per page.
@@ -2179,6 +2191,11 @@ the **Personas y competencia** menu, records the resources needed (clause
 sorts them by resource, and each one's page shows its fields. Every role
 reads them; administrators and auditors create and edit them; only
 administrators delete them, from the resource's page.
+
+Each training resource has a **type** (material, course, platform, facility or
+other; optional), an **owner** (an active person) and a **status** (active or
+withdrawn). The list filters by type and status. Earlier resources stay active,
+with no type or owner.
 
 ### Audit indicators
 

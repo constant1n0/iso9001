@@ -25,6 +25,31 @@
     {% endif %}
 {% endcall %}
 
+{% set applied = (1 if tipo else 0) + (1 if estado else 0) %}
+<details class="filters"{% if applied %} open{% endif %}>
+    <summary>Filtros{% if applied %} <span class="badge badge--warn">{{ applied }} activo{{ 's' if applied > 1 }}</span>{% endif %}</summary>
+    <form method="get" action="{{ url_for('recurso_formacion.list_resources') }}" class="filters__body">
+        <div class="field"><label for="tipo">Tipo</label>
+            <select name="tipo" id="tipo">
+                <option {% if not tipo %}selected {% endif %}value="">Todos</option>
+                {% for member in tipos %}
+                <option {% if tipo == member %}selected {% endif %}value="{{ member.name }}">{{ member.value }}</option>
+                {% endfor %}
+            </select></div>
+        <div class="field"><label for="estado">Estado</label>
+            <select name="estado" id="estado">
+                <option {% if not estado %}selected {% endif %}value="">Todos</option>
+                {% for member in estados %}
+                <option {% if estado == member %}selected {% endif %}value="{{ member.name }}">{{ member.value }}</option>
+                {% endfor %}
+            </select></div>
+        <div class="filters__actions">
+            <button type="submit" class="btn btn--primary">Buscar</button>
+            <a class="btn btn--ghost" href="{{ url_for('recurso_formacion.list_resources') }}">Limpiar</a>
+        </div>
+    </form>
+</details>
+
 {% if recursos %}
 <div class="table-wrap">
     <table>
@@ -33,6 +58,9 @@
                 <th scope="col">Recurso necesario</th>
                 <th scope="col">Capacitación del personal</th>
                 <th scope="col">Descripción y documentación</th>
+                <th scope="col">Tipo</th>
+                <th scope="col">Responsable</th>
+                <th scope="col">Estado</th>
                 <th scope="col"><span class="visually-hidden">Acciones</span></th>
             </tr>
         </thead>
@@ -42,6 +70,9 @@
                 <td><a href="{{ url_for('recurso_formacion.show_resource', resource_id=recurso.id_recurso) }}">{{ recurso.recurso_necesario | truncate(80) }}</a></td>
                 <td>{% if recurso.capacitacion_personal %}<span class="badge badge--ok">Sí</span>{% else %}No{% endif %}</td>
                 <td>{{ recurso.descripcion_documentacion | truncate(80) if recurso.descripcion_documentacion else '—' }}</td>
+                <td>{{ recurso.tipo.value if recurso.tipo else '—' }}</td>
+                <td>{{ owners.get(recurso.responsable_id, '—') }}</td>
+                <td><span class="badge badge--{{ 'ok' if recurso.estado.name == 'activo' else 'danger' }}">{{ recurso.estado.value }}</span></td>
                 <td>
                     <div class="table__actions">
                         {% if can('update', 'training_resources') %}

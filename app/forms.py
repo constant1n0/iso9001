@@ -36,7 +36,8 @@ from .models import (
     ConclusionAuditoria, FrecuenciaAuditoria, MetodoAuditoria,
     DesignInputType, DesignOutputType, DesignControlKind, DesignControlResult, ProductionKind,
     ProductionControlKind, PreservationAspect, ProductionResult, PropertyIncidentKind, PostDeliveryKind,
-    MetodoDisposicion,
+    MetodoDisposicion, EstadoRecursoCapacitacion, ResultadoEvaluacionCapacitacion,
+    TipoRecursoCapacitacion,
 )
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField
@@ -692,7 +693,14 @@ class CapacitacionForm(BaseForm):
     personal = StringField('Personal', validators=[Length(max=100)])
     persona_id = person_field('Persona')
     duracion_horas = IntegerField('Duración en Horas', validators=[Optional(), NumberRange(min=0)])
-    evaluacion_final = StringField('Evaluación Final', validators=[Length(max=20)])
+    # The final evaluation (7.2, D16); the old free text is shown read-only by the page.
+    evaluacion_resultado = SelectField(
+        'Resultado de la evaluación final', coerce=member_name,
+        choices=[(m.name, m.value) for m in ResultadoEvaluacionCapacitacion],
+        default=ResultadoEvaluacionCapacitacion.pendiente.name, validators=[DataRequired()])
+    fecha_evaluacion = DateField('Fecha de la evaluación', validators=[Optional()])
+    evaluador_id = person_field('Evaluador')
+    evaluacion_comentario = TextAreaField('Comentario de la evaluación')
     submit = SubmitField('Guardar')
 
 # Formulario para el registro y actualización de documentos
@@ -1299,6 +1307,13 @@ class RecursoCapacitacionForm(BaseForm):
     """A training resource (clause 7.1): its current fields only (decision PR4)."""
 
     recurso_necesario = TextAreaField('Recurso necesario', validators=[DataRequired()])
+    # D15: the type is optional, the owner is a person and the status is required.
+    tipo = optional_enum_field('Tipo', TipoRecursoCapacitacion, '— Sin tipo —')
+    responsable_id = person_field('Responsable')
+    estado = SelectField('Estado', coerce=member_name,
+                         choices=[(m.name, m.value) for m in EstadoRecursoCapacitacion],
+                         default=EstadoRecursoCapacitacion.activo.name,
+                         validators=[DataRequired()])
     capacitacion_personal = BooleanField('Requiere capacitación del personal')
     descripcion_documentacion = TextAreaField('Descripción y documentación')
 

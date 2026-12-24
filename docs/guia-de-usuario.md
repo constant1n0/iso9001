@@ -1129,6 +1129,13 @@ En la página de una persona, **+ Añadir competencia** registra una evidencia:
   fecha de evaluación y el evaluador.**
 - La fecha de evaluación no puede ser anterior a la fecha de obtención.
 
+En la ficha de una competencia acreditada (**Editar**) puedes **adjuntar
+certificados** (PDF, PNG o JPEG, hasta 10 MB). Administradores y auditores los
+suben; todos los roles los descargan desde la ficha o desde la página de la
+persona; solo los administradores los eliminan, indicando el motivo. Una
+competencia con certificados no se puede eliminar hasta quitarlos. Por MCP solo
+se leen (nombre, tamaño, tipo y SHA-256).
+
 ### Matriz de competencias
 
 **Matriz de competencias** (`/competencias/matriz`) muestra, para cada rol con
@@ -3307,6 +3314,11 @@ Notas:
 - **Capacitaciones** se filtra por **Tema**, **Fecha** y **Personal**, y cada
   sesión tiene un **PDF** (**Registro de capacitación**). Una competencia
   acreditada puede citar una sesión como evidencia.
+- La **evaluación final** de una capacitación registra el resultado (Eficaz,
+  No eficaz o Pendiente), la fecha (no posterior a hoy ni anterior a la
+  capacitación), el evaluador y un comentario. Un resultado distinto de
+  «Pendiente» necesita fecha y evaluador. El texto libre anterior se muestra
+  como «Evaluación final (texto heredado)» y ya no se edita.
 - **Satisfacción** se filtra por **Cliente**, **Tipo de encuesta**, **Canal** y
   **Puntuación mínima**, y cada
   encuesta tiene un **PDF** (**Encuesta de satisfacción**).
@@ -3322,6 +3334,11 @@ personal** y **Descripción y documentación**. La lista los ordena por recurso,
 y la página de cada uno muestra sus campos. Todos los roles los consultan; los
 administradores y los auditores los crean y los editan; solo los
 administradores los eliminan, desde la página del recurso.
+
+Cada recurso de capacitación tiene un **tipo** (material, curso, plataforma,
+instalación u otro; opcional), un **responsable** (una persona activa) y un
+**estado** (activo o retirado). El listado se filtra por tipo y estado. Los
+recursos anteriores quedan activos y sin tipo ni responsable.
 
 ### Indicadores de auditoría
 

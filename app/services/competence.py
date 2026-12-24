@@ -30,6 +30,15 @@ A record's dates and evaluation follow the rules in ``check_record``, checked
 on the record as the write would leave it before anything changes. A
 requirement that records still cite cannot be deleted.
 
+Certificates (ISO 9001 7.2, decision D16 of ``quality-hardening``): a record can attach files
+(PDF, PNG or JPEG) as evidence next to its text. The files are kept by ``document_files`` (type
+sniffed from the content, size limit, SHA-256, random stored name) in the
+``competence-certificates`` subdirectory of the document storage; ``add_certificate`` records
+one, on the web channel only, with the grant that creates a record, and ``delete_certificate``
+removes the row (with the reason of ``Actor.reason``) and returns the stored name for the
+adapter to delete once the transaction is committed. A record with certificates cannot be
+deleted. ``certificates`` and ``get_certificate`` read with the grant of the record.
+
 ``matrix`` compares the competence each role requires with what its active
 holders have demonstrated (read grant of ``COMPETENCE``); see ``cell_status``
 for how a status and its deciding record are chosen.
@@ -38,6 +47,8 @@ for how a status and its deciding record are chosen.
 from __future__ import annotations
 
 import enum
+import os
+import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -49,14 +60,15 @@ from sqlalchemy import exists, false, select
 from sqlalchemy.orm import Session
 
 from ..models import (
-    Capacitacion, CompetenceEvaluation, CompetenceRecord, CompetenceRequirement,
-    CompetenceType, Person, RolResponsabilidad, persona_roles,
+    Capacitacion, CompetenceCertificate, CompetenceEvaluation, CompetenceRecord,
+    CompetenceRequirement, CompetenceType, Person, RolResponsabilidad, persona_roles,
 )
-from . import crud, fields, people, policy
+from . import crud, document_files, fields, people, policy
 from .actor import Actor
-from .errors import Conflict, NotFound, ValidationError
+from .errors import Conflict, NotFound, PermissionDenied, ValidationError
 from .policy import Action, Resource
 
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 TEXT_MAX = 500  # mirrors ``descripcion`` and ``evidencia``
 
 REQUIREMENT_NOT_FOUND = "Requisito de competencia no encontrado."
@@ -64,6 +76,13 @@ RECORD_NOT_FOUND = "Competencia acreditada no encontrada."
 REQUIREMENT_IN_USE = (
     "No se puede eliminar un requisito de competencia que citan competencias acreditadas."
 )
+RECORD_HAS_CERTIFICATES = (
+    "No se puede eliminar una competencia con certificados adjuntos: elimina antes cada "
+    "certificado."
+)
+CERTIFICATE_NOT_FOUND = "Certificado no encontrado."
+CERTIFICATE_SUBDIRECTORY = "competence-certificates"
+CERTIFICATE_MAX_BYTES = 10 * 1024 * 1024
 EXPIRY_BEFORE_OBTAINED = "La fecha de caducidad no puede ser anterior a la fecha de obtención."
 EVALUATION_INCOMPLETE = (
     "Una evaluación de eficacia distinta de «pendiente» necesita "
@@ -289,13 +308,117 @@ requirements = Register(
     delete=_delete_requirement,
 )
 
+def _delete_record(session: Session, actor: Actor, record_id: int) -> None:
+    """Hard-delete a record; one that still has certificates raises ``Conflict``.
+
+    A certificate added after the check meets the foreign key at the flush.
+    """
+    policy.require(actor, Action.DELETE, Resource.COMPETENCE)
+    if session.scalar(select(exists().where(
+            _matches(CompetenceCertificate.competencia_id, record_id)))):
+        raise Conflict(RECORD_HAS_CERTIFICATES)
+    try:
+        crud.delete(RECORD_SPEC, session, actor, record_id)
+    except Conflict as exc:
+        raise Conflict(RECORD_HAS_CERTIFICATES) from exc.__cause__
+
+
 records = Register(
     SPEC=RECORD_SPEC,
     conditions=_record_conditions,
     create=_create_record,
     update=_update_record,
-    delete=partial(crud.delete, RECORD_SPEC),
+    delete=_delete_record,
 )
+
+
+# -- certificates of a record ---------------------------------------------------------
+
+CERTIFICATE_SPEC = crud.Spec(
+    model=CompetenceCertificate,
+    resource=Resource.COMPETENCE,
+    not_found=CERTIFICATE_NOT_FOUND,
+    fields=(
+        crud.Field("competencia_id", partial(fields.integer, required=True), required=True),
+        *(crud.Field(name, fields.integer if name == "attachment_size" else fields.text,
+                     required=True) for name in (
+            "attachment_path", "attachment_name", "attachment_size", "attachment_sha256",
+            "attachment_mime")),
+    ),
+    order_by=(CompetenceCertificate.id,),
+)
+
+
+def certificate_storage(base_dir: str) -> str:
+    """The certificates' own subdirectory of the document storage, created when missing."""
+    directory = os.path.join(base_dir, CERTIFICATE_SUBDIRECTORY)
+    os.makedirs(directory, mode=0o700, exist_ok=True)
+    return directory
+
+
+def store_certificate(base_dir: str, stream: Any, name: str | None, *,
+                      max_bytes: int) -> document_files.StoredFile:
+    """Check and keep an uploaded certificate (PDF, PNG or JPEG, at most 10 MB)."""
+    return document_files.store(
+        certificate_storage(base_dir), stream, name,
+        max_bytes=min(max_bytes, CERTIFICATE_MAX_BYTES), allowed=document_files.CERTIFICATE_TYPES,
+        unsupported=document_files.CERTIFICATE_UNSUPPORTED,
+        unrecognized=document_files.CERTIFICATE_UNRECOGNIZED)
+
+
+def _certificate_values(stored: Any) -> dict[str, Any]:
+    """The columns recording ``stored``; anything but a stored certificate is a bug."""
+    valid = (
+        isinstance(stored, document_files.StoredFile)
+        and isinstance(stored.stored_name, str)
+        and document_files.STORED_NAME.fullmatch(stored.stored_name)
+        and isinstance(stored.display_name, str) and 0 < len(stored.display_name) <= 255
+        and type(stored.size) is int and 0 < stored.size <= CERTIFICATE_MAX_BYTES
+        and isinstance(stored.sha256, str) and _SHA256.fullmatch(stored.sha256)
+        and stored.mime in document_files.CERTIFICATE_TYPES.values()
+    )
+    if not valid:
+        raise ValueError("A certificate must be a StoredFile returned by store_certificate.")
+    return {"attachment_path": stored.stored_name, "attachment_name": stored.display_name,
+            "attachment_size": stored.size, "attachment_sha256": stored.sha256,
+            "attachment_mime": stored.mime}
+
+
+def add_certificate(session: Session, actor: Actor, record_id: int,
+                    stored: document_files.StoredFile) -> CompetenceCertificate:
+    """Record a stored file as a certificate of a record (web channel only).
+
+    The adapter commits, and deletes the file when the write is refused or rolled back.
+    """
+    policy.require(actor, Action.CREATE, Resource.COMPETENCE)
+    if actor.channel != "web":
+        raise PermissionDenied()
+    if session.get(CompetenceRecord, record_id) is None:
+        raise NotFound(RECORD_NOT_FOUND)
+    return crud.create(CERTIFICATE_SPEC, session, actor,
+                       {"competencia_id": record_id} | _certificate_values(stored))
+
+
+def certificates(session: Session, actor: Actor, record_id: int) -> list[CompetenceCertificate]:
+    """The certificates of a record, oldest first (read grant of ``COMPETENCE``)."""
+    return crud.list_(CERTIFICATE_SPEC, session, actor,
+                      [_matches(CompetenceCertificate.competencia_id, record_id)])
+
+
+def get_certificate(session: Session, actor: Actor, certificate_id: int) -> CompetenceCertificate:
+    """One certificate or ``NotFound`` (read grant of ``COMPETENCE``)."""
+    return crud.get(CERTIFICATE_SPEC, session, actor, certificate_id)
+
+
+def delete_certificate(session: Session, actor: Actor, certificate_id: int) -> str:
+    """Delete a certificate row (the actor carries the reason) and return its stored name.
+
+    The adapter removes the file once the transaction is committed.
+    """
+    found = crud.get(CERTIFICATE_SPEC, session, actor, certificate_id)
+    stored_name = found.attachment_path
+    crud.delete(CERTIFICATE_SPEC, session, actor, certificate_id)
+    return stored_name
 
 
 # -- required versus demonstrated competence -----------------------------------------

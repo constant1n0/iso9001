@@ -15,7 +15,7 @@
 # junto con este programa. En caso contrario, consulte <https://www.gnu.org/licenses/>.
  -->
 {% extends "base.html" %}
-{% from "_partials/ui.html" import page_header, form_card %}
+{% from "_partials/ui.html" import page_header, form_card, delete_form %}
 {# A requirement form, or a record form when the route passes the record's person. #}
 {% if person %}
     {% set heading = 'Editar competencia acreditada' if record else 'Nueva competencia acreditada' %}
@@ -32,4 +32,53 @@
 <p class="muted">Persona: <strong>{{ person.nombre }}</strong>. Una evaluación distinta de «Pendiente» necesita la fecha de evaluación y el evaluador.</p>
 {% endif %}
 {{ form_card(form, cancel_url, 'Guardar cambios' if requirement or record else 'Registrar competencia' if person else 'Crear requisito') }}
+{% if record %}
+<section aria-labelledby="certificados">
+    <div class="section-header"><h2 id="certificados">Certificados</h2></div>
+    {% if record.certificados %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Fichero</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Tamaño</th>
+                    <th scope="col">SHA-256</th>
+                    <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for certificate in record.certificados %}
+                <tr>
+                    <td><a href="{{ url_for('competence.download_certificate', certificate_id=certificate.id) }}">{{ certificate.attachment_name }}</a></td>
+                    <td>{{ certificate.attachment_mime }}</td>
+                    <td class="num">{{ human_size(certificate.attachment_size) }}</td>
+                    <td><code title="{{ certificate.attachment_sha256 }}">{{ certificate.attachment_sha256[:12] }}…</code></td>
+                    <td>
+                        <div class="table__actions">
+                            {% if can('delete', 'competence') %}
+                            {{ delete_form(url_for('competence.delete_certificate', certificate_id=certificate.id), '¿Eliminar el certificado «' ~ certificate.attachment_name ~ '»?') }}
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="empty">Sin certificados adjuntos.</p>
+    {% endif %}
+    {% if can('update', 'competence') %}
+    <form class="form-card" action="{{ url_for('competence.upload_certificate', record_id=record.id) }}" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+            <label for="certificate-file">Adjuntar certificado (PDF, PNG o JPEG, hasta {{ max_size }})</label>
+            <input id="certificate-file" type="file" name="file" accept="{{ accept }}" required>
+        </div>
+        <div class="form-actions"><button type="submit" class="btn btn--primary">Adjuntar</button></div>
+    </form>
+    {% endif %}
+</section>
+{% endif %}
 {% endblock %}

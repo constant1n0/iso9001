@@ -25,7 +25,8 @@ administrators and auditors create and edit; administrators delete (policies
 ``TRAINING_RESOURCES`` and ``AUDIT_INDICATORS``, decision PR5). Nothing cites
 these records, so every one can be deleted.
 
-- Training resources are listed by resource, ignoring case.
+- Training resources are listed by resource, ignoring case, and filtered by type and status
+  (D15 of ``quality-hardening``; an unknown filter value shows every resource).
 - Audit indicators are listed newest first. Their list says the register is
   legacy: new process indicators belong in quality objectives. The stored audit
   date has a time and the form takes a day, so a new indicator gets midnight
@@ -44,9 +45,9 @@ from flask_login import login_required
 
 from ..audit_notifications import local_today
 from ..extensions import db
-from ..forms import IndicadorAuditoriaForm, RecursoCapacitacionForm
-from ..models import AuditoriaIndicador
-from ..services import audit_indicators, training_resources
+from ..forms import IndicadorAuditoriaForm, RecursoCapacitacionForm, person_choices
+from ..models import AuditoriaIndicador, EstadoRecursoCapacitacion, TipoRecursoCapacitacion
+from ..services import audit_indicators, people, training_resources
 from ..utils.permissions import require_permission
 from ..utils.web_actor import current_actor
 from .auditoria_routes import committed
@@ -56,7 +57,8 @@ resources_bp = Blueprint('recurso_formacion', __name__, url_prefix='/recursos-fo
 indicators_bp = Blueprint('indicador_auditoria', __name__, url_prefix='/indicadores-auditoria')
 
 RESOURCES, INDICATORS = 'training_resources', 'audit_indicators'
-RESOURCE_FIELDS = ('recurso_necesario', 'capacitacion_personal', 'descripcion_documentacion')
+RESOURCE_FIELDS = ('recurso_necesario', 'capacitacion_personal', 'descripcion_documentacion',
+                   'tipo', 'responsable_id', 'estado')
 INDICATOR_TEXTS = ('area_auditoria', 'resultado', 'accion_correctiva', 'indicador_desempeno')
 
 
@@ -72,26 +74,48 @@ def _resource_page(resource_id: int) -> ResponseReturnValue:
 @require_permission('read', RESOURCES)
 def list_resources() -> ResponseReturnValue:
     """Every training resource, by resource ignoring case."""
-    found = sorted(training_resources.list_(db.session, current_actor()),
+    actor = current_actor()
+    tipo = _member_arg('tipo', TipoRecursoCapacitacion)
+    estado = _member_arg('estado', EstadoRecursoCapacitacion)
+    found = sorted(training_resources.list_(db.session, actor, tipo=tipo, estado=estado),
                    key=lambda r: (r.recurso_necesario.casefold(), r.id_recurso))
-    return render_template('recursos_capacitacion/list.html', recursos=found)
+    owners = people.names(db.session, actor, (r.responsable_id for r in found))
+    return render_template('recursos_capacitacion/list.html', recursos=found, owners=owners,
+                           tipo=tipo, estado=estado, tipos=TipoRecursoCapacitacion,
+                           estados=EstadoRecursoCapacitacion)
+
+
+def _member_arg(name: str, enum_cls: Any) -> Any:
+    """The enum member named by the query argument ``name``; ``None`` when absent or unknown."""
+    return enum_cls.__members__.get(request.args.get(name, ''))
+
+
+def _resource_form(actor: Any, recurso: Any = None) -> RecursoCapacitacionForm:
+    """The resource form with the people to choose as its owner (the stored one stays)."""
+    form = RecursoCapacitacionForm(obj=recurso)
+    form.responsable_id.choices = person_choices(people.choices(
+        db.session, actor, include=getattr(recurso, 'responsable_id', None)))
+    return form
 
 
 @resources_bp.route('/<int:resource_id>', methods=['GET'])
 @login_required
 @require_permission('read', RESOURCES)
 def show_resource(resource_id: int) -> ResponseReturnValue:
-    recurso = training_resources.get(db.session, current_actor(), resource_id)
-    return render_template('recursos_capacitacion/detail.html', recurso=recurso)
+    actor = current_actor()
+    recurso = training_resources.get(db.session, actor, resource_id)
+    owner = people.names(db.session, actor, [recurso.responsable_id]).get(recurso.responsable_id)
+    return render_template('recursos_capacitacion/detail.html', recurso=recurso, owner=owner)
 
 
 @resources_bp.route('/nuevo', methods=['GET', 'POST'])
 @login_required
 @require_permission('create', RESOURCES)
 def new_resource() -> ResponseReturnValue:
-    form = RecursoCapacitacionForm()
+    actor = current_actor()
+    form = _resource_form(actor)
     if form.validate_on_submit() and (created := saved(lambda: training_resources.create(
-            db.session, current_actor(), form_data(form, RESOURCE_FIELDS)))):
+            db.session, actor, form_data(form, RESOURCE_FIELDS)))):
         flash('Recurso de capacitación creado.', 'success')
         return _resource_page(created.id_recurso)
     return render_template('recursos_capacitacion/form.html', form=form, recurso=None)
@@ -103,7 +127,7 @@ def new_resource() -> ResponseReturnValue:
 def edit_resource(resource_id: int) -> ResponseReturnValue:
     actor = current_actor()
     recurso = training_resources.get(db.session, actor, resource_id)
-    form = RecursoCapacitacionForm(obj=recurso)
+    form = _resource_form(actor, recurso)
     if form.validate_on_submit() and saved(lambda: training_resources.update(
             db.session, actor, resource_id, form_data(form, RESOURCE_FIELDS))):
         flash('Recurso de capacitación actualizado.', 'success')

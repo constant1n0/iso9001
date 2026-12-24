@@ -25,6 +25,9 @@
     ('Fecha', capacitacion.fecha.strftime('%d/%m/%Y')),
     ('Personal', capacitacion.personal),
     ('Duración', (capacitacion.duracion_horas ~ ' h') if capacitacion.duracion_horas is not none else '—'),
-    ('Evaluación final', capacitacion.evaluacion_final or 'Sin evaluar'),
-]) }}
+    ('Evaluación final', capacitacion.evaluacion_resultado.value),
+    ('Fecha de la evaluación', capacitacion.fecha_evaluacion.strftime('%d/%m/%Y') if capacitacion.fecha_evaluacion else '—'),
+    ('Evaluador', evaluador or '—'),
+    ('Comentario de la evaluación', capacitacion.evaluacion_comentario or '—'),
+] + ([('Evaluación final (texto heredado)', capacitacion.evaluacion_final)] if capacitacion.evaluacion_final else [])) }}
 {% endblock %}

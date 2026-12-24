@@ -310,6 +310,14 @@ comprobado por su contenido además de por su extensión).
   certificados registrados y lo informa en una línea propia
   (`Equipment certificates: …`).
 
+Los certificados de competencia están en el subdirectorio
+`competence-certificates/` del almacenamiento (permisos 0700, máximo de 10 MB
+por fichero). `flask cleanup-document-files` lo limpia igual que el de los
+certificados de equipos: conserva los ficheros que cita un certificado y borra
+los huérfanos de más de una hora, con una línea propia en la salida
+(`Competence certificates: …`). Si el subdirectorio es un enlace simbólico, se
+ignora. Las copias de seguridad deben incluirlo.
+
 Las subidas, las eliminaciones, los ficheros rechazados y los borradores
 descartados se escriben en el registro de seguridad con el usuario, el
 documento, la revisión, el nombre del fichero, el tamaño y el SHA-256.

@@ -22,5 +22,8 @@
 {% call page_header('Cláusula 7.2 · Competencia', 'Editar capacitación') %}
     <a class="btn" href="{{ url_for('capacitacion.exportar_pdf', id=capacitacion.id) }}" target="_blank" rel="noopener">PDF</a>
 {% endcall %}
+{% if capacitacion.evaluacion_final %}
+<p class="muted"><strong>Evaluación final (texto heredado):</strong> {{ capacitacion.evaluacion_final }}. El texto ya no se edita: registra el resultado, la fecha y el evaluador de la evaluación.</p>
+{% endif %}
 {{ form_card(form, url_for('capacitacion.listar_capacitaciones'), 'Guardar cambios') }}
 {% endblock %}
