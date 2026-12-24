@@ -405,6 +405,125 @@ class DispositionTestCase(OriginsBase):
                              document_revisions.retention_end(db.session, revision))
 
 
+class VerifierProbesTestCase(OriginsBase):
+    """Probes from the independent verification of T5, pinned as regression tests."""
+
+    def rows(self) -> int:
+        with self.app.app_context():
+            return DisposicionRevision.query.count()
+
+    def post_form(self, url: str, **data):
+        values = {"metodo": "destruida", "fecha": "2025-02-01", "persona_id": str(self.eva),
+                  "nota": "Triturado"} | data
+        return self.client.post(url, data=values)
+
+    def test_the_disposition_route_is_for_administrators_only_per_role(self) -> None:
+        doc_id, rev1 = self.obsolete()
+        url = self.rev_url(doc_id, rev1, "disposition")
+        with patch(TODAY_IN_ROUTES, return_value=TODAY):
+            self.login(ADMIN)
+            self.assertEqual(200, self.client.get(url).status_code)
+            for role in (AUDITOR, OPERATIVO):
+                with self.subTest(role=role.name):
+                    self.login(role)
+                    for response in (self.client.get(url), self.post_form(url)):
+                        self.assertEqual(302, response.status_code)
+                    self.assertIn(DENIED, self.flashes())
+                    self.assertEqual(0, self.rows())
+            self.client.get("/logout")
+            with self.client.session_transaction() as session:
+                session.clear()
+            for response in (self.client.get(url), self.post_form(url)):
+                self.assertEqual(302, response.status_code)
+                self.assertIn("/login", response.headers["Location"])
+            self.assertEqual(0, self.rows())
+            self.login(ADMIN)
+            self.assertEqual(302, self.post_form(url).status_code)
+            self.assertEqual(1, self.rows())
+
+    def test_a_revision_of_another_document_or_a_missing_one_is_a_404_and_writes_nothing(self) -> None:
+        _, rev1 = self.obsolete("DOC-1")
+        other, _ = self.obsolete("DOC-2")
+        self.login(ADMIN)
+        with patch(TODAY_IN_ROUTES, return_value=TODAY):
+            for url in (self.rev_url(other, rev1, "disposition"),
+                        self.rev_url(other, 99999, "disposition")):
+                with self.subTest(url=url):
+                    self.assertEqual(404, self.client.get(url).status_code)
+                    self.assertEqual(404, self.post_form(url).status_code)
+                    self.assertEqual(0, self.rows())
+
+    def test_the_end_of_retention_clamps_to_the_last_day_of_the_month(self) -> None:
+        for obsolete_on, months, ends_on in ((date(2024, 1, 31), 1, date(2024, 2, 29)),
+                                             (date(2024, 2, 29), 12, date(2025, 2, 28)),
+                                             (date(2024, 12, 31), 2, date(2025, 2, 28))):
+            with self.subTest(obsolete_on=obsolete_on, months=months):
+                code = f"D-{obsolete_on:%Y%m%d}-{months}"
+                _, rev1 = self.obsolete(code, months=months, obsolete_on=obsolete_on)
+                with self.app.app_context():
+                    revision = db.session.get(DocumentRevision, rev1)
+                    self.assertEqual(ends_on, document_revisions.retention_end(db.session, revision))
+
+    def test_a_revision_without_obsolete_from_keeps_the_screens_working(self) -> None:
+        doc_id, rev1 = self.obsolete(months=12)
+        revisions = DocumentRevision.__table__
+        with self.app.app_context():
+            db.session.execute(revisions.update().where(revisions.c.id == rev1)
+                               .values(obsolete_from=None))
+            db.session.commit()
+            revision = db.session.get(DocumentRevision, rev1)
+            self.assertIsNone(revision.obsolete_from)
+            # the next revision took effect on OBSOLETE_ON: that day plus the months
+            self.assertEqual(ENDS_ON, document_revisions.retention_end(db.session, revision))
+            db.session.execute(revisions.update().where(
+                revisions.c.document_id == doc_id, revisions.c.numero == 2)
+                .values(effective_from=None))
+            db.session.commit()
+            db.session.expire_all()
+            revision = db.session.get(DocumentRevision, rev1)
+            self.assertIsNone(document_revisions.retention_end(db.session, revision))
+            self.assertEqual([], document_revisions.retention_due(db.session, WEB_ADMIN, today=TODAY))
+        self.login(ADMIN)
+        with patch(TODAY_IN_ROUTES, return_value=TODAY):
+            self.assertEqual(200, self.client.get(f"{BASE}/").status_code)
+            self.assertEqual(200, self.client.get(self.detail(doc_id)).status_code)
+        self.refused(rev1, "determinar")
+
+    def test_issuer_and_note_are_html_escaped_on_every_page(self) -> None:
+        issuer, note = "<img src=x onerror=1>", "<script>alert(1)</script>"
+        doc_id, rev1 = self.obsolete()
+        with self.app.app_context():
+            documents.update(db.session, SYSTEM, doc_id,
+                             {"origen_externo": True, "emisor_externo": issuer})
+            db.session.commit()
+        self.login(ADMIN)
+        disposition_url = self.rev_url(doc_id, rev1, "disposition")
+        with patch(TODAY_IN_ROUTES, return_value=TODAY):
+            before = {url: self.html(url) for url in (f"{BASE}/", self.detail(doc_id),
+                                                       disposition_url)}
+            self.dispose(rev1, nota=note)
+            after = {url: self.html(url) for url in (f"{BASE}/", self.detail(doc_id),
+                                                      disposition_url)}
+        escaped_issuer = "&lt;img src=x onerror=1&gt;"
+        escaped_note = "&lt;script&gt;alert(1)&lt;/script&gt;"
+        for pages in (before, after):
+            for url, page in pages.items():
+                with self.subTest(url=url):
+                    self.assertNotIn(issuer, page)
+                    self.assertNotIn(note, page)
+        for url in (f"{BASE}/", self.detail(doc_id)):
+            self.assertIn(escaped_issuer, before[url])
+        self.assertIn(escaped_note, after[self.detail(doc_id)])
+
+    def test_a_disposition_naming_an_inactive_person_is_refused(self) -> None:
+        _, rev1 = self.obsolete()
+        with self.app.app_context():
+            db.session.execute(Person.__table__.update().where(
+                Person.__table__.c.id == self.eva).values(activo=False))  # core: no audit guard
+            db.session.commit()
+        self.refused(rev1, "desactivada")
+
+
 class McpDispositionTestCase(McpDbCase):
     async def test_documents_read_output_shows_origin_retention_and_dispositions(self) -> None:
         db.session.add(Person(nombre="Ana"))
@@ -450,3 +569,40 @@ class McpDispositionTestCase(McpDbCase):
         plain = await self.call(mcp_actor(OPERATIVO), "qms_get", {"module": "documentos",
                                                                   "id": created.id})
         self.assertTrue(plain.is_error)  # no revision in force: not visible to this role
+
+    def seed_with_obsolete_and_in_force(self):
+        db.session.add(Person(nombre="Ana"))
+        db.session.commit()
+        system = Actor(None, "seed", ADMIN, "system")
+        created = documents.create(db.session, system, {
+            "title": "Norma", "code": "N-2", "category": "OTRO", "owner_id": 1, "author_id": 1,
+            "content": "v1", "conservacion_meses": 12})
+        rev1 = document_revisions.in_preparation(db.session, system, created.id)
+        # Seed by core inserts: the MCP output, not the workflow, is under test here.
+        db.session.execute(DocumentRevision.__table__.update().where(
+            DocumentRevision.__table__.c.id == rev1.id).values(
+            estado="obsoleto", effective_from=date(2023, 1, 31), obsolete_from=OBSOLETE_ON))
+        db.session.add(DocumentRevision(
+            document_id=created.id, numero=2, estado=EstadoRevision.vigente, content="v2",
+            author_id=1, effective_from=OBSOLETE_ON))
+        db.session.commit()
+        db.session.expire_all()
+        return created
+
+    async def test_obsolete_revisions_are_for_administrators_and_auditors_only(self) -> None:
+        created = self.seed_with_obsolete_and_in_force()
+        args = {"module": "documentos", "id": created.id}
+        plain = await self.call(mcp_actor(OPERATIVO), "qms_get", args)
+        self.assertFalse(plain.is_error)  # a revision is in force: the role reads the document
+        self.assertEqual(2, plain.structured_content["effective_revision"]["numero"])
+        self.assertNotIn("revisiones_obsoletas", plain.structured_content)
+        audit = await self.call(mcp_actor(AUDITOR), "qms_get", args)
+        self.assertEqual([1], [r["numero"] for r in audit.structured_content["revisiones_obsoletas"]])
+
+    def test_the_document_extras_need_no_actor_and_treat_the_caller_as_unprivileged(self) -> None:
+        from app.mcp_server.registry import MODULES
+
+        created = self.seed_with_obsolete_and_in_force()
+        extras = MODULES["documentos"].extras(db.session.get(Document, created.id))
+        self.assertEqual(2, extras["effective_revision"]["numero"])
+        self.assertNotIn("revisiones_obsoletas", extras)

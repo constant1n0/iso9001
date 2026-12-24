@@ -76,9 +76,9 @@ from collections.abc import Iterable, Mapping
 from datetime import date, datetime
 from typing import Any, NamedTuple
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from ..models import (ATTACHMENT_COLUMNS, CommunicationLog, DisposicionRevision, Document,
                       DocumentCategory, DocumentRevision, EstadoRevision, MetodoDisposicion,
@@ -381,9 +381,15 @@ def retention_due(session: Session, actor: Actor, *, today: date) -> list[Retent
     if not may_see_drafts(actor):
         raise PermissionDenied()
     today = _date(today)
+    NextRevision = aliased(DocumentRevision)
+    # Only revisions whose obsolescence date is knowable (see ``_obsolete_since``) can be due.
     rows = session.execute(
         select(DocumentRevision, Document).join(Document, Document.id == DocumentRevision.document_id)
         .where(DocumentRevision.estado == R.obsoleto, Document.conservacion_meses.is_not(None),
+               or_(DocumentRevision.obsolete_from.is_not(None),
+                   exists().where(NextRevision.document_id == DocumentRevision.document_id,
+                                  NextRevision.numero > DocumentRevision.numero,
+                                  NextRevision.effective_from.is_not(None))),
                ~exists().where(DisposicionRevision.revision_id == DocumentRevision.id)))
     due = []
     for revision, document in rows:
