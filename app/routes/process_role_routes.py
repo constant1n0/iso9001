@@ -27,7 +27,8 @@ administrators delete (policies ``PROCESS_OPERATIONS`` and
   process's related processes and the quality objectives and the risks or
   opportunities citing it (``process_operations.counts``).
 - A process's page shows every field, its related processes (the relation is
-  mutual) and the records citing it, each linked (PR2). The related-process
+  mutual) and the records citing it, each linked (PR2), the audits that cite it and the
+  audit programmes that plan it among them (9.2 and 9.2.2, only to readers of audits). The related-process
   picker leaves out the process itself; picking none removes every relation.
 - The role list, by name, shows whom each role reports to, how many people
   hold it (inactive ones included) and its quality commitment. A role's page
@@ -125,14 +126,16 @@ def show_process(process_id: int) -> ResponseReturnValue:
     controls = operational_controls.items.list_(db.session, actor, proceso_id=process_id)
     changes = (qms_changes.changes.list_(db.session, actor, proceso_id=process_id)
                if can('read', 'qms_changes') else None)
-    cited = citas.objetivos or citas.riesgos or citas.oportunidades or environment or controls
+    cited = (citas.objetivos or citas.riesgos or citas.oportunidades or environment or controls
+             or citas.auditorias or citas.lineas_programa)
     return render_template(
         'procesos/detail.html', proceso=proceso, relacionados=relacionados, citas=citas,
         environment=environment, controls=controls, changes=changes,
         responsable=people.names(db.session, actor, [proceso.responsable_id]).get(
             proceso.responsable_id),
         # Unknown change citations are not proof that deletion is safe.
-        eliminable=not relacionados and not cited and changes is not None and not changes)
+        eliminable=(not relacionados and not cited and changes is not None and not changes
+                    and citas.auditorias is not None))
 
 
 def _process_form(actor: Actor, proceso: ProcesoOperacion | None = None) -> ProcesoForm:

@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from test_nonconformity_service import ServiceBase, actor, errors
 
 from app.extensions import db
-from app.models import Auditoria, EstadoAuditoriaEnum, RoleEnum
+from app.models import Auditoria, EstadoAuditoriaEnum, Person, RoleEnum
 
 ADMIN, AUDITOR, OPERATIVO = (
     RoleEnum.ADMINISTRADOR,
@@ -108,8 +108,16 @@ class ReadTestCase(AuditServiceBase):
 
 
 class WriteBase(AuditServiceBase):
+    def report(self) -> dict:
+        """The report an audit needs to be completed (9.2.2 e); the person is a core insert."""
+        person = db.session.execute(Person.__table__.insert().values(nombre="Ana Pérez"))
+        db.session.commit()
+        return {"conclusion": "conforme", "fecha_informe": date(2026, 10, 2),
+                "informado_a_id": person.inserted_primary_key[0]}
+
     def create(self, who=None, **overrides) -> Auditoria:
-        audit = service().create(db.session, who or actor(AUDITOR), VALID | overrides)
+        audit = service().create(db.session, who or actor(AUDITOR), VALID | overrides,
+                                 today=date(2026, 10, 3))
         db.session.commit()
         return audit
 
@@ -143,7 +151,7 @@ class CreateTestCase(WriteBase):
 
     def test_state_defaults_to_pendiente_and_accepts_an_enum_or_its_name(self) -> None:
         self.assertIs(PENDIENTE, self.create().estado)
-        self.assertIs(COMPLETADA, self.create(estado="COMPLETADA").estado)
+        self.assertIs(COMPLETADA, self.create(estado="COMPLETADA", **self.report()).estado)
         self.assertIs(
             EstadoAuditoriaEnum.CANCELADA,
             self.create(estado=EstadoAuditoriaEnum.CANCELADA).estado,
@@ -209,7 +217,7 @@ class UpdateTestCase(WriteBase):
         created_at = audit.created_at
         service().update(
             db.session, actor(ADMIN, user_id=8), audit.id,
-            {"estado": "COMPLETADA", "auditor": "Eva"},
+            {"estado": "COMPLETADA", "auditor": "Eva"} | self.report(), today=date(2026, 10, 3),
         )
         db.session.commit()
         self.assertEqual((COMPLETADA, "Eva"), (audit.estado, audit.auditor))

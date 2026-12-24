@@ -15,7 +15,7 @@ from werkzeug.security import generate_password_hash
 
 from app import session_lifetime
 from app.extensions import db
-from app.models import Auditoria, AuditLog, EstadoAuditoriaEnum, RoleEnum, User
+from app.models import Auditoria, AuditLog, EstadoAuditoriaEnum, Person, RoleEnum, User
 from app.services import audit, errors
 
 PASSWORD_HASH = generate_password_hash("StrongPassword123!")
@@ -77,9 +77,21 @@ class AuditRoutesTestCase(unittest.TestCase):
                 who,
                 {"area_auditada": "Semilla", "fecha": date(2026, 10, 1),
                  "auditor": "Eva", "resultado": "OK"} | values,
+                today=date(2026, 12, 31),
             )
             db.session.commit()
             return created.id
+
+    def person(self) -> int:
+        with self.app.app_context():
+            result = db.session.execute(Person.__table__.insert().values(nombre="Ana Pérez"))
+            db.session.commit()
+            return result.inserted_primary_key[0]
+
+    def report(self) -> dict:
+        """What completing an audit needs (9.2.2 e), as the form posts it."""
+        return {"conclusion": "conforme", "fecha_informe": "2026-10-06",
+                "informado_a_id": str(self.person())}
 
     def rows(self):
         with self.app.app_context():
@@ -111,9 +123,11 @@ class AuditRoutesTestCase(unittest.TestCase):
     def test_edit_is_audited_and_stamps_the_editor(self) -> None:
         audit_id = self.seed()
         self.login(RoleEnum.AUDITOR)
-        response = self.client.post(
-            f"{BASE}/editar/{audit_id}", data=FORM | {"estado": "COMPLETADA"}
-        )
+        with patch("app.routes.auditoria_routes.local_today", return_value=date(2026, 10, 10)):
+            response = self.client.post(
+                f"{BASE}/editar/{audit_id}",
+                data=FORM | {"estado": "COMPLETADA"} | self.report(),
+            )
         self.assertEqual(302, response.status_code)
         self.assertIn(("success", "Auditoría actualizada exitosamente"), self.flashes())
         with self.app.app_context():
@@ -173,7 +187,8 @@ class AuditRoutesTestCase(unittest.TestCase):
     def test_list_filters_and_pagination_are_unchanged(self) -> None:
         self.seed(area_auditada="Compras", auditor="Luis", fecha=date(2026, 9, 1))
         self.seed(area_auditada="Ventas", auditor="Eva", fecha=date(2026, 10, 1),
-                  estado="COMPLETADA")
+                  estado="COMPLETADA", conclusion="conforme", fecha_informe=date(2026, 10, 2),
+                  informado_a_id=self.person())
         self.login()
         html = self.client.get(f"{BASE}/").get_data(as_text=True)
         self.assertIn("Compras", html)

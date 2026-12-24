@@ -46,7 +46,7 @@ LATER_AUDITED_TABLES = frozenset(
      'production_control_records', 'production_preservation_records', 'production_changes',
      'customer_property', 'property_incidents', 'post_delivery_activities',
      'product_releases', 'release_verifications', 'customer_orders', 'customer_order_revisions',
-     'stakeholder_requirements'}
+     'stakeholder_requirements', 'programa_procesos'}
 )
 
 
@@ -155,16 +155,17 @@ class MigrationsTestCase(unittest.TestCase):
                 connection.execute(text("INSERT INTO auditorias (area_auditada, fecha, auditor, resultado, estado, "
                     "alcance, criterios) VALUES ('Compras', '2026-10-01', 'Ana', 'OK', 'PENDIENTE', "
                     "'Compras', 'ISO 9001:2026')"))
-            before = self._rows('SELECT * FROM auditorias')
+            before = self._named_rows('SELECT * FROM auditorias')
             upgrade(directory=MIGRATIONS_DIR)
-            self.assertEqual([row + (None,) for row in before], self._rows('SELECT * FROM auditorias'))
+            self._assert_rows_kept([row | {'objetivos': None} for row in before],
+                                   'SELECT * FROM auditorias')
             column = {c['name']: c for c in inspect(db.engine).get_columns('auditorias')}['objetivos']
             self.assertTrue(column['nullable'])
             self.assertEqual([], self._schema_differences())
             with db.engine.begin() as connection:
                 connection.execute(text("UPDATE auditorias SET objetivos = 'Verificar compras'"))
             downgrade(directory=MIGRATIONS_DIR, revision='b7d9f1a3c5e8')
-            self.assertEqual(before, self._rows('SELECT * FROM auditorias'))
+            self.assertEqual(before, self._named_rows('SELECT * FROM auditorias'))
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 
@@ -2321,7 +2322,7 @@ class MigrationsTestCase(unittest.TestCase):
     def test_nonconformity_product_upgrade_keeps_data_and_guards_the_quantity_and_downgrade_drops_it(self):
         from alembic.script import ScriptDirectory
         scripts = ScriptDirectory(MIGRATIONS_DIR)
-        self.assertEqual(['d4f6a8c0e2b5'], scripts.get_heads())
+        self.assertEqual(1, len(scripts.get_heads()))  # later revisions move the head on
         self.assertEqual('c2e4a6b8d0f1', scripts.get_revision('d4f6a8c0e2b5').down_revision)
         columns = {'producto_servicio', 'lote', 'cantidad'}
         with self.app.app_context():
@@ -2362,6 +2363,112 @@ class MigrationsTestCase(unittest.TestCase):
             self.assertFalse(columns & {
                 c['name'] for c in inspect(db.engine).get_columns('no_conformidades')})
             self.assertEqual(before, self._rows('SELECT * FROM no_conformidades'))
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
+    def test_audit_report_and_programme_processes_upgrade_keeps_data_guards_them_and_downgrade_drops_them(self):
+        from alembic.script import ScriptDirectory
+        scripts = ScriptDirectory(MIGRATIONS_DIR)
+        self.assertEqual(['e6a8c0d2f4b7'], scripts.get_heads())
+        self.assertEqual('d4f6a8c0e2b5', scripts.get_revision('e6a8c0d2f4b7').down_revision)
+        columns = {'conclusion', 'fecha_informe', 'informado_a_id'}
+        tables = {'auditoria_procesos', 'programa_procesos'}
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='d4f6a8c0e2b5')
+            self.assertFalse(columns & {c['name'] for c in inspect(db.engine).get_columns('auditorias')})
+            self.assertFalse(tables & set(inspect(db.engine).get_table_names()))
+            with db.engine.begin() as connection:
+                for statement in (
+                    "INSERT INTO personas (nombre) VALUES ('Ana')",
+                    "INSERT INTO procesos_operacion (proceso) VALUES ('Compras')",
+                    "INSERT INTO programas_auditoria (anio, objetivos, alcance) "
+                    "VALUES (2026, 'Todo', 'SGC')",
+                    "INSERT INTO auditorias (area_auditada, fecha, auditor, resultado, estado) "
+                    "VALUES ('Compras', '2026-03-01', 'Luis', 'Cerrada', 'COMPLETADA')",
+                ):
+                    connection.execute(text(statement))
+            before = {name: self._named_rows(f'SELECT * FROM {name}') for name in (
+                'personas', 'procesos_operacion', 'programas_auditoria', 'auditorias')}
+            upgrade(directory=MIGRATIONS_DIR)
+            for name, rows in before.items():  # nothing is touched or backfilled
+                with self.subTest(table=name):
+                    self._assert_rows_kept(rows, f'SELECT * FROM {name}')
+            self.assertEqual([(None, None, None)], self._rows(
+                'SELECT conclusion, fecha_informe, informado_a_id FROM auditorias'))
+            inspector = inspect(db.engine)
+            found = {c['name']: c for c in inspector.get_columns('auditorias')}
+            self.assertLessEqual(columns, found.keys())
+            self.assertEqual(20, found['conclusion']['type'].length)
+            self.assertTrue(all(found[name]['nullable'] for name in columns))
+            self.assertIn('ck_auditorias_conclusion', {
+                c['name'] for c in inspector.get_check_constraints('auditorias')})
+            self.assertEqual(
+                ('personas', 'RESTRICT'),
+                next((f['referred_table'], f['options'].get('ondelete'))
+                     for f in inspector.get_foreign_keys('auditorias')
+                     if f['name'] == 'fk_auditorias_informado_a_id_personas'))
+            self.assertIn('ix_auditorias_informado_a_id',
+                          {i['name'] for i in inspector.get_indexes('auditorias')})
+            pk = inspector.get_pk_constraint('auditoria_procesos')
+            self.assertEqual(('pk_auditoria_procesos', {'auditoria_id', 'proceso_id'}),
+                             (pk['name'], set(pk['constrained_columns'])))
+            self.assertEqual(
+                {'fk_auditoria_procesos_auditoria_id_auditorias': ('auditorias', 'RESTRICT'),
+                 'fk_auditoria_procesos_proceso_id_procesos_operacion':
+                     ('procesos_operacion', 'RESTRICT')},
+                {f['name']: (f['referred_table'], f['options'].get('ondelete'))
+                 for f in inspector.get_foreign_keys('auditoria_procesos')})
+            self.assertEqual(
+                {'fk_programa_procesos_programa_id_programas_auditoria':
+                     ('programas_auditoria', 'RESTRICT'),
+                 'fk_programa_procesos_proceso_id_procesos_operacion':
+                     ('procesos_operacion', 'RESTRICT'),
+                 'fk_programa_procesos_created_by_id_users': ('users', 'SET NULL'),
+                 'fk_programa_procesos_updated_by_id_users': ('users', 'SET NULL')},
+                {f['name']: (f['referred_table'], f['options'].get('ondelete'))
+                 for f in inspector.get_foreign_keys('programa_procesos')})
+            self.assertLessEqual(
+                {'ck_programa_procesos_frecuencia', 'ck_programa_procesos_metodo',
+                 'ck_programa_procesos_importancia'},
+                {c['name'] for c in inspector.get_check_constraints('programa_procesos')})
+            self.assertIn('uq_programa_procesos_pair', {
+                u['name'] for u in inspector.get_unique_constraints('programa_procesos')})
+            self.assertEqual([], self._schema_differences())
+            line = ("INSERT INTO programa_procesos (programa_id, proceso_id, frecuencia, metodo, "
+                    "importancia) VALUES (1, 1, 'anual', 'mixta', 'Resultados previos')")
+            with db.engine.begin() as connection:
+                connection.execute(text(line))
+                connection.execute(text(
+                    "INSERT INTO auditoria_procesos (auditoria_id, proceso_id) VALUES (1, 1)"))
+                connection.execute(text(
+                    "UPDATE auditorias SET conclusion = 'no_conforme', "
+                    "fecha_informe = '2026-03-02', informado_a_id = 1"))
+            for refused in (
+                line,  # the pair is unique
+                line.replace("'anual'", "'diaria'"),
+                line.replace("'mixta'", "'En el lugar'"),
+                line.replace("'Resultados previos'", "'   '"),
+                line.replace("(1, 1,", "(1, 99,"),  # unknown process
+                line.replace("(1, 1,", "(99, 1,"),  # unknown programme
+                "INSERT INTO auditoria_procesos (auditoria_id, proceso_id) VALUES (1, 1)",  # once
+                "INSERT INTO auditoria_procesos (auditoria_id, proceso_id) VALUES (1, 99)",
+                "INSERT INTO auditoria_procesos (auditoria_id, proceso_id) VALUES (99, 1)",
+                "UPDATE auditorias SET conclusion = 'Conforme'",
+                "UPDATE auditorias SET informado_a_id = 99",
+                "DELETE FROM personas",  # reported to
+                "DELETE FROM procesos_operacion",  # cited and planned
+                "DELETE FROM programas_auditoria",  # has lines
+                "DELETE FROM auditorias",  # its citations go first
+            ):
+                with self.subTest(refused=refused), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(refused))
+            downgrade(directory=MIGRATIONS_DIR, revision='d4f6a8c0e2b5')
+            self.assertFalse(columns & {c['name'] for c in inspect(db.engine).get_columns('auditorias')})
+            self.assertFalse(tables & set(inspect(db.engine).get_table_names()))
+            for name, rows in before.items():  # the records themselves are kept
+                with self.subTest(table=name):
+                    self._assert_rows_kept(rows, f'SELECT * FROM {name}')
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 

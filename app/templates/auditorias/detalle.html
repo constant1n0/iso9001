@@ -45,6 +45,9 @@
         <li class="list__item"><span class="list__primary">Equipo auditor</span><span class="list__secondary">
             {%- for persona in auditoria.equipo %}{{ persona.nombre }}{% if not persona.activo %} (desactivada){% endif %}{% if not loop.last %}, {% endif %}{% else %}—{% endfor -%}
         </span></li>
+        <li class="list__item"><span class="list__primary">Procesos auditados</span><span class="list__secondary">
+            {%- for proceso in auditoria.procesos %}<a href="{{ url_for('proceso.show_process', process_id=proceso.id_proceso) }}">{{ proceso.proceso }}</a>{% if not loop.last %}, {% endif %}{% else %}—{% endfor -%}
+        </span></li>
     </ul>
 </article>
 
@@ -65,6 +68,15 @@
         </div>
     </article>
 </section>
+
+<article class="card">
+    <header class="card__header"><h2 class="card__title" id="informe">Informe · 9.2.2 e</h2></header>
+    <ul class="list">
+        <li class="list__item"><span class="list__primary">Conclusión</span><span class="list__secondary">{{ auditoria.conclusion.value if auditoria.conclusion else '—' }}</span></li>
+        <li class="list__item"><span class="list__primary">Fecha del informe</span><span class="list__secondary">{{ auditoria.fecha_informe.strftime('%d/%m/%Y') if auditoria.fecha_informe else '—' }}</span></li>
+        <li class="list__item"><span class="list__primary">Informado a</span><span class="list__secondary">{{ personas.get(auditoria.informado_a_id, '—') }}</span></li>
+    </ul>
+</article>
 
 <section aria-labelledby="hallazgos">
     <div class="section-header">

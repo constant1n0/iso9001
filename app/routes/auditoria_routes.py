@@ -38,9 +38,10 @@ from flask import Blueprint, current_app, render_template, redirect, url_for, fl
 from flask.typing import ResponseReturnValue
 from flask_login import login_required
 from ..models import Auditoria, EstadoAuditoriaEnum, HallazgoAuditoria
+from ..audit_notifications import local_today
 from ..forms import AuditoriaForm, HallazgoForm, person_choices, programme_choices
 from ..extensions import db
-from ..services import audit_findings, audit_programmes, audits, people
+from ..services import audit_findings, audit_programmes, audits, people, process_operations
 from ..services.actor import Actor
 from ..services.errors import Conflict, NotFound, ValidationError
 from ..utils.permissions import require_permission
@@ -53,7 +54,8 @@ bp = Blueprint('auditoria', __name__, url_prefix='/auditorias')
 
 FORM_FIELDS = ('area_auditada', 'fecha', 'auditor', 'auditor_id', 'resultado',
                'estado', 'programa_id', 'objetivos', 'alcance', 'criterios',
-               'responsable_area_id', 'equipo_ids')
+               'responsable_area_id', 'equipo_ids', 'proceso_ids',
+               'conclusion', 'fecha_informe', 'informado_a_id')
 FINDING_FIELDS = ('tipo', 'clausula', 'descripcion', 'evidencia')
 
 
@@ -65,12 +67,15 @@ def _form_data(form):
 def _with_choices(form, actor, auditoria=None):
     """Fill the programme and people pickers; people the audit cites stay offered."""
     form.programa_id.choices = programme_choices(audit_programmes.list_(db.session, actor))
-    for name in ('auditor_id', 'responsable_area_id'):
+    for name in ('auditor_id', 'responsable_area_id', 'informado_a_id'):
         getattr(form, name).choices = person_choices(
             people.choices(db.session, actor, include=getattr(auditoria, name, None)))
     team = people.choices(db.session, actor) + [
         p for p in getattr(auditoria, 'equipo', []) if not p.activo]
     form.equipo_ids.choices = person_choices(team)[1:]  # no empty choice in a multi-select
+    form.proceso_ids.choices = [(p.id_proceso, p.proceso) for p in sorted(
+        process_operations.list_(db.session, actor),
+        key=lambda process: (process.proceso.casefold(), process.id_proceso))]
     return form
 
 
@@ -147,7 +152,7 @@ def nueva_auditoria():
     if request.method == 'GET':  # «+ Nueva auditoría» on a programme's page
         form.programa_id.data = request.args.get('programa_id', type=int)
     if form.validate_on_submit() and committed(
-        lambda: audits.create(db.session, actor, _form_data(form))
+        lambda: audits.create(db.session, actor, _form_data(form), today=local_today())
     ):
         flash('Auditoría creada exitosamente', 'success')
         return redirect(url_for('auditoria.listar_auditorias'))
@@ -171,7 +176,7 @@ def editar_auditoria(id):
 
     _with_choices(form, actor, auditoria)
     if form.validate_on_submit() and committed(
-        lambda: audits.update(db.session, actor, id, _form_data(form))
+        lambda: audits.update(db.session, actor, id, _form_data(form), today=local_today())
     ):
         flash('Auditoría actualizada exitosamente', 'success')
         return redirect(url_for('auditoria.listar_auditorias'))
@@ -199,8 +204,8 @@ def _audit_context(actor: Actor, auditoria: Auditoria) -> dict:
         auditoria=auditoria,
         programa=programa,
         hallazgos=audit_findings.list_(db.session, actor, auditoria_id=auditoria.id),
-        personas=people.names(db.session, actor,
-                              (auditoria.auditor_id, auditoria.responsable_area_id)),
+        personas=people.names(db.session, actor, (
+            auditoria.auditor_id, auditoria.responsable_area_id, auditoria.informado_a_id)),
     )
 
 

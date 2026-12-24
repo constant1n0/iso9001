@@ -784,8 +784,19 @@ programme per year.
   scope, and **Auditorías del programa**: each audit with its date, area, lead
   auditor, state and its findings counted by type (up to the first 100 audits).
   **+ Nueva auditoría** there creates an audit already in the programme.
+- **Planned processes** (clause 9.2.2 a): on the programme page,
+  **+ Añadir proceso** asks for the process, the **Frecuencia de auditoría**
+  (audit frequency: monthly, quarterly, half-yearly, yearly or every two
+  years), the **Método de auditoría** (audit method: on site, remote, document
+  review or mixed) and the **Importancia del proceso** (why it matters:
+  results of earlier audits or risks; up to 1000 characters). Each process
+  appears once and can be edited or removed even in an approved programme.
+  Next to each process the page lists the programme's audits that cite it,
+  cancelled ones excluded, and **Sin auditar** (not audited) when there is
+  none. The programme PDF repeats that table.
 - A programme with audits cannot be deleted: **No se puede eliminar un
-  programa que tiene auditorías; quítalas antes.**
+  programa que tiene auditorías; quítalas antes.** Deleting a programme
+  without audits also deletes its planned processes.
 - **PDF** produces the programme: year, state, approver and approval date,
   objectives and scope, and every audit by date with its area, lead auditor,
   state and findings by type.
@@ -808,8 +819,21 @@ range). Click an audit's area to open its page.
   **Alcance** and **Criterios de auditoría** (for example *ISO 9001:2026,
   procedimientos internos*). Earlier audits have no objectives and show **—**
   until they are filled in;
-- **Resultado** (required);
+- **Resultado** (required): the report summary;
+- **Conclusión del informe** (report conclusion: **Conforme**, **Conforme con
+  observaciones** or **No conforme**), **Fecha del informe** (report date) and
+  **Informado a** (the person the results were reported to; clause 9.2.2 e).
+  All three are required to complete an audit; otherwise the form comes back
+  with **Para completar la auditoría indica la conclusión, la fecha del
+  informe y la persona a quien se informó.** The report date cannot be after
+  today or before the audit date. Audits completed before this change keep
+  saving without a report;
+- **Procesos auditados** (audited processes, several): a cited process cannot
+  be deleted;
 - **Estado**: **Pendiente**, **En Proceso**, **Completada** or **Cancelada**.
+
+The audit page and PDF show the **Informe · 9.2.2 e** and the **Procesos
+auditados**.
 
 The audit's old **Acción Correctiva** text can no longer be edited: actions
 come from the findings. Text from earlier versions shows on the page and PDF
@@ -1161,7 +1185,10 @@ To add a process, click **+ Nuevo proceso** and fill in:
   are offered).
 - **A process's page** shows every field, its **Procesos relacionados** and
   the **Registros que citan el proceso** (records citing the process):
-  **Objetivos de calidad**, **Riesgos** and **Oportunidades**, each linked.
+  **Objetivos de calidad**, **Riesgos** and **Oportunidades**, each linked,
+  and, for those who may read audits, the **Auditorías · 9.2** citing it and
+  the **Programas de auditoría · 9.2.2** planning it. A process cited that way
+  cannot be deleted.
 - **Deleting**: only a process without related processes that no objective,
   risk or opportunity cites can be deleted. Otherwise its page shows no
   **Eliminar** button and the system refuses the delete with one of these

@@ -59,7 +59,9 @@ class FilterTestCase(McpDbCase):
         self.assertEqual(1, await total("no_conformidades", {"gravedad": "menor"}))
         self.assertEqual(0, await total("no_conformidades",
                                         {"origen": "cliente", "gravedad": "mayor"}))
-        self.seed("auditorias", estado="COMPLETADA")
+        person = self.seed("personas")
+        self.seed("auditorias", estado="COMPLETADA", conclusion="conforme",
+                  fecha_informe="2026-10-02", informado_a_id=person)
         self.assertEqual(1, await total("auditorias", {"estado": "COMPLETADA"}))
         self.assertEqual(0, await total("auditorias", {"estado": "PENDIENTE"}))
 

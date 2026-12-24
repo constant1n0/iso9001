@@ -43,6 +43,20 @@ a write that sends a value other than the stored one is refused (``LEGACY_CORREC
 the same value, or a blank one for an audit without text, is accepted and changes nothing.
 Stored values are kept.
 
+The report (ISO 9001 9.2.2 e, decision D5 of ``quality-hardening``): ``conclusion`` (a member
+of ``ConclusionAuditoria`` or its name), ``fecha_informe`` and ``informado_a_id`` (the person the
+results were reported to). All three are required for an audit to be completed
+(``REPORT_MISSING``): a write that leaves the audit completed without any of them is refused,
+unless the audit was already completed without a report before they existed and still has none
+(no backfill: it keeps saving). The report date is never before the audit date and never after
+``today``, the adapter's local date; a date already stored is kept as it is, so a write that
+leaves it alone may omit ``today``.
+
+``proceso_ids`` (D6) is a list of process ids that replaces the processes the audit cites
+(``auditoria_procesos``); duplicates collapse and every id must exist. Like the team it has no
+audit row of its own: every audit row carries ``proceso_ids``. A cited process cannot be deleted
+(``process_operations``); deleting the audit removes its own citations.
+
 Findings (``audit_findings``, decision AP4) hold links to their
 nonconformities, so an audit with findings cannot be deleted: ``delete``
 raises ``Conflict`` asking to delete them first, and the foreign key
@@ -57,7 +71,7 @@ audit that a change to the QMS names as its origin deleted
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import exists, func, select
@@ -65,7 +79,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import (
-    Auditoria, CambioSGC, EstadoAuditoriaEnum, HallazgoAuditoria, Person, ProgramaAuditoria,
+    Auditoria, CambioSGC, ConclusionAuditoria, EstadoAuditoriaEnum, HallazgoAuditoria, Person,
+    ProcesoOperacion, ProgramaAuditoria,
 )
 from . import audit, crud, fields, people, policy
 from .actor import Actor
@@ -86,6 +101,11 @@ DELETE_CONFLICT = (
     "vuelve a intentarlo."
 )
 CITED_BY_CHANGES = "No se puede eliminar una auditoría a la que se refieren cambios en el SGC."
+PROCESS_IDS = "El campo «proceso_ids» debe ser una lista de identificadores de proceso."
+REPORT_FUTURE = "La fecha del informe no puede ser posterior a hoy."
+REPORT_BEFORE_AUDIT = "La fecha del informe no puede ser anterior a la fecha de la auditoría."
+REPORT_MISSING = "Para completar la auditoría indica {missing}."
+REPORT_DATE = "El campo «fecha_informe» debe ser una fecha."
 
 
 def _foreign_key(model: type) -> str:
@@ -182,7 +202,7 @@ AUDITOR_MAX = 50  # mirrors Auditoria.auditor and the web form
 WRITABLE_FIELDS = frozenset({
     "area_auditada", "fecha", "auditor", "auditor_id", "resultado",
     "estado", "programa_id", "objetivos", "alcance", "criterios", "responsable_area_id",
-    "equipo_ids",
+    "equipo_ids", "proceso_ids", "conclusion", "fecha_informe", "informado_a_id",
 })
 REQUIRED_ON_CREATE = frozenset({"area_auditada", "fecha", "resultado"})
 LEGACY_CORRECTIVE_TEXT = (
@@ -190,6 +210,30 @@ LEGACY_CORRECTIVE_TEXT = (
     "auditorías: registre las acciones correctivas de sus hallazgos."
 )
 NAME_OR_PERSON = "auditor"  # required on create unless ``auditor_id`` fills it
+# The report fields an audit needs to be completed, with how the refusal names them.
+REPORT_FIELDS = (("conclusion", "la conclusión"), ("fecha_informe", "la fecha del informe"),
+                 ("informado_a_id", "la persona a quien se informó"))
+
+
+def _optional_conclusion(data: Mapping[str, Any]) -> ConclusionAuditoria | None:
+    """The conclusion as a member or its name; ``None`` or blank means none."""
+    if data["conclusion"] is None or data["conclusion"] == "":
+        return None
+    return fields.enum_member(data, "conclusion", ConclusionAuditoria)
+
+
+def _optional_date(data: Mapping[str, Any], key: str) -> date | None:
+    """A real ``date`` (not a ``datetime`` or text) or ``None``."""
+    value = data[key]
+    if value is not None and (not isinstance(value, date) or isinstance(value, datetime)):
+        raise ValidationError(REPORT_DATE)
+    return value
+
+
+def _today(today: Any) -> date:
+    if not isinstance(today, date) or isinstance(today, datetime):
+        raise ValueError("today must be a date")  # a programming error, not user input
+    return today
 
 
 def _check_legacy_text(data: Mapping[str, Any], current: Auditoria | None) -> None:
@@ -203,9 +247,10 @@ def _check_legacy_text(data: Mapping[str, Any], current: Auditoria | None) -> No
 
 
 def _clean(
-    session: Session, data: Mapping[str, Any], current: Auditoria | None = None
-) -> tuple[dict[str, Any], list[Person] | None]:
-    """Validated column values and the team (``None`` when ``equipo_ids`` is absent).
+    session: Session, data: Mapping[str, Any], current: Auditoria | None = None,
+    today: date | None = None,
+) -> tuple[dict[str, Any], list[Person] | None, list[ProcesoOperacion] | None]:
+    """Validated column values, the team and the cited processes (``None`` when absent).
 
     ``current`` is the audit being updated (``None`` when creating). The
     programme year and independence rules run on the result (``_check``).
@@ -231,17 +276,53 @@ def _clean(
     for key in ("objetivos", "alcance", "criterios"):
         if key in data:
             clean[key] = fields.text(data, key, strip=False)
+    if "conclusion" in data:
+        clean["conclusion"] = _optional_conclusion(data)
+    if "fecha_informe" in data:
+        clean["fecha_informe"] = _optional_date(data, "fecha_informe")
+        stored = None if current is None else current.fecha_informe
+        if (clean["fecha_informe"] is not None and clean["fecha_informe"] != stored
+                and clean["fecha_informe"] > _today(today)):
+            raise ValidationError(REPORT_FUTURE)
     if "programa_id" in data:
         clean["programa_id"] = fields.integer(data, "programa_id")
     # Last: these query the database.
-    for key in ("auditor_id", "responsable_area_id"):
+    for key in ("auditor_id", "responsable_area_id", "informado_a_id"):
         if key in data:
             clean[key] = people.reference(session, data, key, getattr(current, key, None))
     team = None
     if "equipo_ids" in data:
         team = _team(session, data["equipo_ids"],
                      set(current.equipo_ids) if current is not None else set())
-    return clean, team
+    processes = _processes(session, data["proceso_ids"]) if "proceso_ids" in data else None
+    return clean, team, processes
+
+
+def _processes(session: Session, value: Any) -> list[ProcesoOperacion]:
+    """The processes named by ``value`` (duplicates ignored); each must exist.
+
+    The rows are read under a key-share lock, so a process cannot be deleted before the
+    adapter commits the citation.
+    """
+    if value is None:
+        return []
+    if not isinstance(value, (list, tuple)) or not all(
+        isinstance(item, int) and not isinstance(item, bool) for item in value
+    ):
+        raise ValidationError(PROCESS_IDS)
+    wanted = set(value)
+    searchable = [item for item in wanted if people.is_db_id(item)]
+    found = list(session.scalars(
+        select(ProcesoOperacion).where(ProcesoOperacion.id_proceso.in_(searchable))
+        .order_by(ProcesoOperacion.id_proceso).with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )) if searchable else []
+    missing = sorted(wanted - {process.id_proceso for process in found})
+    if missing:
+        raise ValidationError(
+            f"Procesos desconocidos en «proceso_ids»: {', '.join(map(str, missing))}."
+        )
+    return found
 
 
 def _team(session: Session, value: Any, current: set[int]) -> list[Person]:
@@ -289,6 +370,7 @@ def _check(
                    else set(current.equipo_ids) if current is not None else set())
         if owner in members:
             raise ValidationError(TEAM_OWNS_AREA)
+    _check_report(final, current)
     programme_id = final("programa_id")
     if programme_id is not None and ("programa_id" in values or "fecha" in values):
         anio = _programme_year(session, programme_id)
@@ -297,6 +379,24 @@ def _check(
             raise ValidationError(
                 f"La fecha de la auditoría debe estar en {anio}, el año de su programa."
             )
+
+
+def _check_report(final: Any, current: Auditoria | None) -> None:
+    """A completed audit has its report; the date never precedes the audit's.
+
+    An audit completed before the report existed, and still without one, keeps saving.
+    """
+    held = final("fecha_informe")
+    if held is not None and final("fecha") is not None and held < final("fecha"):
+        raise ValidationError(REPORT_BEFORE_AUDIT)
+    if final("estado") is not EstadoAuditoriaEnum.COMPLETADA:
+        return
+    missing = [label for key, label in REPORT_FIELDS if final(key) is None]
+    legacy = (current is not None and current.estado is EstadoAuditoriaEnum.COMPLETADA
+              and all(getattr(current, key) is None for key, _ in REPORT_FIELDS))
+    if missing and not (legacy and len(missing) == len(REPORT_FIELDS)):
+        listed = " y ".join([", ".join(missing[:-1]), missing[-1]] if len(missing) > 1 else missing)
+        raise ValidationError(REPORT_MISSING.format(missing=listed))
 
 
 def _programme_year(session: Session, programme_id: int) -> int:
@@ -314,7 +414,8 @@ def _programme_year(session: Session, programme_id: int) -> int:
 
 def _snapshot(found: Auditoria) -> dict[str, Any]:
     """Column values plus ``equipo_ids``, as stored on the audit's audit rows."""
-    return audit.snapshot(found) | {"equipo_ids": found.equipo_ids}
+    return audit.snapshot(found) | {"equipo_ids": found.equipo_ids,
+                                    "proceso_ids": found.proceso_ids}
 
 
 def _fill_auditor(
@@ -346,40 +447,51 @@ def _cited_by_changes(session: Session, audit_id: int) -> bool:
     return bool(session.scalar(select(exists().where(CambioSGC.auditoria_id == audit_id))))
 
 
-def create(session: Session, actor: Actor, data: Mapping[str, Any]) -> Auditoria:
-    """Create an audit; area, date, result and the auditor (name or person) are required."""
+def create(
+    session: Session, actor: Actor, data: Mapping[str, Any], *, today: date | None = None
+) -> Auditoria:
+    """Create an audit; area, date, result and the auditor (name or person) are required.
+
+    ``today`` is needed when ``fecha_informe`` is given (see the module docstring).
+    """
     policy.require(actor, Action.CREATE, Resource.AUDITS)
     if not isinstance(data, Mapping):
         raise ValidationError(NOT_A_MAPPING)
     data = _fill_auditor(session, data)
     fields.require_keys(data, REQUIRED_ON_CREATE | {NAME_OR_PERSON})
-    values, team = _clean(session, data)
+    values, team, processes = _clean(session, data, today=today)
     _check(session, values, team)
     created = Auditoria(**({"estado": EstadoAuditoriaEnum.PENDIENTE} | values),
-                        equipo=team or [])
+                        equipo=team or [], procesos=processes or [])
     stamp_created(created, actor)
     session.add(created)
     try:
         row = audit.record(session, actor, "create", created)  # flushes to obtain the id
     except IntegrityError as exc:
         raise Conflict() from exc
-    row.after = _snapshot(created)  # the row is still pending: add the team
+    row.after = _snapshot(created)  # the row is still pending: add the team and the processes
     return created
 
 
 def update(
-    session: Session, actor: Actor, audit_id: int, data: Mapping[str, Any]
+    session: Session, actor: Actor, audit_id: int, data: Mapping[str, Any],
+    *, today: date | None = None,
 ) -> Auditoria:
-    """Apply the given fields; ``equipo_ids`` replaces the team.
+    """Apply the given fields; ``equipo_ids`` replaces the team, ``proceso_ids`` the processes.
 
-    A call that changes nothing writes nothing.
+    A call that changes nothing writes nothing. ``today`` is needed when ``fecha_informe``
+    changes to a new date (see the module docstring).
     """
     policy.require(actor, Action.UPDATE, Resource.AUDITS)
     found = _load(session, audit_id)
-    values, team = _clean(session, _fill_auditor(session, data, found), current=found)
+    values, team, processes = _clean(session, _fill_auditor(session, data, found),
+                                     current=found, today=today)
     if team is not None and {person.id for person in team} == set(found.equipo_ids):
         team = None
-    if team is None and all(getattr(found, key) == value for key, value in values.items()):
+    if processes is not None and [p.id_proceso for p in processes] == found.proceso_ids:
+        processes = None
+    if (team is None and processes is None
+            and all(getattr(found, key) == value for key, value in values.items())):
         return found
     _check(session, values, team, found)
     before = _snapshot(found)
@@ -387,6 +499,8 @@ def update(
         setattr(found, key, value)
     if team is not None:
         found.equipo = team
+    if processes is not None:
+        found.procesos = processes
     stamp_updated(found, actor)
     audit.record(session, actor, "update", found, before=before, after=_snapshot(found))
     _flush(session)

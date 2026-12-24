@@ -968,6 +968,19 @@ escriben, y ningún token elimina.
   ninguna herramienta escribe. El año de un programa aprobado nunca cambia, ni
   tampoco el de un borrador una vez que tiene auditorías. Filtros: `anio` y
   `estado` (nombres de miembro `borrador`, `aprobado`).
+  - `lineas` (9.2.2 a) son los procesos que cubre el programa, un objeto con
+    el id del proceso como clave: `{"3": {"frecuencia": "anual", "metodo":
+    "mixta", "importancia": "..."}}`. Sustituye el conjunto: un proceso que no
+    aparece se quita, uno que aparece se añade o se cambia (uno nuevo necesita
+    las tres claves; uno que ya está puede dar solo las que cambian) y `{}`
+    los quita todos. `frecuencia`: `mensual`, `trimestral`, `semestral`,
+    `anual` o `bienal`; `metodo`: `presencial` («En el lugar»), `remota` («A
+    distancia»), `documental` («Revisión documental») o `mixta`; `importancia`
+    es obligatoria (por qué importa el proceso: resultados de auditorías
+    anteriores o riesgos; hasta 1000 caracteres). Un proceso solo puede estar
+    una vez en el programa. Un programa aprobado sigue admitiéndolas, como
+    sigue admitiendo sus objetivos y su alcance. Los registros devuelven
+    `lineas` con la misma forma y las etiquetas en español.
 - `auditorias` añade campos de planificación a `area_auditada`, `fecha`,
   `auditor` / `auditor_id` (el auditor jefe), `resultado` y `estado`
   (`accion_correctiva` sigue en los registros como texto heredado de solo
@@ -979,7 +992,17 @@ escriben, y ningún token elimina.
   - `responsable_area_id` cita al responsable del área auditada (una
     persona);
   - `equipo_ids` es una lista de personas que sustituye al equipo; los
-    registros también la devuelven.
+    registros también la devuelven;
+  - `proceso_ids` es una lista de procesos auditados que sustituye a los
+    anteriores (`[]` los quita); los registros también la devuelven. Un proceso
+    citado no se puede eliminar;
+  - el informe (9.2.2 e): `conclusion` (`conforme`, `con_observaciones` o
+    `no_conforme`), `fecha_informe` (nunca posterior a hoy ni anterior a la
+    `fecha` de la auditoría) e `informado_a_id` (la persona a quien se
+    informaron los resultados). Los tres son obligatorios para pasar la
+    auditoría a `COMPLETADA`; una auditoría que ya estaba completada antes de
+    que existieran sigue guardándose sin ellos, pero si se rellena alguno hay
+    que rellenar los tres. `resultado` sigue siendo el texto de resumen.
 
   Ni el auditor jefe ni un miembro del equipo pueden ser el responsable del
   área auditada. Filtros: `area`, `auditor`, `estado`, `fecha_inicio`,

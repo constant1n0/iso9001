@@ -125,7 +125,7 @@ REFERENCES = (
     AccionCorrectiva.responsable_id, AccionCorrectiva.verificador_id,
     Document.owner_id, Document.withdrawn_by_id,
     DocumentRevision.author_id, DocumentRevision.approver_id,
-    Auditoria.responsable_area_id, auditoria_equipo.c.persona_id,
+    Auditoria.responsable_area_id, Auditoria.informado_a_id, auditoria_equipo.c.persona_id,
     ProgramaAuditoria.aprobado_por_id,
     ObjetivoCalidad.responsable_id, MedicionObjetivo.registrado_por_id,
     MetaSatisfaccion.responsable_id,
