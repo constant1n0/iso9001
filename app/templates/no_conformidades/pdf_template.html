@@ -46,7 +46,7 @@
     ('Persona responsable', personas.get(nc.responsable_id, '—')),
     ('Estado', nc.estado.value),
     ('Fecha de cancelación' if cancelada else 'Fecha de cierre', fecha(nc.fecha_cierre)),
-] + ([('Cerrada por', cerrada_por or '—'), ('Cerrada el', nc.closed_at | audit_time)]
+] + ([('Cierre registrado por', cerrada_por or '—'), ('Cierre registrado el', nc.closed_at | audit_time)]
       if nc.closed_at else [])) }}
 {% if cancelada %}{{ section('Motivo de la cancelación', nc.motivo_cancelacion) }}{% endif %}
 {{ section('Descripción', nc.descripcion) }}

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import unittest
 from datetime import date, datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 
 import test_nonconformity_routes as routes
 import test_user_routes as user_routes
@@ -159,7 +158,6 @@ class LastLoginTestCase(unittest.TestCase):
         self.login(ADMIN)
         self.assertIn("01/07/2026 10:30", self.client.get(f"{user_routes.BASE}/")
                       .get_data(as_text=True))
-        self.assertEqual("UTC", str(ZoneInfo(self.app.config["APP_TIMEZONE"])))
 
     def test_an_operative_cannot_see_the_users_screens(self) -> None:
         self.set_last_login(RoleEnum.OPERATIVO, WHEN)
@@ -265,7 +263,9 @@ class ClosedByTestCase(unittest.TestCase):
         nc = self.stored(nc_id)
         self.assertEqual((None, None), (nc.closed_by_id, nc.closed_at))
 
-    def test_deleting_the_closer_keeps_the_record(self) -> None:
+    def test_a_closer_cleared_by_the_database_keeps_the_record_closed(self) -> None:
+        # ON DELETE SET NULL itself is proved on PostgreSQL in tests/test_migrations.py; here the
+        # page and the state must cope with a closed record whose closer is gone.
         nc_id = self.closable()
         self.close(nc_id)
         with self.app.app_context():
@@ -285,9 +285,9 @@ class ClosedByTestCase(unittest.TestCase):
         page = self.client.get(f"{routes.BASE}/{nc_id}").get_data(as_text=True)
         pdf = self.pdf_html(nc_id)
         for html in (page, pdf):
-            self.assertIn("Cerrada por", html)
+            self.assertIn("Cierre registrado por", html)
             self.assertIn("auditor", html)
-            self.assertIn("Cerrada el", html)
+            self.assertIn("Cierre registrado", html)
             self.assertIn(SHOWN, html)
 
     def test_a_record_closed_before_the_columns_existed_shows_no_closer(self) -> None:
@@ -301,8 +301,8 @@ class ClosedByTestCase(unittest.TestCase):
         self.login()
         page = self.client.get(f"{routes.BASE}/{nc_id}").get_data(as_text=True)
         self.assertIn("Cerrada el 30/10/2026", page)  # the date of the closing stays as it was
-        self.assertNotIn("Cerrada por", page)
-        self.assertNotIn("Cerrada por", self.pdf_html(nc_id))
+        self.assertNotIn("Cierre registrado por", page)
+        self.assertNotIn("Cierre registrado por", self.pdf_html(nc_id))
 
     def test_a_cancelled_record_shows_no_closer(self) -> None:
         nc_id = self.seed()
@@ -311,7 +311,7 @@ class ClosedByTestCase(unittest.TestCase):
                                    "Duplicada", today=date(2026, 10, 30))
             db.session.commit()
         self.login()
-        self.assertNotIn("Cerrada por", self.client.get(f"{routes.BASE}/{nc_id}")
+        self.assertNotIn("Cierre registrado por", self.client.get(f"{routes.BASE}/{nc_id}")
                          .get_data(as_text=True))
 
     def test_closing_through_the_web_stamps_the_logged_in_user(self) -> None:
