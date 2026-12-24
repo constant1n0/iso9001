@@ -30,6 +30,10 @@ many entries or ZIP64 counts and sizes are refused cheaply; an archive
 declaring too large an uncompressed total is refused as a likely ZIP bomb, and
 at most a few bytes of one entry (ODT's ``mimetype``) are ever decompressed.
 
+Callers other than the document revisions may pass ``allowed`` (extension to MIME type) to
+accept other types: ``CERTIFICATE_TYPES`` adds PNG and JPEG images (recognized by their
+signature) to PDF for the competence certificates. Each type must still match its extension.
+
 ``open_stored`` and ``remove`` accept only a plain stored name, so no path,
 traversal or symbolic link reaches the file system.
 """
@@ -45,6 +49,7 @@ import tempfile
 import unicodedata
 import uuid
 import zipfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import BinaryIO
 from urllib.parse import quote
@@ -61,7 +66,14 @@ PDF = "application/pdf"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 ODT = "application/vnd.oasis.opendocument.text"
+PNG = "image/png"
+JPEG = "image/jpeg"
 MIME_BY_EXTENSION = {"pdf": PDF, "docx": DOCX, "xlsx": XLSX, "odt": ODT}
+# The certificates of a competence record (decision D16): a PDF or an image.
+CERTIFICATE_TYPES = {"pdf": PDF, "png": PNG, "jpg": JPEG, "jpeg": JPEG}
+CERTIFICATE_ACCEPT = ",".join(f".{extension}" for extension in CERTIFICATE_TYPES)
+CERTIFICATE_UNSUPPORTED = "Solo se admiten certificados en PDF, PNG o JPEG."
+CERTIFICATE_UNRECOGNIZED = "El contenido del fichero no es un PDF, PNG o JPEG válido."
 ACCEPT = ",".join(f".{extension}" for extension in MIME_BY_EXTENSION)  # for <input accept>
 
 UNSUPPORTED = "Solo se admiten ficheros PDF, DOCX, XLSX u ODT."
@@ -72,6 +84,7 @@ EMPTY = "El fichero está vacío."
 STORED_NAME = re.compile(r"[0-9a-f]{32}")
 _ODT_MIMETYPE = ODT.encode("ascii")
 _PDF_MAGIC = b"%PDF-"
+_IMAGE_MAGIC = ((b"\x89PNG\r\n\x1a\n", PNG), (b"\xff\xd8\xff", JPEG))
 _ZIP_LOCAL_HEADER = b"PK\x03\x04"
 # The end-of-central-directory record (PKWARE APPNOTE 4.3.16): its fixed part,
 # then a comment of at most 0xFFFF bytes. Fields as (offset, length) in it.
@@ -153,25 +166,30 @@ def content_disposition(name: str) -> str:
 
 
 def store(base_dir: str, stream: BinaryIO, original_name: str | None, *,
-          max_bytes: int) -> StoredFile:
+          max_bytes: int, allowed: Mapping[str, str] | None = None,
+          unsupported: str = UNSUPPORTED, unrecognized: str = UNRECOGNIZED) -> StoredFile:
     """Check and keep an uploaded file; raise ``ValidationError`` if it is refused.
 
-    Nothing stays in ``base_dir`` unless the file is accepted: the temporary
-    file is deleted on any failure, including errors reading ``stream``.
+    ``allowed`` maps the accepted extensions to their MIME types (the document
+    types by default); ``unsupported`` and ``unrecognized`` are the messages for
+    an extension that is not accepted and for content that is not of an accepted
+    type. Nothing stays in ``base_dir`` unless the file is accepted: the
+    temporary file is deleted on any failure, including errors reading ``stream``.
     """
+    types = MIME_BY_EXTENSION if allowed is None else allowed
     name = display_name(original_name)
     extension = name.rpartition(".")[2].lower() if "." in name else ""
-    expected = MIME_BY_EXTENSION.get(extension)
+    expected = types.get(extension)
     if expected is None:
-        raise ValidationError(UNSUPPORTED)
+        raise ValidationError(unsupported)
     handle, temporary = tempfile.mkstemp(prefix=".upload-", suffix=".tmp", dir=base_dir)
     try:
         size, digest = _copy(handle, stream, max_bytes)
         if size == 0:
             raise ValidationError(EMPTY)
-        detected = _detect(temporary)
+        detected = _detect(temporary, frozenset(types.values()))
         if detected is None:
-            raise ValidationError(UNRECOGNIZED)
+            raise ValidationError(unrecognized)
         if detected != expected:
             raise ValidationError(EXTENSION_MISMATCH)
         stored_name = uuid.uuid4().hex
@@ -243,12 +261,18 @@ def _copy(handle: int, stream: BinaryIO, max_bytes: int) -> tuple[int, str]:
     return size, digest.hexdigest()
 
 
-def _detect(path: str) -> str | None:
-    """The MIME type recognized from the file's content, or ``None``."""
+def _detect(path: str, accepted: frozenset[str]) -> str | None:
+    """The MIME type recognized from the file's content, or ``None``.
+
+    Images are recognized only when ``accepted`` holds their type.
+    """
     with open(path, "rb") as handle:
-        head = handle.read(len(_PDF_MAGIC))
-        if head == _PDF_MAGIC:
+        head = handle.read(max(len(magic) for magic, _ in _IMAGE_MAGIC))
+        if head.startswith(_PDF_MAGIC):
             return PDF
+        for magic, mime in _IMAGE_MAGIC:
+            if head.startswith(magic):
+                return mime if mime in accepted else None
         if not head.startswith(_ZIP_LOCAL_HEADER) or not _zip_directory_is_small(handle):
             return None
     try:

@@ -91,7 +91,7 @@
                 {% for record in records %}
                 <tr>
                     <td>{{ requirements.get(record.requisito_id, '—') }}</td>
-                    <td>{{ record.evidencia }}</td>
+                    <td>{{ record.evidencia }}{% for certificate in record.certificados %}<br><a href="{{ url_for('competence.download_certificate', certificate_id=certificate.id) }}">{{ certificate.attachment_name }}</a>{% endfor %}</td>
                     <td class="date">{{ record.fecha_obtencion.strftime('%d/%m/%Y') }}</td>
                     <td class="date">{{ record.fecha_caducidad.strftime('%d/%m/%Y') if record.fecha_caducidad else '—' }}</td>
                     <td><span class="badge badge--{{ evaluation_badge[record.evaluacion_eficacia.name] }}">{{ record.evaluacion_eficacia.value }}</span></td>

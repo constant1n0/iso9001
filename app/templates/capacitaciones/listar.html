@@ -63,7 +63,7 @@
                 {% set persona = personas.get(capacitacion.persona_id) %}
                 <td>{{ capacitacion.personal }}{% if persona %}<br><span class="muted">Persona: {{ persona }}</span>{% endif %}</td>
                 <td class="num">{{ capacitacion.duracion_horas if capacitacion.duracion_horas is not none else '—' }}</td>
-                <td>{{ capacitacion.evaluacion_final or '—' }}</td>
+                <td>{{ capacitacion.evaluacion_resultado.value }}{% if capacitacion.evaluacion_final %}<br><span class="muted">Texto heredado: {{ capacitacion.evaluacion_final }}</span>{% endif %}</td>
                 <td>
                     <div class="table__actions">
                         {% if can('update', 'training') %}

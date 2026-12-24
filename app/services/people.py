@@ -76,7 +76,7 @@ from ..models import (
     Capacitacion, CompetenceRecord, ConfirmacionLectura, CuestionContexto, Document, DocumentRevision,
     EvaluacionProveedor, MedicionObjetivo, Mejora, NoConformidad, ObjetivoCalidad, Oportunidad,
     ParteInteresada, Person, ProcesoOperacion, ProgramaAuditoria, Proveedor, RevisionDireccion,
-    MetaSatisfaccion,
+    MetaSatisfaccion, RecursoCapacitacion,
     Riesgo, RolResponsabilidad, TareaCambio, User, auditoria_equipo, revision_asistentes,
 )
 from . import audit, crud, fields, policy
@@ -121,7 +121,8 @@ REFERENCES = (
     KnowledgeItem.owner_id, KNOWLEDGE_ASSOCIATIONS['expert_ids'].c.target_id,
     EquipoMedicion.responsable_id, ElementoInfraestructura.responsable_id,
     CondicionAmbiente.responsable_id, ControlOperacional.responsable_id,
-    Capacitacion.persona_id, NoConformidad.responsable_id,
+    Capacitacion.persona_id, Capacitacion.evaluador_id, RecursoCapacitacion.responsable_id,
+    NoConformidad.responsable_id,
     NoConformidad.concesion_autorizada_por_id, Auditoria.auditor_id,
     CompetenceRecord.persona_id, CompetenceRecord.evaluador_id,
     AccionCorrectiva.responsable_id, AccionCorrectiva.verificador_id,

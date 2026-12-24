@@ -35,6 +35,7 @@ from ..models import (
     DesignChangeState, ProductionKind, ProductionState,
     ProductionControlKind, PreservationAspect, ProductionResult, PropertyStatus, PropertyIncidentKind,
     PostDeliveryKind, PostDeliveryStatus, ReleaseStatus, CustomerOrderKind, CustomerOrderStatus,
+    EstadoRecursoCapacitacion, ResultadoEvaluacionCapacitacion, TipoRecursoCapacitacion,
 )
 from ..services import (
     audit_findings, audit_indicators, audit_log, audit_programmes, audits, clientes, competence, context_issues,
@@ -132,6 +133,15 @@ def _role_extras(role: Any) -> dict[str, Any]:
     list items (the old free text stays in its own columns)."""
     return {"procesos": role.proceso_ids,
             **roles_responsibilities.items_of(object_session(role), role.id_rol)}
+
+
+def _competence_record_extras(record: Any) -> dict[str, Any]:
+    """The certificates of a record by name, size, type and checksum; the files are web-only
+    and the stored names never leave the server."""
+    return {"certificados": [
+        {"id": c.id, "nombre": c.attachment_name, "tamano": c.attachment_size,
+         "tipo": c.attachment_mime, "sha256": c.attachment_sha256}
+        for c in record.certificados]}
 
 
 def _audit_extras(found: Any) -> dict[str, Any]:
@@ -1114,10 +1124,18 @@ _MODULES = (
         _f("date_from", "date", note="First day, inclusive (UTC)."),
         _f("date_to", "date", note="Last day, inclusive (UTC)."),
     ), read_only=True, render=_audit_entry),
-    Module("capacitaciones", "Training", Resource.TRAINING, training, (
+    # ``evaluacion_final`` (legacy free text) is returned in records but not writable.
+    Module("capacitaciones", "Training", Resource.TRAINING, _DatedWrites(training), (
         _f("tema", required=True), _f("fecha", "date", True),
         _legacy_name("personal", "persona_id"),
-        _f("duracion_horas", "integer"), _f("evaluacion_final"), _f("persona_id", "integer"),
+        _f("duracion_horas", "integer"), _f("persona_id", "integer"),
+        _f("evaluacion_resultado", "enum", members=ResultadoEvaluacionCapacitacion,
+           note="Final evaluation; pendiente unless given. Anything else needs a date and an "
+                "evaluator."),
+        _f("fecha_evaluacion", "date", note=(
+            "Date of the final evaluation; never after today nor before the training.")),
+        _f("evaluador_id", "integer", note="Person (personas) who evaluated; active when chosen."),
+        _f("evaluacion_comentario"),
     ), (_f("tema"), _f("fecha", "date"), _f("personal"))),
     Module('metas_satisfaccion', 'Customer satisfaction targets', Resource.SATISFACTION_TARGETS,
            satisfaction_targets, (
@@ -1202,7 +1220,11 @@ _MODULES = (
            training_resources, (
         _f("recurso_necesario", required=True), _f("capacitacion_personal", "boolean"),
         _f("descripcion_documentacion"),
-    )),
+        _f("tipo", "enum", members=TipoRecursoCapacitacion, note="Kind of resource; optional."),
+        _f("responsable_id", "integer", note="Person (personas) who owns it; active when chosen."),
+        _f("estado", "enum", members=EstadoRecursoCapacitacion, note="activo unless given."),
+    ), (_f("tipo", "enum", members=TipoRecursoCapacitacion),
+        _f("estado", "enum", members=EstadoRecursoCapacitacion))),
     # Records add ``relacionados``; ``tipo`` shows the Spanish label, the filter takes the
     # member name.
     Module("procesos", "Process operations", Resource.PROCESS_OPERATIONS,
@@ -1368,7 +1390,8 @@ _MODULES = (
         _f("evaluacion_eficacia", "enum", members=CompetenceEvaluation),
         _f("fecha_evaluacion", "date"), _f("evaluador_id", "integer"),
     ), (_f("persona_id", "integer"), _f("requisito_id", "integer"),
-        _f("evaluacion_eficacia", "enum", members=CompetenceEvaluation))),
+        _f("evaluacion_eficacia", "enum", members=CompetenceEvaluation)),
+        extras=_competence_record_extras),
     # Records add the derived ``estado`` (Spanish label; the filter takes the member
     # name) and show the verification columns, which no tool writes: verifying an
     # action's effectiveness is a separate service step (administrators and

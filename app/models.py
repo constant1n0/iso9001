@@ -243,13 +243,53 @@ class RolResponsabilidad(RecordMetadataMixin, db.Model):
         """Ids of the processes the role is responsible for, ascending."""
         return sorted(process.id_proceso for process in self.procesos)
 
+class TipoRecursoCapacitacion(enum.Enum):
+    """What kind of resource it is (ISO 9001 clause 7.1; decision D15 of ``quality-hardening``)."""
+
+    material = 'Material'
+    curso = 'Curso'
+    plataforma = 'Plataforma'
+    instalacion = 'Instalación'
+    otro = 'Otro'
+
+
+class EstadoRecursoCapacitacion(enum.Enum):
+    """Whether a training resource is in use or retired (decision D15)."""
+
+    activo = 'Activo'
+    retirado = 'Retirado'
+
+
 # Modelo para Recursos y Capacitación del personal
 class RecursoCapacitacion(RecordMetadataMixin, db.Model):
+    """A resource the organization needs and whether it needs training (clause 7.1).
+
+    Decision D15 of ``quality-hardening`` adds its ``tipo`` (NULL on the rows that
+    came before), its ``responsable_id`` (a person, ``ON DELETE RESTRICT``) and its
+    ``estado``; rows that came before are ``activo``. Nothing cites a resource, so a
+    retired one is only a mark.
+    """
+
     __tablename__ = 'recursos_capacitacion'
     id_recurso = db.Column(db.Integer, primary_key=True)
     recurso_necesario = db.Column(db.Text, nullable=False)
     capacitacion_personal = db.Column(db.Boolean, default=False)
     descripcion_documentacion = db.Column(db.Text)
+    tipo = db.Column(text_enum(TipoRecursoCapacitacion, 'ck_recursos_capacitacion_tipo'))
+    # ``person_link`` is defined further down; this is the same column.
+    responsable_id = db.Column(
+        db.Integer,
+        db.ForeignKey('personas.id', name='fk_recursos_capacitacion_responsable_id_personas',
+                      ondelete='RESTRICT'),
+        nullable=True,
+        index=True,
+    )
+    estado = db.Column(
+        text_enum(EstadoRecursoCapacitacion, 'ck_recursos_capacitacion_estado'),
+        nullable=False,
+        default=EstadoRecursoCapacitacion.activo,
+        server_default=EstadoRecursoCapacitacion.activo.name,
+    )
 
 class TipoProceso(enum.Enum):
     """Kind of process in the process map (ISO 9001 clause 4.4): stored by name, shown by value."""
@@ -695,6 +735,45 @@ class CompetenceRecord(RecordMetadataMixin, db.Model):
     )
     fecha_evaluacion = db.Column(db.Date)
     evaluador_id = db.Column(db.Integer, nullable=True)
+    # Loaded with the record: the person's page and the MCP tools list them.
+    certificados = db.relationship(
+        'CompetenceCertificate', viewonly=True, lazy='selectin',
+        order_by='CompetenceCertificate.id',
+    )
+
+
+class CompetenceCertificate(RecordMetadataMixin, db.Model):
+    """A certificate file attached to a competence record (clause 7.2, decision D16).
+
+    The file lives in the document storage directory, in its own subdirectory
+    (``services.competence.certificate_storage``), under the random name in
+    ``attachment_path``; the row keeps the display name, size, SHA-256 and the type
+    sniffed from the content (PDF, PNG or JPEG). A record with certificates cannot be
+    deleted (``ON DELETE RESTRICT``): each certificate goes first, with its reason.
+    """
+
+    __tablename__ = 'competencias_certificados'
+    __table_args__ = (
+        db.CheckConstraint('attachment_size > 0', name='ck_competencias_certificados_size'),
+        db.CheckConstraint(
+            "attachment_mime IN ('application/pdf', 'image/png', 'image/jpeg')",
+            name='ck_competencias_certificados_mime',
+        ),
+        db.ForeignKeyConstraint(
+            ['competencia_id'], ['competencias_acreditadas.id'],
+            name='fk_competencias_certificados_competencia_id', ondelete='RESTRICT',
+        ),
+        db.UniqueConstraint('attachment_path', name='uq_competencias_certificados_attachment_path'),
+        db.Index('ix_competencias_certificados_competencia_id', 'competencia_id'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    competencia_id = db.Column(db.Integer, nullable=False)
+    attachment_path = db.Column(db.String(32), nullable=False)
+    attachment_name = db.Column(db.String(255), nullable=False)
+    attachment_size = db.Column(db.Integer, nullable=False)
+    attachment_sha256 = db.Column(db.String(64), nullable=False)
+    attachment_mime = db.Column(db.String(100), nullable=False)
 
 
 class EstadoNoConformidad(enum.Enum):
@@ -1107,6 +1186,14 @@ class MetaSatisfaccion(RecordMetadataMixin, db.Model):
     notas = db.Column(db.Text)
 
 
+class ResultadoEvaluacionCapacitacion(enum.Enum):
+    """The result of the final evaluation of a training (decision D16): stored by name."""
+
+    eficaz = 'Eficaz'
+    no_eficaz = 'No eficaz'
+    pendiente = 'Pendiente'
+
+
 # Modelo para registrar Capacitaciones del Personal
 class Capacitacion(RecordMetadataMixin, db.Model):
     __tablename__ = 'capacitaciones'
@@ -1116,7 +1203,18 @@ class Capacitacion(RecordMetadataMixin, db.Model):
     personal = db.Column(db.String(100), nullable=False)  # legacy free text
     persona_id = person_link('capacitaciones', 'persona_id')
     duracion_horas = db.Column(db.Integer)
-    evaluacion_final = db.Column(db.String(20))
+    evaluacion_final = db.Column(db.String(20))  # legacy free text: read-only (D16)
+    # The final evaluation (clause 7.2, decision D16 of ``quality-hardening``): a result other
+    # than ``pendiente`` needs its date and its evaluator (a rule of ``services.training``).
+    evaluacion_resultado = db.Column(
+        text_enum(ResultadoEvaluacionCapacitacion, 'ck_capacitaciones_evaluacion_resultado'),
+        nullable=False,
+        default=ResultadoEvaluacionCapacitacion.pendiente,
+        server_default=ResultadoEvaluacionCapacitacion.pendiente.name,
+    )
+    fecha_evaluacion = db.Column(db.Date)
+    evaluador_id = person_link('capacitaciones', 'evaluador_id')
+    evaluacion_comentario = db.Column(db.Text)
 
 # Enum para definir el estado de las auditorías
 class EstadoAuditoriaEnum(enum.Enum):

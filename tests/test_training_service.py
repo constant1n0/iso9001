@@ -37,13 +37,14 @@ VALID = {
     "fecha": date(2026, 10, 1),
     "personal": "Ana",
     "duracion_horas": 4,
-    "evaluacion_final": "Apto",
 }
+# Rows written before the structured evaluation hold the old free text, now read-only.
+LEGACY = VALID | {"evaluacion_final": "Apto"}
 
 
 class TrainingBase(ServiceBase):
     def seed(self, **overrides) -> Capacitacion:
-        result = db.session.execute(Capacitacion.__table__.insert().values(**(VALID | overrides)))
+        result = db.session.execute(Capacitacion.__table__.insert().values(**(LEGACY | overrides)))
         db.session.commit()
         return db.session.get(Capacitacion, result.inserted_primary_key[0])
 
@@ -119,7 +120,7 @@ class CreateTestCase(TrainingBase):
         cases = {
             "blank topic": VALID | {"tema": " "},
             "topic too long": VALID | {"tema": "x" * 101},
-            "grade too long": VALID | {"evaluacion_final": "x" * 21},
+            "old free text on a new record": VALID | {"evaluacion_final": "Apto"},
             "missing person": {k: v for k, v in VALID.items() if k != "personal"},
             "missing date": {k: v for k, v in VALID.items() if k != "fecha"},
             "date as text": VALID | {"fecha": "2026-10-01"},
@@ -161,7 +162,7 @@ class UpdateTestCase(TrainingBase):
     def test_update_without_changes_writes_no_audit_row_and_keeps_stamps(self) -> None:
         record = self.create(actor(user_id=7))
         stamps = (record.updated_at, record.updated_by_id)
-        service().update(db.session, actor(user_id=8), record.id, VALID | {"evaluacion_final": "Apto"})
+        service().update(db.session, actor(user_id=8), record.id, VALID)
         db.session.commit()
         self.assertEqual(1, len(self.audit_rows()))
         self.assertEqual(stamps, (record.updated_at, record.updated_by_id))

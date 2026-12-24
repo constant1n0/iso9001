@@ -14,6 +14,7 @@
 # junto con este programa. En caso contrario, consulte <https://www.gnu.org/licenses/>.
 
 from flask import Blueprint, render_template, redirect, url_for, flash, request
+from ..audit_notifications import local_today
 from ..forms import CapacitacionForm, person_choices
 from ..extensions import db
 from ..services import people, training
@@ -26,7 +27,9 @@ from ..utils.web_args import date_arg
 
 bp = Blueprint('capacitacion', __name__, url_prefix='/capacitaciones')
 
-FORM_FIELDS = ('tema', 'fecha', 'personal', 'persona_id', 'duracion_horas', 'evaluacion_final')
+# The old free text ``evaluacion_final`` is never posted: the page shows it read-only (D16).
+FORM_FIELDS = ('tema', 'fecha', 'personal', 'persona_id', 'duracion_horas', 'evaluacion_resultado',
+               'fecha_evaluacion', 'evaluador_id', 'evaluacion_comentario')
 
 
 def _form_data(form):
@@ -71,8 +74,9 @@ def nueva_capacitacion():
     actor = current_actor()
     form = CapacitacionForm()
     form.persona_id.choices = person_choices(people.choices(db.session, actor))
+    form.evaluador_id.choices = person_choices(people.choices(db.session, actor))
     if form.validate_on_submit() and _saved(
-        lambda: training.create(db.session, actor, _form_data(form))
+        lambda: training.create(db.session, actor, _form_data(form), today=local_today())
     ):
         flash('Capacitación registrada exitosamente', 'success')
         return redirect(url_for('capacitacion.listar_capacitaciones'))
@@ -91,8 +95,10 @@ def editar_capacitacion(id):
     form = CapacitacionForm(obj=capacitacion)
     form.persona_id.choices = person_choices(
         people.choices(db.session, actor, include=capacitacion.persona_id))
+    form.evaluador_id.choices = person_choices(
+        people.choices(db.session, actor, include=capacitacion.evaluador_id))
     if form.validate_on_submit() and _saved(
-        lambda: training.update(db.session, actor, id, _form_data(form))
+        lambda: training.update(db.session, actor, id, _form_data(form), today=local_today())
     ):
         flash('Capacitación actualizada exitosamente', 'success')
         return redirect(url_for('capacitacion.listar_capacitaciones'))
@@ -116,5 +122,9 @@ def exportar_pdf(id):
     """
     Genera un PDF para un registro de capacitación específico usando su ID.
     """
-    capacitacion = training.get(db.session, current_actor(), id)
-    return pdf_response(render_pdf('capacitaciones/pdf_template.html', capacitacion=capacitacion), f'capacitacion_{id}.pdf')
+    actor = current_actor()
+    capacitacion = training.get(db.session, actor, id)
+    evaluador = people.names(db.session, actor, [capacitacion.evaluador_id]).get(
+        capacitacion.evaluador_id)
+    return pdf_response(render_pdf('capacitaciones/pdf_template.html', capacitacion=capacitacion,
+                                   evaluador=evaluador), f'capacitacion_{id}.pdf')

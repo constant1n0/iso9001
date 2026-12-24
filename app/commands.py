@@ -16,8 +16,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import generate_password_hash
 
 from .extensions import db
-from .models import DocumentRevision, EquipmentCheckCertificate, RoleEnum, User
-from .services import api_tokens, document_files, equipment_certificates
+from .models import CompetenceCertificate, DocumentRevision, EquipmentCheckCertificate, RoleEnum, User
+from .services import api_tokens, competence, document_files, equipment_certificates
 from .services.actor import Actor
 from .services.errors import Conflict, DomainError, NotFound
 from .utils import security_logger
@@ -246,35 +246,43 @@ ORPHAN_GRACE_SECONDS = 3600
 def cleanup_document_files(dry_run: bool) -> None:
     """Delete stored attachment files that no document revision references.
 
-    Equipment-check certificates, in the ``equipment-certificates`` subdirectory,
-    are cleaned the same way against the certificates that reference them. The
-    database is only read, and every reference is read before anything is
-    deleted. Files changed within the last hour are kept, and entries that are
-    not stored files (such as uploads in progress) are never touched.
+    Equipment-check certificates, in the ``equipment-certificates`` subdirectory, and
+    competence certificates, in ``competence-certificates``, are cleaned the same way
+    against the certificates that reference them. The database is only read, and every
+    reference is read before anything is deleted. Files changed within the last hour are
+    kept, and entries that are not stored files (such as uploads in progress) are never
+    touched.
     """
     base = current_app.config["DOCUMENT_STORAGE_DIR"]
     if not os.path.isdir(base):
         raise click.ClickException(f"Document storage directory not found: {base}")
-    certificates = os.path.join(base, equipment_certificates.SUBDIRECTORY)
-    # Never follow a symlink in place of the certificate directory: it could point anywhere.
-    has_certificates = os.path.isdir(certificates) and not os.path.islink(certificates)
+    # Never follow a symlink in place of a certificate directory: it could point anywhere.
+    subdirectories = []  # (path, prefix, noun, model) of each certificate directory present
+    for name, prefix, noun, model in (
+            (equipment_certificates.SUBDIRECTORY, "Equipment certificates: ",
+             "certificate file", EquipmentCheckCertificate),
+            (competence.CERTIFICATE_SUBDIRECTORY, "Competence certificates: ",
+             "competence certificate file", CompetenceCertificate)):
+        path = os.path.join(base, name)
+        if os.path.isdir(path) and not os.path.islink(path):
+            subdirectories.append((path, prefix, noun, model))
     # List before reading the references, so a file stored meanwhile is never an orphan.
     listing = document_files.stored_names(base)
-    certificate_listing = document_files.stored_names(certificates) if has_certificates else None
+    listings = [document_files.stored_names(path) for path, *_ in subdirectories]
     try:
         referenced = set(db.session.scalars(
             select(DocumentRevision.attachment_path)
             .where(DocumentRevision.attachment_path.is_not(None))))
-        certificate_referenced = set(db.session.scalars(
-            select(EquipmentCheckCertificate.attachment_path))) if has_certificates else set()
+        references = [set(db.session.scalars(select(model.attachment_path)))
+                      for *_, model in subdirectories]
     except SQLAlchemyError as error:
         db.session.rollback()
         raise click.ClickException("The referenced files could not be read.") from error
     cutoff = time.time() - ORPHAN_GRACE_SECONDS
     failed = _clean_orphans(base, listing, referenced, cutoff, dry_run, prefix="", noun="file")
-    if has_certificates:
-        failed += _clean_orphans(certificates, certificate_listing, certificate_referenced, cutoff,
-                                 dry_run, prefix="Equipment certificates: ", noun="certificate file")
+    for (path, prefix, noun, _), found, kept in zip(subdirectories, listings, references,
+                                                    strict=True):
+        failed += _clean_orphans(path, found, kept, cutoff, dry_run, prefix=prefix, noun=noun)
     if failed:
         raise click.ClickException(f"Could not delete: {', '.join(failed)}")
 

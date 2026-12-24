@@ -135,7 +135,7 @@ class RegistryTestCase(unittest.TestCase):
         from app.services import (
             audit_findings, audit_programmes, audits, management_reviews, nonconformities,
             communication, communication_log, customer_orders, design, knowledge, people, process_operations, production, providers, qms_changes, qms_scope,
-            quality_objectives, roles_responsibilities,
+            quality_objectives, roles_responsibilities, training,
         )
 
         bespoke = {
@@ -163,6 +163,9 @@ class RegistryTestCase(unittest.TestCase):
                                     audit_programmes.REQUIRED_ON_CREATE),
             "hallazgos_auditoria": (audit_findings.WRITABLE_FIELDS,
                                     audit_findings.REQUIRED_ON_CREATE),
+            # The legacy ``evaluacion_final`` text is returned but never written (D16).
+            "capacitaciones": (training.WRITABLE_FIELDS,
+                               frozenset(f.name for f in training.SPEC.fields if f.required)),
             "documentos": (frozenset(), frozenset()),  # read-only through MCP (DC-1)
             "registro_auditoria": (frozenset(), frozenset()),  # read-only module
             "revisiones_direccion": (management_reviews.REVIEW_WRITABLE,

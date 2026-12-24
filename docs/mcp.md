@@ -1067,7 +1067,21 @@ Personas y competencia (cláusulas 5.3 y 7.2 de ISO 9001):
   ha demostrado, opcionalmente para un requisito (`requisito_id`) y con una
   capacitación como evidencia (`capacitacion_id`). Un `evaluacion_eficacia`
   distinto de `pendiente` necesita `fecha_evaluacion` y `evaluador_id` (una
-  persona).
+  persona). El registro devuelve `certificados` (7.2): los ficheros de
+  certificado adjuntos, cada uno con `id`, `nombre`, `tamano`, `tipo` (PDF, PNG o
+  JPEG) y `sha256`. Los certificados solo se cargan, se descargan y se eliminan
+  en la web; por MCP solo se leen, y `certificados` no se puede escribir.
+- `capacitaciones` (7.2): `evaluacion_resultado` (`eficaz`, `no_eficaz` o
+  `pendiente`, por defecto `pendiente`), `fecha_evaluacion` (ni posterior a hoy ni
+  anterior a la capacitación), `evaluador_id` (una persona activa) y
+  `evaluacion_comentario`. Un resultado distinto de `pendiente` necesita la
+  fecha y el evaluador. El texto libre heredado `evaluacion_final` se devuelve en
+  los registros pero ya no se escribe: una escritura que envíe un valor distinto
+  del guardado se rechaza, y el mismo valor se acepta sin cambiar nada.
+- `recursos_capacitacion` (7.1): `tipo` (`material`, `curso`, `plataforma`,
+  `instalacion` u `otro`; opcional), `responsable_id` (una persona activa) y
+  `estado` (`activo` o `retirado`, por defecto `activo`). Se filtra por `tipo` y
+  `estado`.
 - Campos de persona en otros módulos: `persona_id` en `capacitaciones`,
   `responsable_id` en `no_conformidades` y `auditor_id` en `auditorias` son
   ids de registros de `personas` (una persona existente, que debe estar activa
