@@ -61,6 +61,46 @@
     </article>
 </section>
 
+<section class="grid grid--2" aria-label="Secuencia de procesos">
+    {% for clave, titulo, lista, vacio in [('anteriores', 'Procesos anteriores', anteriores, 'Ningún proceso entrega sus salidas a este.'), ('siguientes', 'Procesos siguientes', siguientes, 'No entrega sus salidas a ningún proceso.')] %}
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="{{ clave }}">{{ titulo }}</h2><span class="badge">{{ lista | length }}</span></header>
+        {% if lista %}
+        <ul class="list">
+            {% for otro in lista %}
+            <li class="list__item"><a class="list__primary" href="{{ url_for('proceso.show_process', process_id=otro.id_proceso) }}">{{ otro.proceso }}</a><span class="list__secondary">{{ otro.tipo.value if otro.tipo else '' }}</span></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="empty">{{ vacio }}</p>{% endif %}
+    </article>
+    {% endfor %}
+</section>
+
+<section class="grid grid--2" aria-label="Información documentada y alcance">
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="documentos">Información documentada</h2><span class="badge">{{ documentos | length }}</span></header>
+        {% if documentos %}
+        <ul class="list">
+            {% for documento in documentos %}
+            <li class="list__item"><a class="list__primary" href="{{ url_for('document.view_document', document_id=documento.id) }}">{{ documento.code }} · {{ documento.title }}</a><span class="list__secondary">{% if documento.withdrawn_at %}<span class="badge">Retirado</span>{% endif %}</span></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="empty">No cita ningún documento que puedas consultar.</p>{% endif %}
+    </article>
+    {% if alcances is not none %}
+    <article class="card">
+        <header class="card__header"><h2 class="card__title" id="alcance">Alcance del SGC</h2><span class="badge">{{ alcances | length }}</span></header>
+        {% if alcances %}
+        <ul class="list">
+            {% for version in alcances %}
+            <li class="list__item"><a class="list__primary" href="{{ url_for('alcance.show_version', scope_id=version.id) }}">Versión {{ version.version }}</a><span class="list__secondary">{{ version.estado.value }}</span></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="empty">Ninguna versión del alcance lo cubre.</p>{% endif %}
+    </article>
+    {% endif %}
+</section>
+
 <section class="grid grid--2" aria-label="Entradas, salidas, recursos y criterios">
     {% for titulo, texto in [('Entradas', proceso.entradas), ('Salidas', proceso.salidas),
                              ('Recursos', proceso.recursos), ('Criterios de operación', proceso.criterio_calidad),

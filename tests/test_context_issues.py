@@ -278,7 +278,7 @@ class IssueWriteTestCase(Helpers, ServiceBase):
         self.edit(issue.id, {"estado": "superada", "cambio_climatico": True})
         row = self.rows("cuestiones_contexto")[-1]
         changed = {key for key in row.after if key not in ("updated_at", "updated_by_id")}
-        self.assertEqual(("update", {"estado", "cambio_climatico"}, "Superada"),
+        self.assertEqual(("update", {"estado", "cambio_climatico", "superada_en"}, "Superada"),
                          (row.action, changed, row.after["estado"]))
 
     def test_unknown_issues_are_not_found(self) -> None:
@@ -443,6 +443,11 @@ class AttentionAndChangesTestCase(Helpers, ServiceBase):
         self.stamp(later.id, at(date(2026, 10, 1), 0), at(date(2026, 10, 1), 0))
         self.stamp(unknown.id, None, at(date(2026, 7, 2)))
         self.stamp(gone_later.id, at(date(2026, 5, 1)), at(date(2026, 10, 2)))
+        # The day each was superseded (the service writes today's); the last change is another.
+        for issue_id, day in ((superseded.id, hasta), (gone_later.id, date(2026, 10, 2))):
+            db.session.execute(CuestionContexto.__table__.update()
+                               .where(CuestionContexto.id == issue_id).values(superada_en=day))
+        db.session.commit()
         found = ci().changes(db.session, desde, hasta)
         self.assertEqual(
             ([new.id], [changed.id, superseded.id, unknown.id], [superseded.id]),

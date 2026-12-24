@@ -46,6 +46,7 @@
             {% call item('Fecha de identificación') %}{{ dia(c.fecha_identificacion) }}{% endcall %}
             {% call item('Próxima revisión') %}{{ dia(c.fecha_revision) }}{% if vencida %} <span class="badge badge--warn">Revisión vencida</span>{% endif %}{% endcall %}
             {% call item('Estado') %}{{ c.estado.value }}{% endcall %}
+            {% if c.superada_en %}{% call item('Superada el') %}{{ dia(c.superada_en) }}{% endcall %}{% endif %}
         </ul>
     </article>
     <article class="card">
@@ -73,6 +74,36 @@
         {% endif %}
     </article>
     {% endfor %}
+</section>
+
+<section aria-labelledby="historial-pertinencia">
+    <div class="section-header"><h2 id="historial-pertinencia">Historial de la pertinencia</h2></div>
+    {% if historial %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Quién</th>
+                    <th scope="col">Pertinente</th>
+                    <th scope="col">Justificación anterior</th>
+                    <th scope="col">Justificación nueva</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in historial %}
+                <tr>
+                    <td class="date">{{ dia(h.fecha) }}</td>
+                    <td>{% if h.persona_id in autores %}<a href="{{ url_for('people.show_person', person_id=h.persona_id) }}">{{ autores[h.persona_id] }}</a>{% else %}{{ h.autor }}{% endif %}</td>
+                    <td>{{ si_no(h.pertinente_anterior) }} → {{ si_no(h.pertinente_nueva) }}</td>
+                    <td>{{ h.justificacion_anterior or '—' }}</td>
+                    <td>{{ h.justificacion_nueva or '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}<p class="empty">Sin cambios de pertinencia registrados.</p>{% endif %}
 </section>
 
 {{ cambios_card(cambios) }}

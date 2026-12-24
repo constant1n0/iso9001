@@ -34,6 +34,10 @@ and OC4). The scope lives under ``/alcance`` (blueprint ``alcance``):
 - Approving is for administrators (``qms_scope.may_approve``); deleting a draft
   is for its writers. Current and obsolete versions never change: their forms
   return to the version's page with the reason.
+- A version also shows the processes it covers and the documents it cites (those the reader may
+  read), its products and services and its sites as lines (D10 of ``quality-hardening``), and the
+  history counts them. The draft form offers the pickers and one text box per list of lines, one
+  line per row as ``nombre | descripción``; the free texts of old versions stay as they were.
 - Every role exports a version as a PDF (task OC-4): ``/alcance/pdf`` the
   current one and ``/alcance/<id>/pdf`` any one, as ``alcance_sgc_v<N>.pdf``,
   with its approval, texts and applicability table, and the requirements that
@@ -53,13 +57,13 @@ from flask_login import login_required
 
 from ..audit_notifications import local_today
 from ..extensions import db
-from ..forms import AlcanceForm
+from ..forms import AlcanceBorradorForm, AlcanceForm
 from ..models import AlcanceSGC, EstadoAlcance
-from ..services import people, qms_scope
+from ..services import documents, people, process_operations, qms_scope
 from ..services.actor import Actor
 from ..services.errors import PermissionDenied
 from ..utils.pdf import pdf_response, render_pdf
-from ..utils.permissions import require_permission
+from ..utils.permissions import can, require_permission
 from ..utils.web_actor import current_actor
 from .auditoria_routes import committed
 from .people_routes import form_data, saved
@@ -69,10 +73,28 @@ scope_bp = Blueprint('alcance', __name__, url_prefix='/alcance')
 RESOURCE = 'organization_context'
 NO_CURRENT = 'No hay ninguna versión vigente del alcance.'
 PDF_ERROR = 'Error al generar el PDF del alcance.'
+LINE_LISTS = (qms_scope.PRODUCT_LINES, qms_scope.SITE_LINES)
 
 
 def _version_page(scope_id: int) -> ResponseReturnValue:
     return redirect(url_for('alcance.show_version', scope_id=scope_id))
+
+
+def _visible_documents(actor: Actor) -> dict[int, Any]:
+    """The documents ``actor`` may read, by id (``documents``' rule: drafts only for
+    administrators and auditors)."""
+    if not can('read', 'documents'):
+        return {}
+    return {document.id: document for document in documents.list_(db.session, actor)}
+
+
+def _covered(actor: Actor, alcance: AlcanceSGC) -> dict[str, Any]:
+    """What a version covers, for its page and its PDF: the processes, the documents the
+    reader may read and the lines."""
+    visibles = _visible_documents(actor)
+    return dict(procesos=alcance.procesos,
+                documentos=[document for document in alcance.documentos if document.id in visibles],
+                lineas=qms_scope.lines_of(db.session, alcance.id))
 
 
 def _version(actor: Actor, alcance: AlcanceSGC, **context: Any) -> str:
@@ -82,7 +104,23 @@ def _version(actor: Actor, alcance: AlcanceSGC, **context: Any) -> str:
         requisitos=qms_scope.applicability(db.session, actor, alcance.id),
         personas=people.names(db.session, actor, (alcance.aprobado_por_id,)),
         aprobable=alcance.estado is EstadoAlcance.borrador and qms_scope.may_approve(actor),
-        **context)
+        **_covered(actor, alcance), **context)
+
+
+def _parse_lines(text: str | None) -> list[dict[str, Any]]:
+    """The lines typed in a box, one per row as ``nombre | descripción``; blank rows are skipped."""
+    lines = []
+    for row in (text or '').splitlines():
+        if row.strip():
+            name, _, description = row.partition('|')
+            lines.append({'nombre': name.strip(), 'descripcion': description.strip() or None})
+    return lines
+
+
+def _format_lines(lines: list[dict[str, Any]]) -> str:
+    """The lines as ``_parse_lines`` reads them."""
+    return '\n'.join(f"{line['nombre']} | {line['descripcion']}" if line['descripcion']
+                     else line['nombre'] for line in lines)
 
 
 @scope_bp.route('/', methods=['GET'])
@@ -106,6 +144,8 @@ def history() -> ResponseReturnValue:
     actor = current_actor()
     versiones = qms_scope.history(db.session, actor)
     return render_template('alcance/history.html', versiones=versiones,
+                           lineas={version.id: qms_scope.lines_of(db.session, version.id)
+                                   for version in versiones},
                            personas=people.names(db.session, actor, (
                                version.aprobado_por_id for version in versiones)))
 
@@ -132,7 +172,8 @@ def _pdf(actor: Actor, alcance: AlcanceSGC, back: str) -> ResponseReturnValue:
         pdf = render_pdf(
             'alcance/pdf_template.html', alcance=alcance, requisitos=requisitos,
             no_aplican=[r for r in requisitos if not r.aplica],
-            personas=people.names(db.session, actor, (alcance.aprobado_por_id,)))
+            personas=people.names(db.session, actor, (alcance.aprobado_por_id,)),
+            **_covered(actor, alcance))
     except Exception:
         current_app.logger.exception('Error generating the QMS scope PDF')
         flash(PDF_ERROR, 'danger')
@@ -199,7 +240,19 @@ def edit_draft(scope_id: int) -> ResponseReturnValue:
     if alcance.estado is not EstadoAlcance.borrador:
         flash(qms_scope.IMMUTABLE, 'danger')
         return _version_page(scope_id)
-    form = AlcanceForm(obj=alcance)
+    form = AlcanceBorradorForm(obj=alcance)
+    visibles = _visible_documents(actor)
+    form.procesos.choices = [(p.id_proceso, p.proceso) for p in sorted(
+        process_operations.list_(db.session, actor),
+        key=lambda process: (process.proceso.casefold(), process.id_proceso))]
+    form.documentos.choices = [(document.id, f'{document.code} · {document.title}')
+                               for document in visibles.values()]
+    if request.method == 'GET':
+        form.procesos.data = alcance.proceso_ids
+        form.documentos.data = [i for i in alcance.documento_ids if i in visibles]
+        stored_lines = qms_scope.lines_of(db.session, scope_id)
+        form.lineas_productos_servicios.data = _format_lines(stored_lines[qms_scope.PRODUCT_LINES])
+        form.lineas_centros.data = _format_lines(stored_lines[qms_scope.SITE_LINES])
     # The catalogue's rows only; a draft stored with 2015 codes shows its 2026 conversion.
     stored = qms_scope.applicability_for_edit(db.session, actor, scope_id)
     filas = {r.apartado: {'aplica': r.aplica, 'justificacion': r.justificacion or ''}
@@ -211,6 +264,11 @@ def edit_draft(scope_id: int) -> ResponseReturnValue:
 
     def write() -> AlcanceSGC:
         data = form_data(form, qms_scope.TEXT_FIELDS) | {'aplicabilidad': filas}
+        # The stored documents the reader may not read stay: the picker could not offer them.
+        hidden = set(alcance.documento_ids) - set(visibles)
+        data |= {qms_scope.PROCESSES: form.procesos.data,
+                 qms_scope.DOCUMENTS: sorted(set(form.documentos.data) | hidden)}
+        data |= {key: _parse_lines(getattr(form, key).data) for key in LINE_LISTS}
         return qms_scope.update_draft(db.session, actor, scope_id, data)
 
     if form.validate_on_submit() and not errores and saved(write):

@@ -44,6 +44,14 @@ clock), and so do the lists whose ``revision_vencida`` filter is used.
   ``estado``, ``responsable_id`` and ``revision_vencida`` (a ``vigente`` issue
   whose next review is before ``today``); by type, category and title.
 
+``superada_en`` is the day an issue was superseded (D9 of ``quality-hardening``): the service
+sets it to ``today`` when ``estado`` becomes ``superada`` (also on create) and clears it when the
+issue is current again; nobody types it (an unknown key like any other). An issue superseded
+before the column existed has none, and its last change stands in. Every change of ``pertinente``
+or of its justification adds an immutable ``HistorialPertinencia`` row (day, the actor's person
+when linked, the actor's label, previous and new values); ``relevance_history`` reads them, the
+newest first. The rows go with their issue, whose delete audit row keeps them.
+
 ``linked`` and ``linked_ids`` read the risks and opportunities an issue gives
 rise to, ``attention`` what the dashboard flags and ``changes`` what a
 management review takes as input 9.3.2 b (OC5). Every rule judges the record as
@@ -56,7 +64,7 @@ locks the rows that change (``FOR UPDATE``).
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta, timezone
 from functools import partial
 from typing import Any
@@ -67,9 +75,10 @@ from sqlalchemy.orm import Session
 
 from ..models import (
     CATEGORIAS_POR_TIPO, CambioSGC, CategoriaCuestion, CuestionContexto, EfectoCuestion,
-    EstadoCuestion, Oportunidad, ParteInteresada, Riesgo, TipoContexto,
+    EstadoCuestion, HistorialPertinencia, Oportunidad, ParteInteresada, Riesgo, TipoContexto,
 )
-from . import crud, fields, people, policy, risks, stakeholders
+from . import audit, crud, fields, people, policy, risks, stakeholders
+from .attribution import stamp_created
 from .actor import Actor
 from .errors import Conflict, NotFound, ValidationError
 from .policy import Action, Resource
@@ -155,6 +164,10 @@ SPEC = crud.Spec(
 )
 
 _FIELDS = {f.name: f for f in SPEC.fields}
+SUPERSEDED_ON = "superada_en"
+_WRITABLE = SPEC.writable  # what callers may give; ``superada_en`` is derived, never given
+# The spec the writes go through: ``crud`` also accepts the derived ``superada_en``.
+_WRITE_SPEC = replace(SPEC, fields=(*SPEC.fields, crud.Field(SUPERSEDED_ON, _optional_date)))
 
 
 # -- writes ----------------------------------------------------------------------------
@@ -167,7 +180,7 @@ def _create(session: Session, actor: Actor, data: Mapping[str, Any], *,
     today = _today(today)
     _reject_unknown(data)
     _check_issue(data, None, today)
-    return crud.create(SPEC, session, actor, data)
+    return crud.create(_WRITE_SPEC, session, actor, _with_superseded(data, None, today))
 
 
 def _update(session: Session, actor: Actor, issue_id: int, data: Mapping[str, Any], *,
@@ -179,7 +192,12 @@ def _update(session: Session, actor: Actor, issue_id: int, data: Mapping[str, An
     found = _locked(session, issue_id)
     if _changed(found, data):  # a no-op is left to ``crud``, which writes nothing
         _check_issue(data, found, today)
-    return crud.update(SPEC, session, actor, found.id, data)
+    relevance = (found.pertinente, found.justificacion_pertinencia)
+    updated = crud.update(_WRITE_SPEC, session, actor, found.id,
+                          _with_superseded(data, found, today))
+    if relevance != (updated.pertinente, updated.justificacion_pertinencia):
+        _log_relevance(session, actor, updated, relevance, today)
+    return updated
 
 
 def _delete(session: Session, actor: Actor, issue_id: int) -> None:
@@ -195,7 +213,7 @@ def _delete(session: Session, actor: Actor, issue_id: int) -> None:
     if _cited_by_changes(session, found.id):
         raise Conflict(CITED_BY_CHANGES)
     try:
-        crud.delete(SPEC, session, actor, found.id)
+        _delete_with_history(session, actor, found)
     except Conflict as exc:
         cause = exc.__cause__
         message = _CITING_KEYS.get(_violated_constraint(cause), DELETE_CONFLICT)
@@ -340,9 +358,9 @@ class ContextChanges:
     nuevas: list[CuestionContexto]  # created in the period
     # Created before the period (or with no creation stamp) and changed in it.
     modificadas: list[CuestionContexto]
-    # ``superada`` now, with the latest change in the period: an issue is
-    # superseded by an update, so this is when it was, unless it changed again
-    # later. They also appear in ``nuevas`` or ``modificadas``.
+    # ``superada`` now, superseded in the period (``superada_en``); an issue
+    # superseded before that day was recorded counts by its latest change. They
+    # may also appear in ``nuevas`` or ``modificadas``.
     superadas: list[CuestionContexto]
     vigentes: int  # every ``vigente`` issue
     pertinentes: int  # ``vigente`` and relevant
@@ -378,7 +396,9 @@ def changes(session: Session, desde: date, hasta: date) -> ContextChanges:
     return ContextChanges(
         nuevas=found(issue.created_at >= start, issue.created_at < end),
         modificadas=found(updated, or_(issue.created_at.is_(None), issue.created_at < start)),
-        superadas=found(updated, issue.estado == EstadoCuestion.superada),
+        superadas=found(issue.estado == EstadoCuestion.superada, or_(
+            and_(issue.superada_en >= desde, issue.superada_en <= hasta),
+            and_(issue.superada_en.is_(None), updated))),
         vigentes=count(current),
         pertinentes=count(current, relevant),
         cambio_climatico=count(current, climate),
@@ -444,13 +464,76 @@ def _flag(value: Any, key: str) -> bool:
 
 def _well_formed(data: Any) -> bool:
     """Whether ``data`` is a mapping of writable keys (otherwise ``crud`` refuses it)."""
-    return isinstance(data, Mapping) and set(data) <= SPEC.writable
+    return isinstance(data, Mapping) and set(data) <= _WRITABLE
 
 
 def _reject_unknown(data: Any) -> None:
     """Refuse a key outside the spec before any lookup (``crud`` refuses non-mappings)."""
     if isinstance(data, Mapping):
-        fields.reject_unknown(data, SPEC.writable)
+        fields.reject_unknown(data, _WRITABLE)
+
+
+def _with_superseded(data: Any, found: CuestionContexto | None, today: date) -> Any:
+    """``data`` plus the superseded day the write leaves (D9), when it changes.
+
+    Set to ``today`` when the issue becomes ``superada`` and cleared when it is current again;
+    unchanged otherwise (a legacy superseded issue stays without one). Data ``crud`` refuses anyway is returned as it came.
+    """
+    if not _well_formed(data):
+        return data
+    state = _FIELDS["estado"].clean(data, "estado") if "estado" in data else (
+        EstadoCuestion.vigente if found is None else found.estado)
+    current = None if found is None else found.superada_en
+    if state is not EstadoCuestion.superada:
+        wanted = None
+    elif current is None and found is not None and found.estado is EstadoCuestion.superada:
+        wanted = None  # superseded before the column existed: no date is invented
+    else:
+        wanted = today if current is None else current
+    if wanted == current:
+        return data
+    return {**data, SUPERSEDED_ON: wanted}
+
+
+def _log_relevance(session: Session, actor: Actor, issue: CuestionContexto,
+                   previous: tuple[bool, str | None], today: date) -> None:
+    """Add the immutable history row of a change of the relevance, audited like any record."""
+    entry = HistorialPertinencia(
+        cuestion_id=issue.id, fecha=today, persona_id=people.of_user(session, actor.user_id),
+        autor=actor.label[:150], pertinente_anterior=previous[0],
+        pertinente_nueva=issue.pertinente, justificacion_anterior=previous[1],
+        justificacion_nueva=issue.justificacion_pertinencia)
+    stamp_created(entry, actor)
+    session.add(entry)
+    audit.record(session, actor, "create", entry)
+
+
+def relevance_history(session: Session, actor: Actor, issue_id: int) -> list[HistorialPertinencia]:
+    """The changes of an issue's relevance, the newest first (``NotFound`` if unknown)."""
+    return history_of(session, issues.get(session, actor, issue_id).id)
+
+
+def history_of(session: Session, issue_id: int) -> list[HistorialPertinencia]:
+    """``relevance_history`` for adapters that already read the issue (no policy check)."""
+    return list(session.scalars(
+        select(HistorialPertinencia).where(HistorialPertinencia.cuestion_id == issue_id)
+        .order_by(HistorialPertinencia.id.desc())))
+
+
+def _delete_with_history(session: Session, actor: Actor, found: CuestionContexto) -> None:
+    """Hard-delete the issue; its relevance history goes first and stays in the audit row."""
+    table = HistorialPertinencia.__table__
+    history = [audit.snapshot(entry) for entry in session.scalars(
+        select(HistorialPertinencia).where(HistorialPertinencia.cuestion_id == found.id)
+        .order_by(HistorialPertinencia.id))]
+    audit.record(session, actor, "delete", found,
+                 before=audit.snapshot(found) | {"historial_pertinencia": history})
+    session.execute(table.delete().where(table.c.cuestion_id == found.id))  # the rows never change
+    session.delete(found)
+    try:
+        session.flush()
+    except IntegrityError as exc:
+        raise Conflict() from exc
 
 
 def _date(value: Any, name: str) -> date:

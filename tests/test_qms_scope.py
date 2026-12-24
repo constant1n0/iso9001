@@ -609,7 +609,10 @@ class McpTestCase(McpDbCase):
         modules = (await self.call(mcp_actor(OPERATIVO), "qms_modules")).structured_content
         described = {m["slug"]: m for m in modules["modules"]}["alcances_sgc"]
         self.assertEqual({"declaracion": "string", "productos_servicios": "string",
-                          "centros": "string", "notas": "string", "aplicabilidad": "object"},
+                          "centros": "string", "notas": "string", "aplicabilidad": "object",
+                      "procesos": "integer_list", "documentos": "integer_list",
+                      "lineas_productos_servicios": "object_list",
+                      "lineas_centros": "object_list"},
                          {f["name"]: f["type"] for f in described["fields"]})
         self.assertFalse(any(f["required"] for f in described["fields"]))
         self.assertEqual(["estado"], [f["name"] for f in described["filters"]])

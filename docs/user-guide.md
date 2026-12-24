@@ -959,6 +959,10 @@ Press **+ Nueva cuestión** (new issue) and fill in:
 - **Estado**: **Vigente** (in force) or **Superada** (superseded);
 - **Notas**.
 
+An issue's page also shows **Superada el** (superseded on), the date it became
+**Superada**. The system sets it, it is not typed: it is filled in when the
+issue is marked **Superada** and cleared when it is in force again.
+
 ### Relevance and climate change
 
 - An issue that is not relevant says why: **Indica por qué la cuestión no es
@@ -970,6 +974,11 @@ Press **+ Nueva cuestión** (new issue) and fill in:
   justification.
 - An issue that no longer applies becomes **Superada**: it is not deleted and
   stays as evidence.
+- **Historial de la pertinencia** (relevance history). Each time **Pertinente
+  para el SGC** or its justification changes, the system records in the
+  history the date, who did it and the previous and new values
+  (**Pertinente**, **Justificación anterior** and **Justificación nueva**).
+  The entries cannot be edited or deleted.
 - **Overdue rule.** An issue in force whose **Próxima revisión** is before
   today shows **Revisión vencida**, and the dashboard flags it.
 
@@ -981,7 +990,8 @@ Press **+ Nueva cuestión** (new issue) and fill in:
   relevance, whether it concerns climate change (**Clima**), owner, next
   review (with an overdue badge), state, and how many risks and opportunities
   arise from it.
-- **An issue's page** shows every field, links its risks and opportunities,
+- **An issue's page** shows every field, the **Historial de la pertinencia**,
+  links its risks and opportunities,
   and opens the risk and opportunity lists filtered by it.
 - **Deleting**: only an issue that no risk or opportunity cites can be
   deleted. Otherwise its page shows no **Eliminar** and the system refuses it:
@@ -1099,8 +1109,8 @@ only administrators approve them.
   hay un borrador del alcance; modifícalo o elimínalo antes de empezar
   otro.**
 - **Editar** changes the draft's texts (**Declaración del alcance**,
-  **Productos y servicios**, **Centros** and **Notas**) and its
-  applicability. **Eliminar** deletes the draft, and its version number is
+  **Productos y servicios**, **Centros** and **Notas**), the processes and
+  documents it cites and its applicability. **Eliminar** deletes the draft, and its version number is
   free again.
 - **Aprobar** (approve), for administrators only, puts the draft in force
   today and makes the version in force obsolete from today. The approver
@@ -1109,6 +1119,23 @@ only administrators approve them.
   approve a draft you prepared.
 - Versions in force and obsolete versions never change: **Una versión vigente
   u obsoleta del alcance no se puede modificar.**
+
+### Processes, documents and lines
+
+A draft cites the processes it covers and the documents it cites:
+
+- **Procesos que cubre** (processes covered) and **Documentos que cita**
+  (documents cited); to pick several, hold down Ctrl, or ⌘ on a Mac. Only the
+  documents you may read are offered.
+- **Productos y servicios (uno por línea: nombre | descripción)** and
+  **Centros (uno por línea: nombre | descripción)**: each line is one product,
+  service or site, with its description after the vertical bar, which is
+  optional. The earlier free texts (**Productos y servicios** and **Centros**)
+  are kept as they were.
+- A new draft copies the processes, documents and lines of the version in
+  force, to be changed afterwards. Versions in force and obsolete ones never
+  change, nor do their citations and lines.
+- A process cited by a scope version cannot be deleted.
 
 ### Applicability
 
@@ -1139,10 +1166,12 @@ admiten los del catálogo, de 4.1 a 10.2.** is shown if 6.1 or 10.3 is sent.
 ### Scope screens
 
 - **Alcance del SGC** shows the version in force: its number, state,
-  approval, statement, products and services, sites, notes and the
+  approval, statement, products and services, sites (with their lines),
+  notes, the **Procesos que cubre**, the **Documentos que cita** and the
   **Aplicabilidad de los requisitos** table. Without a version in force it
   shows **Todavía no hay un alcance aprobado.** and links the draft, if any.
 - **Historial** (history) lists every version, newest first, with its state,
+  how many processes, documents, products and services and sites it holds,
   who approved it and when, and since when it is obsolete.
 - **A version's page** shows the same as the version in force and, on a
   draft, **Editar**, **Eliminar** and **Aprobar** by role.
@@ -1184,6 +1213,12 @@ To add a process, click **+ Nuevo proceso** and fill in:
 - **Responsable**: the person who owns the process (optional);
 - **Procesos relacionados** (related processes): the processes it interacts
   with (to pick several, hold down Ctrl, or ⌘ on a Mac);
+- **Procesos anteriores (entregan sus salidas a este)** and **Procesos
+  siguientes (reciben las salidas de este)** (previous processes, which hand
+  their outputs to this one, and next processes, which receive its outputs):
+  the process sequence;
+- **Información documentada que cita** (documented information it cites): the
+  documents it consults or uses;
 - **Entradas**, **Salidas** and **Recursos** (inputs, outputs and resources);
 - **Criterios de operación** (operating criteria, 8.1) and **Criterios de
   aceptación** (acceptance criteria) of its outputs;
@@ -1198,6 +1233,12 @@ To add a process, click **+ Nuevo proceso** and fill in:
   offer it.
 - On an edit, the related processes picked replace the previous ones; picking
   none leaves the process related to no other.
+- The sequence has a direction: a previous process hands its outputs to this
+  one and a next one receives its outputs, and each one's page shows it. A
+  process cannot precede or follow itself: **Un proceso no puede ser anterior
+  ni siguiente de sí mismo.**
+- On an edit, the previous and next processes and the documents picked replace
+  the earlier ones. Only the documents you may read are offered.
 
 ### Screens
 
@@ -1205,14 +1246,17 @@ To add a process, click **+ Nuevo proceso** and fill in:
   related processes, quality objectives and risks and opportunities it has.
   **Filters**: **Tipo** and **Responsable** (only the people owning a process
   are offered).
-- **A process's page** shows every field, its **Procesos relacionados** and
+- **A process's page** shows every field, its **Procesos relacionados**, its
+  **Procesos anteriores** and **Procesos siguientes**, the **Información
+  documentada** it cites, the **Alcance del SGC** versions citing it and
   the **Registros que citan el proceso** (records citing the process):
   **Objetivos de calidad**, **Riesgos** and **Oportunidades**, each linked,
   and, for those who may read audits, the **Auditorías · 9.2** citing it and
   the **Programas de auditoría · 9.2.2** planning it. A process cited that way
   cannot be deleted.
-- **Deleting**: only a process without related processes that no objective,
-  risk or opportunity cites can be deleted. Otherwise its page shows no
+- **Deleting**: only a process without related processes or sequence, that
+  cites no documents and that no objective, risk, opportunity or scope version
+  cites can be deleted. Otherwise its page shows no
   **Eliminar** button and the system refuses the delete with one of these
   messages:
   - **No se puede eliminar un proceso relacionado con otros procesos; quita
@@ -1221,6 +1265,12 @@ To add a process, click **+ Nuevo proceso** and fill in:
     quítalo antes de esos objetivos.**
   - **No se puede eliminar un proceso al que se refieren riesgos u
     oportunidades; quítalo antes de esos registros.**
+  - **No se puede eliminar un proceso con procesos anteriores o siguientes;
+    quita antes esa secuencia.** (with a sequence)
+  - **No se puede eliminar un proceso que cita documentos; quita antes esas
+    citas.** (cites documents)
+  - **No se puede eliminar un proceso al que se refieren versiones del alcance;
+    quítalo antes de esas versiones.** (cited by scope versions)
   - **No se puede eliminar un proceso vinculado a proveedores externos;
     quítalo antes de esos proveedores.** (linked to external providers)
 

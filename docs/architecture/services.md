@@ -321,6 +321,12 @@ Decisions PR1-PR3 and PR5 of `process-role-registers` (ISO 9001:2026 clauses
     first (a CHECK keeps the order), and `related_ids` and `related` read it
     both ways. The table has no audit model, so the process's create and
     update rows carry `relacionados`.
+  - `proceso_documentos` holds the documents a process cites and the directed
+    `proceso_secuencia` its previous and next processes. A process never feeds
+    itself (`FEEDS_ITSELF`). Delete is also refused while it has a sequence
+    (`HAS_SEQUENCE`), cites documents (`HAS_DOCUMENTS`) or is cited by a scope
+    version (`CITED_BY_SCOPES`). Both tables are carried in the audit
+    snapshots.
   - `list_` and `list_page` filter by `tipo` and `responsable_id`. `cited_by`
     gathers the quality objectives, risks and opportunities citing a process,
     and `counts` counts them and the related processes per process in grouped
@@ -587,6 +593,11 @@ on `crud`) and the QMS scope (`AlcanceSGC`, `qms_scope`) share the
     (`CITED_BY_RISKS`). The delete locks the row (`FOR UPDATE`); when the
     database refuses it, the message is `CITED_BY_RISKS` if a citation was
     inserted meanwhile and `DELETE_CONFLICT` otherwise.
+  - `superada_en` is derived, never taken from the caller: set when an issue
+    becomes `superada` and cleared when it is `vigente` again.
+    `HistorialPertinencia` is an immutable, audited history of each change of
+    `pertinente` or `justificacion_pertinencia` (date, person, previous and
+    new values).
 - **The risk link**: risks and opportunities name the issue they arise from
   (`cuestion_id`). A newly linked issue must exist and be `vigente`
   (`risks.ISSUE_SUPERSEDED`) and is read with a shared lock (`FOR SHARE`); an
@@ -628,6 +639,11 @@ on `crud`) and the QMS scope (`AlcanceSGC`, `qms_scope`) share the
   - States `borrador` -> `vigente` -> `obsoleto`. Two partial unique indexes
     keep one draft and one current version; the loser of a race gets
     `Conflict`.
+  - Drafts only: the link tables `alcance_procesos` and `alcance_documentos`
+    cite processes and documents, and `alcance_lineas` holds the products and
+    services and the sites as lines (name and optional description). A new
+    draft copies them from the current version; approved versions never
+    change. The links and lines are carried in the audit snapshots.
   - `new_draft` starts the next version as a copy of the current one; the
     first needs a statement (`STATEMENT_REQUIRED`) and applies everything.
     There is at most one draft (`ONE_DRAFT`).

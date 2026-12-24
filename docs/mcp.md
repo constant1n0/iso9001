@@ -1099,6 +1099,16 @@ leen ambos módulos, y solo los tokens de ADMIN o AUDITOR (con el ámbito
     actual; una lista vacía quita todas las relaciones. La relación es mutua:
     cada proceso relacionado también lista este. Un proceso nunca se relaciona
     consigo mismo. Los registros también devuelven `relacionados`.
+  - `anteriores` y `siguientes` (4.4) registran la secuencia, que tiene
+    dirección: `anteriores` son los procesos que entregan sus salidas a este y
+    `siguientes` aquellos a los que este entrega las suyas. Cada una es una
+    lista de ids de `procesos` que sustituye a la actual (`[]` la vacía, omitirla
+    la conserva) y es independiente de `relacionados`. Un proceso nunca es
+    anterior ni siguiente de sí mismo; dos procesos sí pueden alimentarse
+    entre sí. `documentos` es la lista de ids de `documentos` que el proceso
+    cita como información documentada y sustituye a la actual. Los registros
+    devuelven `anteriores`, `siguientes` y `documentos`. Un proceso con
+    secuencia o con documentos citados no se elimina.
   - Filtros: `tipo` y `responsable_id`.
 - `roles_responsabilidades`: `rol` (único) es obligatorio;
   `responsabilidades`, `autoridades`, `compromiso_calidad` y
@@ -1370,6 +1380,15 @@ y actualizan. Ningún token elimina ni aprueba.
   - Los registros añaden `revision_vencida` (`vigente`, con `fecha_revision`
     anterior a hoy) y `riesgos` y `oportunidades`: los ids de los registros
     que citan la cuestión (`cuestion_id`).
+  - `superada_en` es el día en que la cuestión pasó a `superada`: lo pone el
+    servicio al cambiar `estado` (hoy, y se conserva mientras siga superada),
+    lo borra cuando vuelve a `vigente` y nunca se escribe. Una cuestión superada
+    antes de que existiera lo devuelve vacío. Cada cambio de `pertinente` o de
+    su justificación queda en el historial, inmutable; los registros devuelven
+    `historial_pertinencia`, de la más reciente a la más antigua, con `fecha`,
+    `persona_id` (la persona vinculada al usuario, si la hay), `autor`,
+    `pertinente_anterior`, `pertinente_nueva`, `justificacion_anterior` y
+    `justificacion_nueva`.
   - Filtros: `tipo`, `categoria`, `pertinente`, `cambio_climatico`, `estado`,
     `responsable_id` y `revision_vencida`.
 - `alcances_sgc` (4.3): las versiones del alcance del SGC.
@@ -1387,10 +1406,22 @@ y actualizan. Ningún token elimina ni aprueba.
     `10.2`, con la numeración de 2026: `6.1.1`, `6.1.2` y `6.1.3` (antes 6.1) y
     `10.1` «Mejora continua» (que absorbe 10.3). Solo se escriben esos códigos:
     `6.1` y `10.3` se rechazan como apartados desconocidos.
+  - `procesos` y `documentos` son listas de ids de `procesos` y de
+    `documentos` que sustituyen a las que cita el borrador (4.3); la versión
+    cubre esos procesos y cita esos documentos. `lineas_productos_servicios` y
+    `lineas_centros` son listas de líneas
+    `{"nombre": "Latas", "descripcion": "…"}` (el nombre es obligatorio y no se
+    repite en la lista; la descripción es opcional; hasta 100 líneas) que
+    sustituyen a las actuales; `productos_servicios` y `centros` siguen siendo
+    texto libre, conservado en las versiones antiguas. Todo esto se escribe solo
+    en borradores: una versión aprobada conserva sus procesos, documentos y
+    líneas, y un borrador nuevo copia los de la versión vigente. Un proceso que
+    cita una versión no se elimina.
   - `version`, `estado` (`borrador`, `vigente`, `obsoleto`),
     `aprobado_por_id`, `fecha_aprobacion` y `fecha_obsolescencia` nunca se
     escriben. Los registros añaden la `aplicabilidad` completa: cada requisito
-    con `aplica` y `justificacion`. Una versión guardada con la numeración de
+    con `aplica` y `justificacion`, y `procesos`, `documentos`,
+    `lineas_productos_servicios` y `lineas_centros`. Una versión guardada con la numeración de
     2015 (`6.1`, `10.3`) devuelve los apartados que guardó, sin filas de 2026
     que no guardó; `qms_create` desde ella hereda por la regla de la web (cada
     `6.1.x` toma lo que decía 6.1; `10.1` aplica si aplicaban 10.1 y 10.3, con

@@ -34,7 +34,7 @@ LATER_AUDITED_TABLES = frozenset(
      "acciones_correctivas", "document_revisions", "programas_auditoria",
      "hallazgos_auditoria", "objetivos_calidad", "mediciones_objetivo",
      "revisiones_direccion", "acciones_revision", "riesgos", "oportunidades",
-     "acciones_riesgo", "proveedores", "evaluaciones_proveedor", "cuestiones_contexto",
+     "acciones_riesgo", "proveedores", "evaluaciones_proveedor", "cuestiones_contexto", "historial_pertinencia",
      'infraestructura', 'mantenimientos_infraestructura',
      'condiciones_ambiente', 'comprobaciones_ambiente',
      'controles_operacionales', 'ejecuciones_control', 'metas_satisfaccion',
@@ -2901,6 +2901,144 @@ class MigrationsTestCase(unittest.TestCase):
             self.assertEqual([(2, 1, 1)], self._rows(
                 "SELECT (SELECT count(*) FROM personas), (SELECT count(*) FROM no_conformidades), "
                 "(SELECT count(*) FROM documents)"))
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
+
+    def test_context_scope_and_process_links_upgrade_keeps_data_guards_them_and_downgrade_drops_them(self):
+        from alembic.script import ScriptDirectory
+        scripts = ScriptDirectory(MIGRATIONS_DIR)
+        self.assertEqual(1, len(scripts.get_heads()))  # later revisions move the head on
+        self.assertEqual('a7c9e1f3b5d4', scripts.get_revision('d9f1b3a5c7e8').down_revision)
+        tables = {'historial_pertinencia', 'alcance_procesos', 'alcance_documentos',
+                  'alcance_lineas', 'proceso_documentos', 'proceso_secuencia'}
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='a7c9e1f3b5d4')
+            self.assertFalse(tables & set(inspect(db.engine).get_table_names()))
+            self.assertNotIn('superada_en', {
+                c['name'] for c in inspect(db.engine).get_columns('cuestiones_contexto')})
+            with db.engine.begin() as connection:
+                for statement in (
+                    "INSERT INTO personas (nombre) VALUES ('Ana')",
+                    "INSERT INTO procesos_operacion (proceso) VALUES ('Compras')",
+                    "INSERT INTO procesos_operacion (proceso) VALUES ('Ventas')",
+                    "INSERT INTO documents (title, code, category) "
+                    "VALUES ('Plan', 'PC-01', 'OTRO')",
+                    "INSERT INTO cuestiones_contexto (tipo, categoria, titulo, descripcion, "
+                    "efecto, pertinente, fecha_identificacion, estado) VALUES ('externa', "
+                    "'legal', 'Antigua', 'x', 'negativo', true, '2026-01-01', 'superada')",
+                    "INSERT INTO alcances_sgc (version, estado, declaracion, productos_servicios, "
+                    "centros) VALUES (1, 'borrador', 'Envases', 'Latas', 'Burgos')",
+                ):
+                    connection.execute(text(statement))
+            before = {name: self._named_rows(f'SELECT * FROM {name}') for name in (
+                'personas', 'procesos_operacion', 'documents', 'cuestiones_contexto',
+                'alcances_sgc')}
+            upgrade(directory=MIGRATIONS_DIR)
+            for name, rows in before.items():  # nothing is touched or backfilled
+                with self.subTest(table=name):
+                    self._assert_rows_kept(rows, f'SELECT * FROM {name}')
+            self.assertEqual([(None,)], self._rows('SELECT superada_en FROM cuestiones_contexto'))
+            self.assertEqual([('Latas', 'Burgos')], self._rows(
+                'SELECT productos_servicios, centros FROM alcances_sgc'))
+            inspector = inspect(db.engine)
+            self.assertLessEqual(tables, set(inspector.get_table_names()))
+            found = {c['name']: c for c in inspector.get_columns('cuestiones_contexto')}
+            self.assertTrue(found['superada_en']['nullable'])
+            self.assertIn('ck_cuestiones_contexto_superada_en', {
+                c['name'] for c in inspector.get_check_constraints('cuestiones_contexto')})
+            expected = {
+                'historial_pertinencia': {
+                    'fk_historial_pertinencia_cuestion_id_cuestiones_contexto':
+                        ('cuestiones_contexto', 'RESTRICT'),
+                    'fk_historial_pertinencia_persona_id_personas': ('personas', 'RESTRICT'),
+                    'fk_historial_pertinencia_created_by_id_users': ('users', 'SET NULL'),
+                    'fk_historial_pertinencia_updated_by_id_users': ('users', 'SET NULL')},
+                'alcance_procesos': {
+                    'fk_alcance_procesos_alcance_id_alcances_sgc': ('alcances_sgc', 'RESTRICT'),
+                    'fk_alcance_procesos_proceso_id_procesos_operacion':
+                        ('procesos_operacion', 'RESTRICT')},
+                'alcance_documentos': {
+                    'fk_alcance_documentos_alcance_id_alcances_sgc': ('alcances_sgc', 'RESTRICT'),
+                    'fk_alcance_documentos_documento_id_documents': ('documents', 'RESTRICT')},
+                'alcance_lineas': {
+                    'fk_alcance_lineas_alcance_id_alcances_sgc': ('alcances_sgc', 'CASCADE')},
+                'proceso_documentos': {
+                    'fk_proceso_documentos_proceso_id_procesos_operacion':
+                        ('procesos_operacion', 'RESTRICT'),
+                    'fk_proceso_documentos_documento_id_documents': ('documents', 'RESTRICT')},
+                'proceso_secuencia': {
+                    'fk_proceso_secuencia_proceso_id_procesos_operacion':
+                        ('procesos_operacion', 'RESTRICT'),
+                    'fk_proceso_secuencia_siguiente_id_procesos_operacion':
+                        ('procesos_operacion', 'RESTRICT')},
+            }
+            for table, keys in expected.items():
+                with self.subTest(table=table):
+                    self.assertEqual(keys, {
+                        f['name']: (f['referred_table'], f['options'].get('ondelete'))
+                        for f in inspector.get_foreign_keys(table)})
+            self.assertLessEqual(
+                {'ck_alcance_lineas_tipo', 'ck_alcance_lineas_posicion', 'ck_alcance_lineas_nombre'},
+                {c['name'] for c in inspector.get_check_constraints('alcance_lineas')})
+            self.assertIn('ck_proceso_secuencia_distintos', {
+                c['name'] for c in inspector.get_check_constraints('proceso_secuencia')})
+            self.assertEqual([], self._schema_differences())
+            with db.engine.begin() as connection:
+                for statement in (
+                    "INSERT INTO historial_pertinencia (cuestion_id, fecha, persona_id, autor, "
+                    "pertinente_anterior, pertinente_nueva) VALUES (1, '2026-02-01', 1, 'ana', "
+                    "true, false)",
+                    "INSERT INTO alcance_procesos (alcance_id, proceso_id) VALUES (1, 1)",
+                    "INSERT INTO alcance_documentos (alcance_id, documento_id) VALUES (1, 1)",
+                    "INSERT INTO alcance_lineas (alcance_id, tipo, posicion, nombre) "
+                    "VALUES (1, 'producto', 1, 'Latas')",
+                    "INSERT INTO proceso_documentos (proceso_id, documento_id) VALUES (1, 1)",
+                    "INSERT INTO proceso_secuencia (proceso_id, siguiente_id) VALUES (1, 2)",
+                    "UPDATE cuestiones_contexto SET superada_en = '2026-03-01'",
+                ):
+                    connection.execute(text(statement))
+            for refused in (
+                "UPDATE cuestiones_contexto SET estado = 'vigente'",  # keeps its superseded day
+                "INSERT INTO historial_pertinencia (cuestion_id, fecha, autor, "
+                "pertinente_anterior, pertinente_nueva) VALUES (99, '2026-02-01', 'x', true, false)",
+                "INSERT INTO historial_pertinencia (cuestion_id, fecha, persona_id, autor, "
+                "pertinente_anterior, pertinente_nueva) VALUES (1, '2026-02-01', 99, 'x', "
+                "true, false)",
+                "INSERT INTO alcance_procesos (alcance_id, proceso_id) VALUES (1, 1)",  # once
+                "INSERT INTO alcance_procesos (alcance_id, proceso_id) VALUES (1, 99)",
+                "INSERT INTO alcance_documentos (alcance_id, documento_id) VALUES (1, 99)",
+                "INSERT INTO alcance_lineas (alcance_id, tipo, posicion, nombre) "
+                "VALUES (1, 'producto', 1, 'Otra')",  # the position is taken
+                "INSERT INTO alcance_lineas (alcance_id, tipo, posicion, nombre) "
+                "VALUES (1, 'otro', 2, 'Otra')",
+                "INSERT INTO alcance_lineas (alcance_id, tipo, posicion, nombre) "
+                "VALUES (1, 'centro', 0, 'Otra')",
+                "INSERT INTO alcance_lineas (alcance_id, tipo, posicion, nombre) "
+                "VALUES (1, 'centro', 1, '   ')",
+                "INSERT INTO proceso_documentos (proceso_id, documento_id) VALUES (1, 99)",
+                "INSERT INTO proceso_secuencia (proceso_id, siguiente_id) VALUES (1, 1)",  # itself
+                "INSERT INTO proceso_secuencia (proceso_id, siguiente_id) VALUES (1, 2)",  # once
+                "INSERT INTO proceso_secuencia (proceso_id, siguiente_id) VALUES (1, 99)",
+                "DELETE FROM cuestiones_contexto",  # has history
+                "DELETE FROM personas",  # in the history
+                "DELETE FROM procesos_operacion",  # covered, cites a document, in a sequence
+                "DELETE FROM documents",  # cited by a scope version and a process
+                "DELETE FROM alcances_sgc",  # cites processes and documents
+            ):
+                with self.subTest(refused=refused), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(refused))
+            with db.engine.begin() as connection:  # the lines go with their version
+                connection.execute(text("DELETE FROM alcance_procesos"))
+                connection.execute(text("DELETE FROM alcance_documentos"))
+                connection.execute(text("DELETE FROM alcances_sgc"))
+            self.assertEqual([(0,)], self._rows('SELECT count(*) FROM alcance_lineas'))
+            downgrade(directory=MIGRATIONS_DIR, revision='a7c9e1f3b5d4')
+            self.assertFalse(tables & set(inspect(db.engine).get_table_names()))
+            self.assertNotIn('superada_en', {
+                c['name'] for c in inspect(db.engine).get_columns('cuestiones_contexto')})
+            self.assertEqual([(1,)], self._rows('SELECT count(*) FROM cuestiones_contexto'))
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 
