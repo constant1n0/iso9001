@@ -257,6 +257,24 @@ class ProcessFlagServiceTestCase(Providers, ServiceBase):
             process_operations.update(db.session, actor(ADMIN), found.id_proceso,
                                       {"control_proveedor": True})
 
+    def test_the_derived_flag_is_ignored_when_unchanged_and_refused_when_changed(self) -> None:
+        compras = process_operations.create(db.session, actor(ADMIN), {"proceso": "Compras"})
+        db.session.commit()
+        same = process_operations.update(db.session, actor(ADMIN), compras.id_proceso,
+                                         {"control_proveedor": False, "entradas": "Pedidos"})
+        self.assertEqual("Pedidos", same.entradas)
+        for sent in (True, 1, None, "false"):
+            with self.subTest(sent=sent), self.assertRaises(ValidationError) as caught:
+                process_operations.update(db.session, actor(ADMIN), compras.id_proceso,
+                                          {"control_proveedor": sent})
+            self.assertIn("se deduce de los proveedores", caught.exception.message)
+        self.provider(procesos=[compras.id_proceso])
+        process_operations.update(db.session, actor(ADMIN), compras.id_proceso,
+                                  {"control_proveedor": True})
+        with self.assertRaises(ValidationError):
+            process_operations.update(db.session, actor(ADMIN), compras.id_proceso,
+                                      {"control_proveedor": False})
+
     def test_the_json_schema_dumps_the_derived_flag(self) -> None:
         from app.schemas import ProcesoOperacionSchema
         compras = process_operations.create(db.session, actor(ADMIN), {"proceso": "Compras"})
@@ -265,6 +283,29 @@ class ProcessFlagServiceTestCase(Providers, ServiceBase):
         self.assertIs(False, schema.dump(compras)["control_proveedor"])
         self.provider(procesos=[compras.id_proceso])
         self.assertIs(True, schema.dump(compras)["control_proveedor"])
+
+
+class ProcessFlagWriteTestCase(ProviderScreensBase):
+    """A JSON client may send back the derived ``control_proveedor`` it read, never change it."""
+
+    def test_the_derived_flag_is_accepted_when_unchanged_and_refused_when_changed(self) -> None:
+        compras = self.process("Compras")
+        self.login(ADMIN)
+        url = f"/proceso_operacion/{compras}"
+        body = self.client.get("/proceso_operacion/").get_json()[0]
+        self.assertIs(False, body["control_proveedor"])
+        self.assertEqual(200, self.client.put(url, json={"proceso": body["proceso"], "control_proveedor": body["control_proveedor"], "entradas": "x"}).status_code)
+        refused = self.client.put(url, json={"control_proveedor": True})
+        self.assertEqual(422, refused.status_code)
+        self.assertIn("se deduce de los proveedores que citan el proceso", str(refused.get_json()))
+        self.provider(procesos=[compras])
+        body = self.client.get("/proceso_operacion/").get_json()[0]
+        self.assertIs(True, body["control_proveedor"])
+        self.assertEqual(200, self.client.put(url, json={"control_proveedor": True}).status_code)
+        self.assertEqual(422, self.client.put(url, json={"control_proveedor": False}).status_code)
+        with self.app.app_context():
+            from app.models import ProcesoOperacion
+            self.assertEqual("x", db.session.get(ProcesoOperacion, compras).entradas)
 
 
 class VerificationScreensTestCase(ProviderScreensBase):
@@ -547,6 +588,7 @@ class ProposeServiceTestCase(Sources, ServiceBase):
         created = improvements.propose(db.session, actor(OPERATIVO, user_id=user.id), column,
                                        self.made[column], today=TODAY)
         self.assertEqual(ana, created.responsable_id)
+        improvements.cancel(db.session, actor(ADMIN), created.id_mejora, motivo="Duplicada", today=TODAY)
         people.update(db.session, SYSTEM, ana, {"activo": False})
         db.session.commit()
         again = improvements.propose(db.session, actor(OPERATIVO, user_id=user.id), column,
@@ -576,6 +618,64 @@ class ProposeServiceTestCase(Sources, ServiceBase):
             improvements.propose(db.session, actor(ADMIN, scopes={"read"}), "no_conformidad_id",
                                  self.made["no_conformidad_id"], today=TODAY)
         self.assertEqual(0, Mejora.query.count())
+
+
+class ProposeOnceTestCase(Sources, ServiceBase):
+    """A source has at most one open improvement: a second proposal opens that one."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.eva = people.create(db.session, SYSTEM, {"nombre": "Eva"}).id
+        db.session.commit()
+        self.made = self.sources(db.session, self.eva)
+        self.column = "no_conformidad_id"
+
+    def propose(self):
+        return improvements.propose(db.session, actor(ADMIN), self.column, self.made[self.column],
+                                    today=TODAY)
+
+    def test_proposing_twice_returns_the_open_improvement_without_a_duplicate(self) -> None:
+        first = self.propose()
+        db.session.commit()
+        self.assertEqual(first.id_mejora, improvements.open_for(
+            db.session, self.column, self.made[self.column]).id_mejora)
+        self.assertEqual(first.id_mejora, self.propose().id_mejora)
+        db.session.commit()
+        self.assertEqual(1, Mejora.query.count())
+        self.assertEqual(1, len([r for r in self.audit_rows() if r.entity_type == "mejoras"]))
+
+    def test_a_cancelled_improvement_allows_a_new_proposal(self) -> None:
+        first = self.propose()
+        improvements.cancel(db.session, actor(ADMIN), first.id_mejora, motivo="Duplicada", today=TODAY)
+        db.session.commit()
+        self.assertIsNone(improvements.open_for(db.session, self.column, self.made[self.column]))
+        second = self.propose()
+        db.session.commit()
+        self.assertNotEqual(first.id_mejora, second.id_mejora)
+        self.assertEqual(2, Mejora.query.count())
+
+    def test_an_effectiveness_reviewed_improvement_allows_a_new_proposal(self) -> None:
+        luis = people.create(db.session, SYSTEM, {"nombre": "Luis"}).id
+        db.session.execute(Mejora.__table__.insert().values(
+            descripcion="Ya revisada", origen="no_conformidad", responsable_id=self.eva,
+            fecha_identificacion=date(2026, 1, 1), estado="eficacia_revisada",
+            aprobado_por_id=self.eva, fecha_aprobacion=date(2026, 1, 2),
+            fecha_implementacion=date(2026, 2, 1), eficacia="eficaz",
+            fecha_eficacia=date(2026, 3, 1), revisor_eficacia_id=luis,
+            comentario_eficacia="x", **{self.column: self.made[self.column]}))
+        db.session.commit()
+        self.assertIsNone(improvements.open_for(db.session, self.column, self.made[self.column]))
+        second = self.propose()
+        db.session.commit()
+        self.assertEqual(("propuesta", 2), (second.estado.name, Mejora.query.count()))
+
+    def test_other_sources_are_independent(self) -> None:
+        self.propose()
+        other = improvements.propose(db.session, actor(ADMIN), "oportunidad_id",
+                                     self.made["oportunidad_id"], today=TODAY)
+        db.session.commit()
+        self.assertEqual(2, Mejora.query.count())
+        self.assertEqual("oportunidad", other.origen.name)
 
 
 class TrendData:
@@ -633,6 +733,32 @@ class TrendTestCase(TrendData, ServiceBase):
                                               quarter["tasa_eficacia"]))
         with self.assertRaises(PermissionDenied):
             improvements.trend(db.session, actor(ADMIN, scopes={"write"}))
+
+    def test_quarter_boundaries_fall_on_the_last_and_first_day(self) -> None:
+        for day in (date(2025, 12, 31), date(2026, 1, 1), date(2026, 3, 31), date(2026, 4, 1),
+                    date(2026, 9, 30), date(2026, 10, 1)):
+            self.improvement(day)
+        quarters = improvements.trend_of(db.session)["trimestres"]
+        self.assertEqual([(2025, 4, 1), (2026, 1, 2), (2026, 2, 1), (2026, 3, 1), (2026, 4, 1)],
+                         [(q["anio"], q["trimestre"], q["implantadas"]) for q in quarters])
+        for until, last in ((date(2025, 12, 31), (2025, 4)), (date(2026, 1, 1), (2026, 1)),
+                            (date(2026, 3, 31), (2026, 1)), (date(2026, 4, 1), (2026, 2)),
+                            (date(2026, 9, 30), (2026, 3)), (date(2026, 10, 1), (2026, 4))):
+            with self.subTest(until=until):
+                found = improvements.trend_of(db.session, until=until)["trimestres"]
+                self.assertEqual(last, (found[-1]["anio"], found[-1]["trimestre"]))
+                self.assertEqual(until >= date(2026, 3, 31) and until < date(2026, 4, 1),
+                                 [q["implantadas"] for q in found][-1] == 2)
+
+    def test_quarters_keeps_the_last_ones_and_the_years_follow_them(self) -> None:
+        for day in (date(2025, 12, 31), date(2026, 1, 1), date(2026, 9, 30), date(2026, 10, 1)):
+            self.improvement(day)
+        trend = improvements.trend_of(db.session, quarters=2)
+        self.assertEqual([(2026, 3), (2026, 4)],
+                         [(q["anio"], q["trimestre"]) for q in trend["trimestres"]])
+        self.assertEqual([2026], [y["anio"] for y in trend["anios"]])
+        both = improvements.trend_of(db.session, until=date(2026, 9, 30), quarters=1)
+        self.assertEqual([(2026, 3)], [(q["anio"], q["trimestre"]) for q in both["trimestres"]])
 
     def test_the_management_review_input_carries_the_trend_next_to_the_improvements(self) -> None:
         self.seed_trend()
@@ -756,6 +882,45 @@ class ProposeScreensTestCase(Sources, ScreensBase):
                 f"/mejoras/proponer/no_conformidad_id/{self.made['no_conformidad_id']}",
                 data={"next": target})
             self.assertEqual("/mejoras/", response.headers["Location"])
+
+    def test_a_double_click_opens_the_open_improvement_instead_of_a_second_one(self) -> None:
+        self.login(ADMIN)
+        column = "oportunidad_id"
+        action = f"/mejoras/proponer/{column}/{self.made[column]}"
+        first = self.client.post(action)
+        self.assertIn(("success", "Mejora propuesta a partir del registro de origen."),
+                      self.flashes())
+        second = self.client.post(action)
+        self.assertEqual(302, second.status_code)
+        self.assertEqual(first.headers["Location"], second.headers["Location"])
+        self.assertIn(("info", "Ya hay una mejora abierta para este registro."), self.flashes())
+        with self.app.app_context():
+            (found,) = Mejora.query.all()
+            improvements.cancel(db.session, actor(ADMIN), found.id_mejora, motivo="Cancelada",
+                                today=TODAY)
+            db.session.commit()
+        third = self.client.post(action)
+        self.assertNotEqual(first.headers["Location"], third.headers["Location"])
+        with self.app.app_context():
+            self.assertEqual(2, Mejora.query.count())
+
+    def test_a_bad_source_column_or_a_non_numeric_id_is_a_404_without_a_row(self) -> None:
+        self.login(ADMIN)
+        for url in ("/mejoras/proponer/responsable_id/1", "/mejoras/proponer/id_mejora/1",
+                    f"/mejoras/proponer/no_conformidad_id/abc"):
+            with self.subTest(url=url):
+                self.assertEqual(404, self.client.post(url).status_code)
+        with self.app.app_context():
+            self.assertEqual(0, Mejora.query.count())
+
+    def test_an_operativo_cannot_propose_from_a_finding_or_a_review_action(self) -> None:
+        self.login(OPERATIVO)
+        for column in ("hallazgo_id", "accion_revision_id"):
+            with self.subTest(column=column):
+                response = self.client.post(f"/mejoras/proponer/{column}/{self.made[column]}")
+                self.assertEqual(302, response.status_code)
+        with self.app.app_context():
+            self.assertEqual(0, Mejora.query.count())
 
     def test_an_unknown_source_kind_is_a_404(self) -> None:
         self.login(ADMIN)

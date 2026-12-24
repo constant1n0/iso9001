@@ -129,6 +129,12 @@ SPEC = crud.Spec(
 WRITABLE_FIELDS = SPEC.writable | set(LINK_KEYS)
 REQUIRED_ON_CREATE = frozenset(f.name for f in SPEC.fields if f.required)
 
+PROVIDER_CONTROL = "control_proveedor"
+DERIVED_PROVIDER_CONTROL = (
+    "El campo «control_proveedor» se deduce de los proveedores que citan el proceso y no se "
+    "modifica: indica los proveedores en su ficha."
+)
+
 CITED_BY_OBJECTIVES = (
     "No se puede eliminar un proceso al que se refieren objetivos de calidad; "
     "quítalo antes de esos objetivos."
@@ -473,8 +479,14 @@ def _split(session: Session, data: Any,
     """The column keys of ``data`` and the link lists it gives, as sets of ids."""
     if not isinstance(data, Mapping):
         raise ValidationError(NOT_A_MAPPING)
-    fields.reject_unknown(data, WRITABLE_FIELDS)
-    columns = {key: value for key, value in data.items() if key not in LINK_KEYS}
+    fields.reject_unknown(data, WRITABLE_FIELDS | {PROVIDER_CONTROL})
+    if PROVIDER_CONTROL in data:
+        derived = own_id is not None and bool(provider_ids(session, own_id))
+        sent = data[PROVIDER_CONTROL]
+        if not isinstance(sent, bool) or sent != derived:
+            raise ValidationError(DERIVED_PROVIDER_CONTROL)
+    columns = {key: value for key, value in data.items()
+               if key not in LINK_KEYS and key != PROVIDER_CONTROL}
     wanted: dict[str, set[int]] = {}
     if RELATED in data:
         wanted[RELATED] = _related_ids(session, data[RELATED], own_id)

@@ -176,9 +176,26 @@ def may_propose(actor: Actor, column: str, source: Any) -> bool:
             and getattr(source, 'estado', None) not in CLOSED_SOURCES.get(column, ()))
 
 
+def open_for(session: Session, column: str, source_id: int) -> Mejora | None:
+    """The improvement that already cites this source and is still open, if any.
+
+    Open means neither cancelled nor effectiveness-reviewed. No policy check: ``propose`` makes
+    them. The lowest id wins.
+    """
+    if column not in MEJORA_LINKS:
+        return None
+    return session.scalars(select(Mejora).where(
+        getattr(Mejora, column) == source_id,
+        Mejora.estado.not_in((EstadoMejora.cancelada, EstadoMejora.eficacia_revisada)))
+        .order_by(Mejora.id_mejora).limit(1)).first()
+
+
 def propose(session: Session, actor: Actor, column: str, source_id: int, *,
             today: date) -> Mejora:
     """Create the improvement that cites a source record, prefilled from it (D18).
+
+    When an open improvement already cites the source (a double click), that one is returned
+    instead of a duplicate; ``open_for`` tells the two cases apart before the call.
 
     Raises:
         PermissionDenied: Without the create grant of improvements or the read grant of the source.
@@ -192,6 +209,9 @@ def propose(session: Session, actor: Actor, column: str, source_id: int, *,
     source = load(session, actor, source_id)
     if not may_propose(actor, column, source):
         raise ValidationError(SOURCE_CLOSED.format(estado=source.estado.value.lower()))
+    existing = open_for(session, column, source_id)
+    if existing is not None:
+        return existing
     data: dict[str, Any] = {
         'descripcion': getattr(source, text), 'origen': MEJORA_LINKS[column][0],
         column: source.id, 'fecha_identificacion': _today(today)}

@@ -140,10 +140,14 @@ def _back(default):
 @require_permission('create', 'improvements')
 def proponer_mejora(column, source_id):
     """Propose an improvement from its source record in one step and open it for editing (D18)."""
+    existing = improvements.open_for(db.session, column, source_id)
     created = saved(lambda: improvements.propose(
         db.session, current_actor(), column, source_id, today=local_today()))
     if created is None:
         return _back(url_for('mejora.listar_mejoras'))
+    if existing is not None and existing.id_mejora == created.id_mejora:
+        flash('Ya hay una mejora abierta para este registro.', 'info')
+        return redirect(url_for('mejora.editar_mejora', id=created.id_mejora))
     flash('Mejora propuesta a partir del registro de origen.', 'success')
     return redirect(url_for('mejora.editar_mejora', id=created.id_mejora))
 
