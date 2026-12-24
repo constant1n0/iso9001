@@ -21,6 +21,7 @@ from mcp_support import McpDbCase, mcp_actor
 from test_audit_screens import ADMIN, AUDITOR, OPERATIVO, SYSTEM
 from test_change_screens import CHANGE_FORM, TODAY, ChangeScreensBase
 from test_delete_forms import _PostForms
+from test_nonconformity_links_screens import _without_read
 
 from app.extensions import db
 from app.models import (AuditLog, CambioSGC, Document, DocumentCategory, DocumentRevision,
@@ -30,6 +31,7 @@ from app.services import (audit, process_operations, qms_changes, quality_object
                           roles_responsibilities as roles)
 from app.services.actor import Actor
 from app.services.errors import Conflict, PermissionDenied, ValidationError
+from app.services.policy import Resource
 
 OBJECTIVES = "/objetivos-calidad"
 ROUTES = ("app.routes.change_routes", "app.routes.quality_objective_routes")
@@ -501,6 +503,43 @@ class ObjectiveLinksTestCase(Base):
             self.assertEqual((vigente, [risk]), (created.politica_revision_id, created.riesgo_ids))
         self.assertIn("Política de calidad", self.html(f"{OBJECTIVES}/{created.id}"))
 
+    def test_the_objective_form_lists_the_links_for_a_reader_of_the_register(self) -> None:
+        risk, opportunity = self.risk(), self.risk("opportunities", "Nuevo mercado")
+        self.login(ADMIN)
+        page = self.html(f"{OBJECTIVES}/nuevo")
+        self.assertIn("Retraso del transportista", self.select(page, "riesgos"))
+        self.assertIn("Nuevo mercado", self.select(page, "oportunidades"))
+        self.assertIn(f'value="{risk}"', self.select(page, "riesgos"))
+        self.assertIn(f'value="{opportunity}"', self.select(page, "oportunidades"))
+
+    def test_the_objective_form_works_without_the_risk_read_grant_and_keeps_the_links(self) -> None:
+        risk, opportunity = self.risk(), self.risk("opportunities", "Nuevo mercado")
+        objective = self.objective(riesgos=[risk], oportunidades=[opportunity])
+        self.login(ADMIN)
+        with _without_read(Resource.RISKS_OPPORTUNITIES, ADMIN):
+            for url in (f"{OBJECTIVES}/nuevo", f"{OBJECTIVES}/{objective}/editar"):
+                page = self.html(url)
+                self.assertNotIn("Retraso del transportista", page)
+                self.assertNotIn("<option", self.select(page, "riesgos"))
+                self.assertNotIn("<option", self.select(page, "oportunidades"))
+            self.post(f"{OBJECTIVES}/{objective}/editar", {
+                "titulo": "Entregas puntuales", "descripcion": "", "proceso_id": "",
+                "indicador": "% a tiempo", "unidad": "", "meta": "95", "sentido": "mayor_igual",
+                "valor_inicial": "", "responsable_id": str(self.eva), "anio": "",
+                "fecha_inicio": "2026-01-01", "fecha_limite": "2026-12-31",
+                "frecuencia": "mensual", "recursos": "", "evaluacion": ""})
+            created = self.post(f"{OBJECTIVES}/nuevo", {
+                "titulo": "Sin riesgos", "descripcion": "", "proceso_id": "", "indicador": "n",
+                "unidad": "", "meta": "2", "sentido": "menor_igual", "valor_inicial": "",
+                "responsable_id": str(self.eva), "anio": "", "fecha_inicio": "2026-01-01",
+                "fecha_limite": "2026-12-31", "frecuencia": "mensual", "recursos": "",
+                "evaluacion": ""})
+        self.assertEqual(302, created.status_code)
+        with self.app.app_context():
+            kept = db.session.get(ObjetivoCalidad, objective)
+            self.assertEqual(("Entregas puntuales", [risk], [opportunity]),
+                             (kept.titulo, kept.riesgo_ids, kept.oportunidad_ids))
+
 
 class ChangeRevisionsTestCase(Base):
     def implemented_with(self, document_id: int) -> int:
@@ -741,6 +780,39 @@ class McpTestCase(McpDbCase):
         listed = await self.call(who, "qms_list", {"module": "acciones_objetivo",
                                                    "filters": {"vencida": True}})
         self.assertEqual(1, listed.structured_content["total"])
+
+    async def test_the_objective_links_need_the_risk_read_grant_in_the_tools(self) -> None:
+        who = mcp_actor(ADMIN)
+        risk, opportunity = self.seed("riesgos"), self.seed("oportunidades")
+        objective = self.seed("objetivos_calidad")
+        linked = await self.call(who, "qms_update", {"module": "objetivos_calidad", "id": objective,
+                                                     "data": {"riesgos": [risk],
+                                                              "oportunidades": [opportunity]}})
+        self.assertFalse(linked.is_error, linked.content)
+        with _without_read(Resource.RISKS_OPPORTUNITIES, ADMIN):
+            shown = await self.call(who, "qms_get", {"module": "objetivos_calidad", "id": objective})
+            listed = await self.call(who, "qms_list", {"module": "objetivos_calidad"})
+            self.assertFalse(shown.is_error, shown.content)
+            self.assertNotIn("riesgos", shown.structured_content)
+            self.assertNotIn("oportunidades", shown.structured_content)
+            for item in listed.structured_content["items"]:
+                self.assertFalse({"riesgos", "oportunidades"} & item.keys())
+            for key in ("riesgos", "oportunidades"):
+                refused = await self.call(who, "qms_update", {
+                    "module": "objetivos_calidad", "id": objective, "data": {key: []}})
+                self.assertTrue(refused.is_error)
+                self.assertIn("«riesgos» y «oportunidades»", str(refused.content))
+            refused = await self.call(who, "qms_create", {"module": "objetivos_calidad", "data": {
+                "titulo": "Otro", "indicador": "n", "meta": 1, "sentido": "mayor_igual",
+                "responsable_id": 1, "fecha_inicio": "2026-01-01", "fecha_limite": "2026-12-31",
+                "frecuencia": "mensual", "riesgos": [risk]}})
+            self.assertTrue(refused.is_error)
+            plain = await self.call(who, "qms_update", {"module": "objetivos_calidad",
+                                                        "id": objective, "data": {"meta": 90}})
+            self.assertFalse(plain.is_error, plain.content)
+        again = await self.call(who, "qms_get", {"module": "objetivos_calidad", "id": objective})
+        self.assertEqual(([risk], [opportunity]), (again.structured_content["riesgos"],
+                                                   again.structured_content["oportunidades"]))
 
     async def test_a_change_reads_back_its_planned_date_history_and_revisions(self) -> None:
         who = mcp_actor(ADMIN)

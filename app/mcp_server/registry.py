@@ -195,10 +195,16 @@ def _objective_extras(objective: Any) -> dict[str, Any]:
     session = object_session(objective)
     today = local_today()
     actions, late = quality_objectives.action_counts(session, objective, today=today)
-    return quality_objectives.summary(
+    extras = quality_objectives.summary(
         objective, quality_objectives.measurements_of(session, objective.id), today=today) | {
-        "riesgos": objective.riesgo_ids, "oportunidades": objective.oportunidad_ids,
         "acciones": actions, "acciones_vencidas": late}
+    try:
+        readable = can(current_actor(), Action.READ, Resource.RISKS_OPPORTUNITIES)
+    except ToolError:  # serialised outside a tool call: the caller is not privileged
+        readable = False
+    if readable:
+        extras |= {"riesgos": objective.riesgo_ids, "oportunidades": objective.oportunidad_ids}
+    return extras
 
 
 def _objective_action_extras(action: Any) -> dict[str, Any]:
