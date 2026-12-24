@@ -477,15 +477,19 @@ def _with_superseded(data: Any, found: CuestionContexto | None, today: date) -> 
     """``data`` plus the superseded day the write leaves (D9), when it changes.
 
     Set to ``today`` when the issue becomes ``superada`` and cleared when it is current again;
-    unchanged otherwise. Data ``crud`` refuses anyway is returned as it came.
+    unchanged otherwise (a legacy superseded issue stays without one). Data ``crud`` refuses anyway is returned as it came.
     """
     if not _well_formed(data):
         return data
     state = _FIELDS["estado"].clean(data, "estado") if "estado" in data else (
         EstadoCuestion.vigente if found is None else found.estado)
     current = None if found is None else found.superada_en
-    wanted = today if state is EstadoCuestion.superada and current is None else (
-        current if state is EstadoCuestion.superada else None)
+    if state is not EstadoCuestion.superada:
+        wanted = None
+    elif current is None and found is not None and found.estado is EstadoCuestion.superada:
+        wanted = None  # superseded before the column existed: no date is invented
+    else:
+        wanted = today if current is None else current
     if wanted == current:
         return data
     return {**data, SUPERSEDED_ON: wanted}

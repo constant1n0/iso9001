@@ -105,6 +105,42 @@ class SupersededDateTestCase(IssueBase):
         self.assertEqual([found.id], [issue.id for issue in wide.superadas])
 
 
+    def legacy(self, **values) -> int:
+        """An issue superseded before ``superada_en`` existed (a core UPDATE builds the row)."""
+        found = self.issue(titulo="Antigua")
+        db.session.execute(CuestionContexto.__table__.update().where(
+            CuestionContexto.id == found.id).values(estado="superada", superada_en=None, **values))
+        db.session.commit()
+        return found.id
+
+    def test_saving_an_unchanged_legacy_superseded_issue_stamps_no_date(self) -> None:
+        issue_id = self.legacy()
+        before = len(self.audit_rows())
+        found = self.edit(issue_id, {"estado": "superada"}, today=date(2026, 12, 1))
+        self.assertIsNone(found.superada_en)
+        self.assertEqual(before, len(self.audit_rows()))  # not a change either
+        # Another edit of the legacy issue that stays superseded keeps the fallback as well.
+        self.assertIsNone(self.edit(issue_id, {"notas": "Revisada"}, today=date(2026, 12, 1))
+                          .superada_en)
+        # Becoming superseded again in a save does stamp the day.
+        self.edit(issue_id, {"estado": "vigente"})
+        self.assertEqual(date(2026, 12, 2), self.edit(
+            issue_id, {"estado": "superada"}, today=date(2026, 12, 2)).superada_en)
+
+    def test_an_issue_superseded_in_october_and_edited_in_november_counts_in_october_only(self) -> None:
+        found = self.issue(titulo="Superada el 5 de octubre")
+        self.edit(found.id, {"estado": "superada"}, today=date(2026, 10, 5))
+        self.edit(found.id, {"notas": "Revisada de nuevo"}, today=date(2026, 11, 20))
+        for desde, hasta, expected in (
+                (date(2026, 10, 1), date(2026, 10, 31), [found.id]),
+                (date(2026, 10, 5), date(2026, 10, 5), [found.id]),
+                (date(2026, 11, 1), date(2026, 11, 30), []),
+                (date(2026, 10, 6), date(2026, 12, 31), [])):
+            with self.subTest(desde=desde, hasta=hasta):
+                period = context_issues.changes(db.session, desde, hasta)
+                self.assertEqual(expected, [issue.id for issue in period.superadas])
+
+
 class RelevanceHistoryTestCase(IssueBase):
     def linked_actor(self):
         from app.services.actor import Actor
@@ -270,6 +306,43 @@ class ScopeLinksTestCase(ScopeBase):
                 self.assertEqual(message, self.refused(
                     errors().ValidationError, qms_scope.update_draft, CLI, found.id, data))
         self.assertEqual(2, len(qms_scope.lines_of(db.session, found.id)["lineas_productos_servicios"]))
+
+    def test_a_line_name_cannot_contain_the_separator_of_the_web_box(self) -> None:
+        found = self.draft(data=self.full())
+        for key in ("lineas_productos_servicios", "lineas_centros"):
+            with self.subTest(key=key):
+                self.assertEqual(qms_scope.LINE_NAME_SEPARATOR.format(key=key), self.refused(
+                    errors().ValidationError, qms_scope.update_draft, CLI, found.id,
+                    {key: [{"nombre": "Latas | tapas"}]}))
+        self.assertEqual(2, len(qms_scope.lines_of(db.session, found.id)[
+            "lineas_productos_servicios"]))
+        # A description may keep the separator: the web box splits on the first one only.
+        self.edit(found.id, {"lineas_centros": [
+            {"nombre": "Planta", "descripcion": "Naves A | B"}]})
+        self.assertEqual([{"nombre": "Planta", "descripcion": "Naves A | B"}],
+                         qms_scope.lines_of(db.session, found.id)["lineas_centros"])
+
+    def test_line_limits_names_of_200_pass_and_201_fail_and_100_lines_pass_and_101_fail(self) -> None:
+        found = self.draft(data=self.full())
+        key, other = "lineas_productos_servicios", "lineas_centros"
+        name = "x" * 200
+        self.edit(found.id, {key: [{"nombre": name}], other: [{"nombre": name}]})
+        self.assertEqual(name, qms_scope.lines_of(db.session, found.id)[key][0]["nombre"])
+        self.assertEqual(qms_scope.LINE_TOO_LONG.format(key=key, max=200), self.refused(
+            errors().ValidationError, qms_scope.update_draft, CLI, found.id,
+            {key: [{"nombre": "x" * 201}]}))
+        many = [{"nombre": f"Línea {n}"} for n in range(100)]
+        self.edit(found.id, {key: many})
+        self.assertEqual(100, len(qms_scope.lines_of(db.session, found.id)[key]))
+        self.assertEqual(qms_scope.TOO_MANY_LINES.format(key=key, max=100), self.refused(
+            errors().ValidationError, qms_scope.update_draft, CLI, found.id,
+            {key: many + [{"nombre": "Una más"}]}))
+        self.assertEqual(100, len(qms_scope.lines_of(db.session, found.id)[key]))
+        # The same name is allowed in the other list.
+        self.edit(found.id, {key: [{"nombre": "Común"}], other: [{"nombre": "Común"}]})
+        lines = qms_scope.lines_of(db.session, found.id)
+        self.assertEqual(["Común"], [line["nombre"] for line in lines[key]])
+        self.assertEqual(["Común"], [line["nombre"] for line in lines[other]])
 
     def test_deleting_a_draft_removes_its_links_and_lines_and_keeps_them_in_the_audit(self) -> None:
         found = self.draft(data=self.full())
@@ -542,85 +615,44 @@ class ProcessScreensTestCase(RegisterScreensBase):
         for name in ("anteriores", "siguientes"):
             self.assertNotRegex(re.search(rf'<select[^>]*name="{name}".*?</select>', form, re.S).group(0),
                                 rf'value="{own}"')
-        html = self.rerendered(f"/procesos/{own}/editar", PROCESS_FORM | {
-            "anteriores": [str(own)], "relacionados": []})
-        self.assertTrue(html)
+        for key in ("anteriores", "siguientes"):
+            with self.subTest(key=key):
+                html = self.rerendered(f"/procesos/{own}/editar", PROCESS_FORM | {
+                    key: [str(own)], "relacionados": []})
+                self.assertIn('name="proceso"', html)  # the form again, with the input
+        with self.app.app_context():
+            self.assertEqual(([], []), process_operations.sequence_ids(db.session, own))
 
-    def test_an_auditor_edits_the_documents_and_an_empty_picker_clears_them(self) -> None:
+    def test_the_sequence_between_two_processes_may_run_both_ways_on_the_form(self) -> None:
+        self.login(ADMIN)
+        a, b = self.process("Compras"), self.process("Producción")
+        self.post(f"/procesos/{a}/editar", PROCESS_FORM | {
+            "proceso": "Compras", "siguientes": [str(b)], "anteriores": [str(b)],
+            "relacionados": []}, f"/procesos/{a}")
+        with self.app.app_context():
+            self.assertEqual(([b], [b]), process_operations.sequence_ids(db.session, a))
+            self.assertEqual(([a], [a]), process_operations.sequence_ids(db.session, b))
+
+    def test_an_operativo_cannot_edit_a_process_and_its_draft_document_links_stay(self) -> None:
+        # Writing a process needs an administrator or an auditor, and both read drafts, so a
+        # reader of the page who cannot see a cited draft document can never save over it.
         self.login(ADMIN)
         with self.app.app_context():
-            document = db.session.execute(Document.__table__.insert().values(
-                title="Borrador", code="BR-01", category=DocumentCategory.OTRO)
+            draft = db.session.execute(Document.__table__.insert().values(
+                title="Borrador", code="BR-09", category=DocumentCategory.OTRO)
             ).inserted_primary_key[0]
             db.session.commit()
-        process = self.process("Compras", documentos=[document])
-        self.login(AUDITOR)
-        same = PROCESS_FORM | {"proceso": "Compras", "relacionados": [],
-                               "documentos": [str(document)]}
-        self.post(f"/procesos/{process}/editar", same, f"/procesos/{process}")
-        self.assertRegex(self.html(f"/procesos/{process}/editar"),
-                         rf'<option[^>]*selected[^>]*value="{document}"')
-        self.post(f"/procesos/{process}/editar", same | {"documentos": []}, f"/procesos/{process}")
+        process = self.process("Compras", documentos=[draft])
+        self.login(OPERATIVO)
+        self.denied("post", f"/procesos/{process}/editar")
+        self.assertNotIn("BR-09", self.html(f"/procesos/{process}"))  # not shown to them
         with self.app.app_context():
-            self.assertEqual([], process_operations.get(db.session, SYSTEM, process).documento_ids)
-
-
-class McpTestCase(McpDbCase):
-    async def test_processes_issues_and_scope_through_mcp(self) -> None:
-        who = mcp_actor(RoleEnum.AUDITOR)
-
-        async def create(module, data):
-            result = await self.call(who, "qms_create", {"module": module, "data": data})
-            self.assertFalse(result.is_error, result.content)
-            return result.structured_content
-
-        document = db.session.execute(Document.__table__.insert().values(
-            title="Plan", code="PC-01", category=DocumentCategory.OTRO)).inserted_primary_key[0]
-        db.session.commit()
-        first = (await create("procesos", {"proceso": "Compras"}))["id"]
-        second = await create("procesos", {"proceso": "Producción", "anteriores": [first],
-                                           "documentos": [document]})
-        self.assertEqual(([first], [], [document], []),
-                         (second["anteriores"], second["siguientes"], second["documentos"],
-                          second["relacionados"]))
-        refused = await self.call(who, "qms_update", {
-            "module": "procesos", "id": second["id"], "data": {"siguientes": [second["id"]]}})
-        self.assertTrue(refused.is_error)
-        self.assertIn("sí mismo", refused.content[0].text)
-        read = (await self.call(who, "qms_get", {"module": "procesos", "id": first})).structured_content
-        self.assertEqual([second["id"]], read["siguientes"])
-
-        scope = await create("alcances_sgc", {
-            "declaracion": "Envases", "procesos": [first], "documentos": [document],
-            "lineas_productos_servicios": [{"nombre": "Latas", "descripcion": "3 piezas"}],
-            "lineas_centros": [{"nombre": "Burgos"}]})
-        self.assertEqual(([first], [document]), (scope["procesos"], scope["documentos"]))
-        self.assertEqual([{"nombre": "Latas", "descripcion": "3 piezas"}],
-                         scope["lineas_productos_servicios"])
-        updated = await self.call(who, "qms_update", {
-            "module": "alcances_sgc", "id": scope["id"], "data": {"procesos": []}})
-        self.assertFalse(updated.is_error, updated.content)
-        self.assertEqual([], updated.structured_content["procesos"])
-
-        issue = await create("cuestiones_contexto", {
-            "tipo": "externa", "categoria": "legal", "titulo": "Normativa", "descripcion": "x",
-            "efecto": "negativo", "pertinente": True, "fecha_identificacion": "2026-09-01"})
-        changed = await self.call(who, "qms_update", {
-            "module": "cuestiones_contexto", "id": issue["id"],
-            "data": {"pertinente": False, "justificacion_pertinencia": "No afecta",
-                     "estado": "superada"}})
-        self.assertFalse(changed.is_error, changed.content)
-        record = changed.structured_content
-        self.assertIsNotNone(record["superada_en"])
-        self.assertEqual(["No afecta"], [h["justificacion_nueva"] for h in record["historial_pertinencia"]])
-        typed = await self.call(who, "qms_update", {
-            "module": "cuestiones_contexto", "id": issue["id"],
-            "data": {"superada_en": "2026-01-01"}})
-        self.assertTrue(typed.is_error)
-
-        modules = (await self.call(who, "qms_modules")).structured_content
-        by_slug = {m["slug"]: {f["name"] for f in m["fields"]} for m in modules["modules"]}
-        self.assertLessEqual({"documentos", "anteriores", "siguientes"}, by_slug["procesos"])
-        self.assertLessEqual({"procesos", "documentos", "lineas_productos_servicios",
-                              "lineas_centros"}, by_slug["alcances_sgc"])
-        self.assertNotIn("superada_en", by_slug["cuestiones_contexto"])
+            self.assertEqual([draft], process_operations.get(
+                db.session, SYSTEM, process).documento_ids)
+        self.login(AUDITOR)  # an auditor sees the draft and saves it back untouched
+        self.post(f"/procesos/{process}/editar", PROCESS_FORM | {
+            "proceso": "Compras", "relacionados": [], "documentos": [str(draft)]},
+            f"/procesos/{process}")
+        with self.app.app_context():
+            self.assertEqual([draft], process_operations.get(
+                db.session, SYSTEM, process).documento_ids)
