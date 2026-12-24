@@ -330,6 +330,56 @@ class CertificateScreensTestCase(StorageBase):
         self.assertEqual(302, response.status_code)
         self.assertEqual(404, self.upload(record=999).status_code)
 
+    def test_the_upload_matrix_checks_the_content_and_the_exact_size_limit(self) -> None:
+        self.login(ADMIN)
+        limit = document_files_limit()
+        self.assertEqual(10 * 1024 * 1024, limit)
+        html = b"<html><script>alert(1)</script></html>"
+        for content, name in ((html, "pagina.pdf"), (PNG, "foto.jpg"),
+                              (b"%PDF-" + b"0" * (limit + 1 - 5), "grande.pdf")):
+            with self.subTest(name=name):
+                self.assertEqual(302, self.upload(content, name).status_code)
+                self.assertTrue(any(category == "danger" for category, _ in self.flashes()))
+                self.assertEqual(0, self.count(CompetenceCertificate))
+                self.assertEqual([], self.files())
+        exact = b"%PDF-" + b"0" * (limit - 5)
+        self.assertEqual(limit, len(exact))
+        self.assertEqual(302, self.upload(exact, "justo.pdf").status_code)
+        self.assertEqual(1, self.count(CompetenceCertificate))
+        (path,) = self.files()
+        self.assertEqual(limit, path.stat().st_size)
+        with self.app.app_context():
+            self.assertEqual(limit, CompetenceCertificate.query.one().attachment_size)
+
+    def test_a_traversing_file_name_is_reduced_to_its_base_name_inside_the_subdirectory(
+            self) -> None:
+        self.login(ADMIN)
+        self.assertEqual(302, self.upload(PDF, "../../etc/passwd.pdf").status_code)
+        with self.app.app_context():
+            self.assertEqual("passwd.pdf", CompetenceCertificate.query.one().attachment_name)
+        (path,) = self.files()
+        self.assertEqual(competence.CERTIFICATE_SUBDIRECTORY, path.parent.name)
+        self.assertEqual((self.storage / competence.CERTIFICATE_SUBDIRECTORY).resolve(),
+                         path.resolve().parent)
+        self.assertTrue(path.resolve().is_relative_to(self.storage.resolve()))
+
+    def test_a_missing_file_is_a_404_and_the_download_is_always_an_attachment_with_ranges(
+            self) -> None:
+        self.login(ADMIN)
+        self.upload()
+        with self.app.app_context():
+            certificate = CompetenceCertificate.query.one().id
+        url = f"{COMPETENCE}/certificados/{certificate}"
+        ranged = self.client.get(url, headers={"Range": "bytes=0-3"})
+        self.assertEqual((206, PDF[:4]), (ranged.status_code, ranged.get_data()))
+        for response in (self.client.get(url), ranged):
+            self.assertTrue(response.headers["Content-Disposition"].startswith("attachment;"))
+            self.assertEqual("nosniff", response.headers["X-Content-Type-Options"])
+            self.assertEqual("no-store", response.headers["Cache-Control"])
+        for path in self.files():
+            path.unlink()
+        self.assertEqual(404, self.client.get(url).status_code)
+
     def test_only_administrators_and_auditors_upload_and_only_administrators_delete(self) -> None:
         self.login(OPERATIVO)
         self.assertEqual(302, self.upload().status_code)  # redirected to the dashboard
@@ -393,6 +443,18 @@ class CleanupCommandTestCase(StorageBase):
         done = runner.invoke(args=["cleanup-document-files"])
         self.assertEqual(0, done.exit_code, done.output)
         self.assertEqual([False, True], [orphan.exists(), referenced.exists()])
+
+    def test_a_symlinked_certificate_directory_is_not_cleaned(self) -> None:
+        self.login(ADMIN)
+        outside = Path(tempfile.mkdtemp(prefix="outside-"))
+        self.addCleanup(lambda: __import__("shutil").rmtree(outside, ignore_errors=True))
+        victim = outside / ("9" * 32)
+        victim.write_bytes(PDF)
+        os.utime(victim, (0, 0))
+        (self.storage / competence.CERTIFICATE_SUBDIRECTORY).symlink_to(outside)
+        done = self.app.test_cli_runner().invoke(args=["cleanup-document-files"])
+        self.assertEqual(0, done.exit_code, done.output)
+        self.assertTrue(victim.exists())
 
 
 class CertificateMcpTestCase(McpDbCase):
@@ -490,6 +552,18 @@ class TrainingEvaluationServiceTestCase(ServiceBase):
         self.assertEqual(3, later.duracion_horas)
         with self.assertRaises(Conflict):  # the evaluator is cited
             people.delete(db.session, actor(ADMIN), self.luis)
+
+    def test_moving_the_training_after_its_stored_evaluation_is_refused(self) -> None:
+        found = self.create(evaluacion_resultado="eficaz", fecha_evaluacion=date(2026, 10, 6),
+                            evaluador_id=self.luis)
+        with self.assertRaises(ValidationError):
+            training.update(db.session, actor(ADMIN), found.id, {"fecha": date(2026, 10, 20)},
+                            today=TODAY)
+        db.session.rollback()
+        self.assertEqual(date(2026, 10, 1), db.session.get(Capacitacion, found.id).fecha)
+        moved = training.update(db.session, actor(ADMIN), found.id, {"fecha": date(2026, 10, 6)},
+                                today=TODAY)
+        self.assertEqual(date(2026, 10, 6), moved.fecha)
 
     def test_the_old_free_text_is_read_only_unchanged_accepted_changed_refused(self) -> None:
         old = db.session.execute(Capacitacion.__table__.insert().values(
