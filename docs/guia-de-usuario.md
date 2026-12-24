@@ -986,6 +986,12 @@ de solo consulta: nadie puede cambiar ni borrar una entrada.
   registro en ese momento.
 - Las contraseñas y los tokens nunca se muestran, y las entradas de los tokens
   de API solo las ve el Administrador.
+- **Agentes MCP**: el módulo `registro_auditoria` permite a un agente con un
+  token de lectura y rol Administrador o Auditor consultar y filtrar las
+  entradas (con los mismos filtros que la pantalla, con las fechas en UTC),
+  pero nunca crearlas, modificarlas ni borrarlas. Las entradas de los tokens de
+  API no se devuelven por MCP, tampoco al Administrador (véase la
+  [guía del servidor MCP](mcp.md)).
 
 ## Personas y competencia
 

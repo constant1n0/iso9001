@@ -184,12 +184,17 @@ class GracefulShutdownTestCase(unittest.IsolatedAsyncioTestCase):
             loop = asyncio.get_running_loop()
             started = loop.time()
             server.should_exit = True  # what uvicorn's SIGTERM handler does
-            try:
-                await asyncio.wait_for(asyncio.shield(serving), timeout=self.stop_timeout())
-            except TimeoutError:
-                self.fail("the server was still waiting for the open stream when systemd would kill it")
+            with self.assertLogs("uvicorn.error", level="INFO") as logged:
+                try:
+                    await asyncio.wait_for(asyncio.shield(serving), timeout=self.stop_timeout())
+                except TimeoutError:
+                    self.fail("the server was still waiting for the open stream when systemd would kill it")
             # The grace period plus 2 s for uvicorn to cancel the stream and return.
             self.assertLessEqual(loop.time() - started, grace + 2)
+            # The cancelled stream leaves an info line and no traceback (main installed the
+            # filter); uvicorn's own one-line "Cancel N running task(s)" error stays.
+            self.assertEqual([], [r.getMessage() for r in logged.records if r.exc_info])
+            self.assertTrue(any("grace period" in r.getMessage() for r in logged.records))
         finally:
             server.force_exit = True
             if writer is not None:
@@ -284,6 +289,56 @@ class StdioEndToEndTestCase(McpDbCase):
         self.assertEqual("error", state)
         self.assertIn("Servicio no disponible.", text)
         self.assertNotIn("db down", text)
+
+
+class ShutdownLogTestCase(unittest.TestCase):
+    """A stream still open when the grace period ends is closed with one info line, not
+    uvicorn's error traceback (S10 of quality-hardening)."""
+
+    CANCELLED = "Task cancelled, timeout graceful shutdown exceeded"
+
+    def setUp(self) -> None:
+        import logging
+
+        self.logger = logging.getLogger("uvicorn.error")
+        self.addCleanup(setattr, self.logger, "filters", list(self.logger.filters))
+
+    def emit(self, exc: BaseException):
+        with self.assertLogs("uvicorn.error", level="INFO") as captured:
+            try:
+                raise exc
+            except BaseException as raised:
+                self.logger.error("Exception in ASGI application\n", exc_info=raised)
+        (record,) = captured.records
+        return record
+
+    def test_http_main_installs_the_filter_once_and_uvicorn_logging_keeps_it(self) -> None:
+        self.options_main_passes_to_uvicorn()
+        self.options_main_passes_to_uvicorn()
+        installed = [f for f in self.logger.filters if isinstance(f, cli.ShutdownCancelFilter)]
+        self.assertEqual(1, len(installed))
+        uvicorn.Config(app=lambda *a: None).configure_logging()
+        self.assertIn(installed[0], self.logger.filters)
+
+    def test_the_cancelled_stream_becomes_one_info_line(self) -> None:
+        self.options_main_passes_to_uvicorn()
+        record = self.emit(asyncio.CancelledError(self.CANCELLED))
+        self.assertEqual("INFO", record.levelname)
+        self.assertIsNone(record.exc_info)
+        self.assertIn("grace period", record.getMessage())
+
+    def test_any_other_error_keeps_its_traceback(self) -> None:
+        self.options_main_passes_to_uvicorn()
+        for exc in (asyncio.CancelledError("cancelled by a client"), RuntimeError(self.CANCELLED)):
+            with self.subTest(exc=repr(exc)):
+                record = self.emit(exc)
+                self.assertEqual("ERROR", record.levelname)
+                self.assertIs(exc, record.exc_info[1])
+
+    @staticmethod
+    def options_main_passes_to_uvicorn() -> None:
+        with patch.object(cli.uvicorn, "run"), patch.object(cli, "create_http_app", return_value=object()):
+            cli.main(["--transport", "http"], {}, app_factory=lambda: None)
 
 
 if __name__ == "__main__":

@@ -628,6 +628,12 @@ cubre el estado local, como `logs/` y `celerybeat-schedule`.
 - **Rotación**: nada en el repositorio rota estos ficheros. Rótelos con el
   logrotate del servidor; los procesos mantienen abierto el registro de
   seguridad, así que use `copytruncate` para él.
+- **Parada del servidor MCP**: un cliente MCP mantiene abierto un flujo, así
+  que al parar la unidad el servidor espera 5 segundos y lo cierra. El journal
+  muestra entonces la línea de uvicorn «Cancel 1 running task(s), timeout
+  graceful shutdown exceeded» y una línea informativa «Closed a request still
+  open when the shutdown grace period ended.», sin traza. Es lo esperado; una
+  traza en la parada sí indica un fallo.
 - **Sondas**: `/login` devuelve `200`; `/mcp` devuelve `401` sin token.
   `venv/bin/celery -A celery_worker.celery inspect ping` comprueba que el
   *worker* responde a través del intermediario; el registro de beat muestra

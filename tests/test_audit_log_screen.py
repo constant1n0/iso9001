@@ -148,6 +148,25 @@ class ListTestCase(AuditLogScreenBase):
         beyond = self.page("per_page=2&page=50")
         self.assertNotIn("Row", beyond)
 
+    def test_the_next_page_link_keeps_the_active_filter(self):
+        import html
+        import re
+
+        for n in range(1, 4):
+            self.add("risks", entity_id=n, label=f"Risk{n}")
+            self.add("no_conformidades", entity_id=n, label=f"Other{n}")
+        first = self.page("entity_type=risks&per_page=2")
+        self.assertIn("Risk3", first)
+        self.assertNotIn("Other", first)
+        link = re.search(r'href="([^"]+)"[^>]*>Siguiente', first)
+        self.assertIsNotNone(link)
+        second = self.client.get(html.unescape(link.group(1)))
+        self.assertEqual(200, second.status_code)
+        text = second.get_data(as_text=True)
+        self.assertIn("Risk1", text)
+        self.assertNotIn("Other", text)
+        self.assertIn("Página 2", text)
+
     def test_api_token_rows_are_hidden_from_the_auditor_everywhere(self):
         self.add("risks", 1, label="PlainRow", user=self.ids[ADMIN])
         self.add("api_tokens", 9, label="TokenOwner", user=self.ids[OPERATIVO])
@@ -206,6 +225,21 @@ class EntryTestCase(AuditLogScreenBase):
         listing = self.page()
         self.assertNotIn("<i>Eve</i>", listing)
         self.assertIn("&lt;i&gt;Eve&lt;/i&gt;", listing)
+
+    def test_a_none_value_never_fails_the_page_whatever_the_action(self):
+        # The service gives text for every key of the shown side, so ``None`` is not
+        # reachable through the stored data; the template stays safe if it ever is.
+        from unittest.mock import patch
+
+        from app.services.audit_log import Change
+
+        for action in ("create", "delete", "update"):
+            with self.subTest(action=action):
+                entry_id = self.add(action=action, before={"a": 1}, after={"a": 1})
+                with patch("app.services.audit_log.changes", return_value=[Change("a", None, None)]):
+                    response = self.entry(entry_id)
+                self.assertEqual(200, response.status_code)
+                self.assertIn("sin valor", response.get_data(as_text=True))
 
     def test_api_token_entry_is_a_404_for_the_auditor_only(self):
         entry_id = self.add("api_tokens", 4, after={"prefix": "abc"})

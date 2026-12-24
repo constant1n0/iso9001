@@ -8,9 +8,9 @@ from typing import Any
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Session
 
-from ..services import audit, crud
+from ..services import audit, crud, people
 from ..services.actor import Actor
-from ..services.errors import ValidationError
+from ..services.errors import PermissionDenied, ValidationError
 from .registry import MODULES, FieldDef, Module
 
 
@@ -29,6 +29,8 @@ def serialise(row: Any, module: Module | None = None) -> dict[str, Any]:
     A module's ``extras`` (values that are not columns, such as ``rol_ids``)
     are added after the columns.
     """
+    if module is not None and module.render is not None:
+        return audit.json_safe(module.render(row))
     record = audit.snapshot(row)
     record["id"] = sa_inspect(row).mapper.primary_key_from_instance(row)[0]
     if module is not None and module.extras is not None:
@@ -83,8 +85,14 @@ def list_records(session: Session, actor: Actor, module: Module,
     }
 
 
+def _row_id(record_id: Any) -> Any:
+    """An id no stored row can have becomes 0, so the service answers its own «no encontrado/a»
+    (after its permission check) instead of the database failing on an out-of-range integer."""
+    return record_id if people.is_db_id(record_id) else 0
+
+
 def get_record(session: Session, actor: Actor, module: Module, record_id: int) -> dict[str, Any]:
-    return serialise(module.service.get(session, actor, record_id), module)
+    return serialise(module.service.get(session, actor, _row_id(record_id)), module)
 
 
 def _clean_data(module: Module, data: dict[str, Any]) -> dict[str, Any]:
@@ -102,11 +110,18 @@ def _clean_data(module: Module, data: dict[str, Any]) -> dict[str, Any]:
     return clean
 
 
+def _require_writable(module: Module) -> None:
+    if module.read_only:
+        raise PermissionDenied(f"El módulo «{module.slug}» es de solo lectura.")
+
+
 def create_record(session: Session, actor: Actor, module: Module, data: dict[str, Any]) -> dict[str, Any]:
+    _require_writable(module)
     return serialise(module.service.create(session, actor, _clean_data(module, data)), module)
 
 
 def update_record(session: Session, actor: Actor, module: Module, record_id: int,
                   data: dict[str, Any]) -> dict[str, Any]:
-    record = module.service.update(session, actor, record_id, _clean_data(module, data))
+    _require_writable(module)
+    record = module.service.update(session, actor, _row_id(record_id), _clean_data(module, data))
     return serialise(record, module)

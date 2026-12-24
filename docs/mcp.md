@@ -69,7 +69,7 @@ nunca puede eliminar.
 `mediciones_objetivo`, `revisiones_direccion`, `acciones_revision`,
 `riesgos`, `oportunidades`, `acciones_riesgo`, `proveedores`,
 `evaluaciones_proveedor`, `cuestiones_contexto`, `alcances_sgc`,
-`cambios_sgc`, `tareas_cambio`, `clientes`, `reclamaciones`, `confirmaciones_lectura`, `sensibilizacion` y `leadership_evidence`. Cada campo tiene un `type`, un indicador
+`cambios_sgc`, `tareas_cambio`, `clientes`, `reclamaciones`, `confirmaciones_lectura`, `sensibilizacion`, `leadership_evidence` y `registro_auditoria`. Cada campo tiene un `type`, un indicador
 `required`, los valores `allowed` de los enumerados y, cuando los indicadores
 no bastan, una breve `note`.
 
@@ -1428,6 +1428,29 @@ token elimina ni cambia el estado de un cambio.
   su implantación y revisar su eficacia (administradores y auditores),
   eliminar un cambio propuesto o una tarea, y los dos PDF (el registro de
   cambios y el plan de cada cambio).
+
+Registro de auditoría (cláusula 7.5.3 de ISO 9001):
+
+- `registro_auditoria` es un módulo de **solo lectura**. Un módulo de solo
+  lectura (`read_only` en el registro) rechaza `qms_create` y `qms_update`
+  antes de llegar al servicio («El módulo «registro_auditoria» es de solo
+  lectura.») y `qms_modules` muestra `create` y `update` como falsos para
+  todos los roles, tengan o no permiso de escritura; tampoco declara campos.
+  No existe herramienta de borrado.
+- Lo leen el Administrador y el Auditor, con el ámbito `read`. `qms_list` y
+  `qms_get` reutilizan `audit_log.list_page` y `audit_log.get`, de modo que los
+  filtros, la regla de las filas de `api_tokens` y la redacción de claves
+  sensibles son los de la pantalla. Las filas de `api_tokens` no se devuelven
+  por MCP (un agente nunca lee credenciales): no salen en el listado ni en el
+  total, y `qms_get` de una de ellas responde «no encontrada».
+- Cada entrada devuelve `id`, `occurred_at` (ISO 8601, UTC), `actor_user_id`,
+  `actor_label`, `channel`, `entity_type`, `entity_id`, `action` y `changes`:
+  una lista de `{key, before, after}` con los mismos textos que la pantalla
+  (en una creación `before` es nulo; en una baja, `after`). Nunca se devuelven
+  las instantáneas en bruto.
+- Filtros: `entity_type`, `entity_id`, `actor_user_id`, `action` (`create`,
+  `update` o `delete`), `date_from` y `date_to` (fechas AAAA-MM-DD inclusivas,
+  en UTC). Un valor no válido da un error claro, como en los demás módulos.
 
 ## Emisión de un token
 

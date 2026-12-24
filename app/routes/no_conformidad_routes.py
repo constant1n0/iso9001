@@ -24,7 +24,7 @@ from ..services import (corrective_actions, nonconformities, people, process_ope
                         providers)
 from ..services import risks as risk_register
 from ..services.errors import ValidationError
-from ..utils.permissions import require_permission
+from ..utils.permissions import can, require_permission
 from ..utils.pdf import pdf_response, render_pdf
 from ..utils.web_actor import current_actor
 from ..utils.web_args import date_arg
@@ -44,8 +44,13 @@ FORM_FIELDS = ('descripcion', 'fecha_detectada', 'origen', 'gravedad', 'responsa
 
 
 def _form_data(form):
-    """Whitelisted service payload taken from a validated form."""
-    return {name: getattr(form, name).data for name in FORM_FIELDS}
+    """Whitelisted service payload taken from a validated form.
+
+    Without the read grant on risks and opportunities their pickers were empty, so their
+    links are left out: the service then keeps the ones the nonconformity already has.
+    """
+    hidden = () if can('read', 'risks_opportunities') else ('riesgos', 'oportunidades')
+    return {name: getattr(form, name).data for name in FORM_FIELDS if name not in hidden}
 
 
 def _saved(write):
@@ -88,10 +93,16 @@ def _output_choices(form, actor, current=None):
 
 def _link_choices(form, actor, current=None):
     """The risk, opportunity and similar-nonconformity pickers (10.2); ``current`` is left out
-    of the last one, since a nonconformity cannot be similar to itself."""
-    form.riesgos.choices = [(r.id, r.titulo) for r in risk_register.risks.list_(db.session, actor)]
-    form.oportunidades.choices = [
-        (o.id, o.titulo) for o in risk_register.opportunities.list_(db.session, actor)]
+    of the last one, since a nonconformity cannot be similar to itself.
+
+    Without the read grant on risks and opportunities their pickers stay empty: the form still
+    works, and ``_form_data`` leaves those links untouched.
+    """
+    readable = can('read', 'risks_opportunities')
+    form.riesgos.choices = [(r.id, r.titulo) for r in risk_register.risks.list_(
+        db.session, actor)] if readable else []
+    form.oportunidades.choices = [(o.id, o.titulo) for o in risk_register.opportunities.list_(
+        db.session, actor)] if readable else []
     form.similares.choices = [
         (nc.id, f'n.º {nc.id} · {nc.descripcion[:60]}')
         for nc in nonconformities.list_(db.session, actor)

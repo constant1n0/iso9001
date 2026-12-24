@@ -226,6 +226,28 @@ class ErrorTestCase(McpDbCase):
         self.assertTrue(missing.is_error)
         self.assertIn("No conformidad no encontrada.", error_text(missing))
 
+    async def test_an_id_no_row_can_have_is_the_normal_not_found(self) -> None:
+        self.seed("clientes")
+        for module, message in (("clientes", "no encontrad"), ("no_conformidades", "no encontrad"),
+                                ("registro_auditoria", "no encontrad")):
+            for bad in (10**30, 2**31, 0, -1):
+                with self.subTest(module=module, id=bad):
+                    with self.assertNoLogs("mcp.server.mcpserver.server", level="ERROR"):
+                        result = await self.call(mcp_actor(ADMIN), "qms_get",
+                                                 {"module": module, "id": bad})
+                    self.assertTrue(result.is_error)
+                    self.assertIn(message, error_text(result))
+                    ordinary = await self.call(mcp_actor(ADMIN), "qms_get",
+                                               {"module": module, "id": 999})
+                    self.assertEqual(error_text(ordinary), error_text(result))
+        updated = await self.call(mcp_actor(ADMIN), "qms_update",
+                                  {"module": "clientes", "id": 10**30, "data": {"nombre": "X"}})
+        self.assertTrue(updated.is_error)
+        self.assertIn("no encontrad", error_text(updated))
+        denied = await self.call(mcp_actor(OPERATIVO), "qms_get",
+                                 {"module": "registro_auditoria", "id": 10**30})
+        self.assertIn("No tienes permiso", error_text(denied))  # permission still comes first
+
     async def test_unexpected_errors_are_generic(self) -> None:
         with (
             patch.object(nonconformities, "list_page", side_effect=RuntimeError("secret boom")),

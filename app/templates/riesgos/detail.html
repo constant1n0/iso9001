@@ -29,7 +29,7 @@
     {% if can('update', 'risks_opportunities') %}
     <a class="btn" href="{{ url_for(base ~ '.edit_record', record_id=registro.id) }}">Editar</a>
     {% endif %}
-    {% if not acciones and not cambios and not citantes and can('delete', 'risks_opportunities') %}
+    {% if not borrado_bloqueado and can('delete', 'risks_opportunities') %}
     {{ delete_form(url_for(base ~ '.delete_record', record_id=registro.id), kind.labels.delete.format(registro.titulo)) }}
     {% endif %}
 {% endcall %}

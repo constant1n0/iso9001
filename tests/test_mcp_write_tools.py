@@ -48,7 +48,8 @@ class EveryModuleTestCase(McpDbCase):
     async def test_every_module_creates_and_updates_with_audit_and_stamping(self) -> None:
         actor = mcp_actor(ADMIN)
         writable = {slug: module for slug, module in MODULES.items() if module.fields}
-        self.assertEqual({"documentos"}, MODULES.keys() - writable.keys())  # web only (DC-1)
+        # documents are web only (DC-1); the audit log is a read-only module
+        self.assertEqual({"documentos", "registro_auditoria"}, MODULES.keys() - writable.keys())
         for slug, module in writable.items():
             with self.subTest(module=slug):
                 if slug == 'leadership_evidence':

@@ -31,7 +31,7 @@ SLUGS = {
     "revisiones_direccion", "acciones_revision", "riesgos", "oportunidades", "acciones_riesgo",
     "proveedores", "evaluaciones_proveedor", "cuestiones_contexto", "alcances_sgc",
     "cambios_sgc", "tareas_cambio", "clientes", "reclamaciones", "confirmaciones_lectura",
-    "stakeholder_requirements",
+    "stakeholder_requirements", "registro_auditoria",
 }
 # The two competence registers share one policy resource (decision Q1 of qms-people),
 # and so do audits, their programmes and their findings (decision AP7 of audit-programme).
@@ -162,6 +162,7 @@ class RegistryTestCase(unittest.TestCase):
             "hallazgos_auditoria": (audit_findings.WRITABLE_FIELDS,
                                     audit_findings.REQUIRED_ON_CREATE),
             "documentos": (frozenset(), frozenset()),  # read-only through MCP (DC-1)
+            "registro_auditoria": (frozenset(), frozenset()),  # read-only module
             "revisiones_direccion": (management_reviews.REVIEW_WRITABLE,
                                      management_reviews.REVIEW_REQUIRED),
             # Columns plus ``relacionados``, written to ``proceso_relaciones`` (RG-1).

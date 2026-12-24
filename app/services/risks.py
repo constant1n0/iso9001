@@ -702,6 +702,22 @@ def _changed(spec: crud.Spec, found: Any, data: Any) -> bool:
         return True
 
 
+def deletion_blocked(session: Session, actor: Actor, register: Any, record_id: int) -> bool:
+    """Whether actions, or a citation by a QMS change or a nonconformity, keep a record of
+    ``register`` (``risks`` or ``opportunities``) from being deleted (read grant).
+
+    The answer does not depend on what the viewer may read of those other registers, so a
+    page never offers a delete that ``delete`` would refuse.
+    """
+    policy.require(actor, Action.READ, RESOURCE)
+    if register not in (risks, opportunities):
+        raise ValueError("deletion_blocked answers for the risks and the opportunities only")
+    model = register.SPEC.model
+    return (_has_actions(session, model, record_id)
+            or _cited_by_changes(session, model, record_id)
+            or _cited_by_nonconformities(session, model, record_id))
+
+
 def _has_actions(session: Session, model: type, record_id: int) -> bool:
     column = AccionRiesgo.riesgo_id if model is Riesgo else AccionRiesgo.oportunidad_id
     return bool(session.scalar(select(exists().where(column == record_id))))

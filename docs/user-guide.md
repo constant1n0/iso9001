@@ -352,7 +352,12 @@ nobody can change or delete an entry.
 - **Entry**: an update shows each changed field with its previous and new
   value; a create or a delete shows the whole record as it was at that moment.
 - Passwords and tokens are never shown, and API token entries are visible to
-  the Administrator only.
+  the Administrator only, on the web.
+- **MCP agents**: the `registro_auditoria` module lets an agent with a read
+  token and the Administrator or Auditor role list and filter entries (with
+  the same filters as the screen, dates in UTC) but never create, change or
+  delete them. API token entries are not returned over MCP, not even to the
+  Administrator (see the [MCP server guide](mcp.md)).
 
 ## People and competence
 

@@ -355,6 +355,7 @@ def _show(kind: Kind, record_id: int) -> ResponseReturnValue:
             registro.responsable_id, *(a.responsable_id for a in acciones))),
         cambios=citing_changes(actor, 'riesgo' if kind is RISKS else 'oportunidad', record_id),
         citantes=_citing_nonconformities(actor, kind, record_id),
+        borrado_bloqueado=ro.deletion_blocked(db.session, actor, kind.register, record_id),
     )
 
 
