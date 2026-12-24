@@ -41,7 +41,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import (
-    MEJORA_LINKS, AccionRevision, EficaciaMejora, EstadoAccionRevision, EstadoMejora,
+    MEJORA_LINKS, AccionRevision, Auditoria, EstadoAuditoriaEnum, EficaciaMejora, EstadoAccionRevision, EstadoMejora,
     EstadoNoConformidad, EstadoObjetivo, EstadoOportunidad, HallazgoAuditoria, Mejora,
     NoConformidad, ObjetivoCalidad, Oportunidad, OrigenMejora, Person,
 )
@@ -68,6 +68,7 @@ CLOSED_SOURCES = {
     'oportunidad_id': (EstadoOportunidad.descartada,),
     'objetivo_id': (EstadoObjetivo.cancelado,),
 }
+AUDIT_CANCELLED = 'No se propone una mejora a partir de un hallazgo de una auditoría cancelada.'
 SOURCE_CLOSED = 'No se propone una mejora a partir de un registro en estado «{estado}».'
 NOT_A_SOURCE = 'El origen «{column}» no admite proponer una mejora.'
 SPEC = crud.Spec(
@@ -170,10 +171,23 @@ def _sources() -> dict[str, tuple[Any, str]]:
     }
 
 
-def may_propose(actor: Actor, column: str, source: Any) -> bool:
-    """Whether ``actor`` may propose an improvement from ``source`` (a record of ``column``)."""
+def _finding_of_cancelled_audit(session: Session | None, column: str, source: Any) -> bool:
+    """Whether ``source`` is a finding of a cancelled audit (needs ``session`` to look it up)."""
+    if column != 'hallazgo_id' or session is None or source is None:
+        return False
+    audit_state = session.scalar(select(Auditoria.estado).where(
+        Auditoria.id == source.auditoria_id))
+    return audit_state is EstadoAuditoriaEnum.CANCELADA
+
+
+def may_propose(actor: Actor, column: str, source: Any, *, session: Session | None = None) -> bool:
+    """Whether ``actor`` may propose an improvement from ``source`` (a record of ``column``).
+
+    A finding of a cancelled audit is only refused when ``session`` is given to look the audit up.
+    """
     return (column in MEJORA_LINKS and policy.can(actor, Action.CREATE, RESOURCE)
-            and getattr(source, 'estado', None) not in CLOSED_SOURCES.get(column, ()))
+            and getattr(source, 'estado', None) not in CLOSED_SOURCES.get(column, ())
+            and not _finding_of_cancelled_audit(session, column, source))
 
 
 def open_for(session: Session, column: str, source_id: int) -> Mejora | None:
@@ -207,6 +221,12 @@ def propose(session: Session, actor: Actor, column: str, source_id: int, *,
         raise ValidationError(NOT_A_SOURCE.format(column=column))
     load, text = _sources()[column]
     source = load(session, actor, source_id)
+    # Lock the source row so two overlapping proposals serialize on the open-improvement check.
+    model = _LINK_TARGETS[column][0]
+    source = session.scalars(select(model).where(model.id == source.id).with_for_update()
+                             .execution_options(populate_existing=True)).one()
+    if _finding_of_cancelled_audit(session, column, source):
+        raise ValidationError(AUDIT_CANCELLED)
     if not may_propose(actor, column, source):
         raise ValidationError(SOURCE_CLOSED.format(estado=source.estado.value.lower()))
     existing = open_for(session, column, source_id)
@@ -236,7 +256,7 @@ def trend_of(session: Session, *, until: date | None = None,
     ``no_eficaces`` reviews, the ``pendientes`` of review (still ``implantada``) and the
     ``tasa_eficacia``: the percentage of effective ones among the reviewed, one decimal, ``None``
     without reviews. ``until`` leaves out later implementations and ``quarters`` keeps only the
-    last quarters. Counted in the database by month and folded into quarters here (SQLite has no
+    last quarters (the yearly totals still cover the whole of every year shown). Counted in the database by month and folded into quarters here (SQLite has no
     quarter to extract). No policy check: for the management review.
     """
     day = Mejora.fecha_implementacion
@@ -255,11 +275,14 @@ def trend_of(session: Session, *, until: date | None = None,
         for position, value in enumerate((total, effective, ineffective, pending)):
             figures[position] += int(value or 0)
     keys = sorted(by_quarter)[-quarters:] if quarters else sorted(by_quarter)
+    # Yearly totals cover every quarter of a year shown, not only the retained ones.
+    shown_years = {y for y, _ in keys}
     by_year: dict[int, list[int]] = {}
-    for y, q in keys:
-        yearly = by_year.setdefault(y, [0, 0, 0, 0])
-        for position, value in enumerate(by_quarter[(y, q)]):
-            yearly[position] += value
+    for (y, q), figures in by_quarter.items():
+        if y in shown_years:
+            yearly = by_year.setdefault(y, [0, 0, 0, 0])
+            for position, value in enumerate(figures):
+                yearly[position] += value
 
     def row(figures: list[int], **period: int) -> dict[str, Any]:
         total, effective, ineffective, pending = figures

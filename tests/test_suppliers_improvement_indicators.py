@@ -620,6 +620,24 @@ class ProposeServiceTestCase(Sources, ServiceBase):
         self.assertEqual(0, Mejora.query.count())
 
 
+class ProposeFromCancelledAuditTestCase(Sources, ServiceBase):
+    def test_a_finding_of_a_cancelled_audit_is_refused(self) -> None:
+        from app.models import EstadoAuditoriaEnum, HallazgoAuditoria
+        eva = people.create(db.session, SYSTEM, {"nombre": "Eva"}).id
+        db.session.commit()
+        made = self.sources(db.session, eva)
+        finding = db.session.get(HallazgoAuditoria, made["hallazgo_id"])
+        audits.update(db.session, SYSTEM, finding.auditoria_id,
+                      {"estado": EstadoAuditoriaEnum.CANCELADA}, today=TODAY)
+        db.session.commit()
+        with self.assertRaises(ValidationError) as caught:
+            improvements.propose(db.session, actor(ADMIN), "hallazgo_id", finding.id, today=TODAY)
+        self.assertIn("cancelada", caught.exception.message)
+        self.assertFalse(improvements.may_propose(actor(ADMIN), "hallazgo_id", finding,
+                                                  session=db.session))
+        self.assertEqual(0, Mejora.query.count())
+
+
 class ProposeOnceTestCase(Sources, ServiceBase):
     """A source has at most one open improvement: a second proposal opens that one."""
 
@@ -759,6 +777,15 @@ class TrendTestCase(TrendData, ServiceBase):
         self.assertEqual([2026], [y["anio"] for y in trend["anios"]])
         both = improvements.trend_of(db.session, until=date(2026, 9, 30), quarters=1)
         self.assertEqual([(2026, 3)], [(q["anio"], q["trimestre"]) for q in both["trimestres"]])
+
+    def test_the_yearly_totals_cover_the_whole_year_even_when_quarters_trims_it(self) -> None:
+        for day in (date(2025, 2, 1), date(2025, 11, 1), date(2025, 12, 31), date(2026, 1, 15)):
+            self.improvement(day)
+        trend = improvements.trend_of(db.session, quarters=2)
+        self.assertEqual([(2025, 4), (2026, 1)],
+                         [(q["anio"], q["trimestre"]) for q in trend["trimestres"]])
+        self.assertEqual([(2025, 3), (2026, 1)],
+                         [(y["anio"], y["implantadas"]) for y in trend["anios"]])
 
     def test_the_management_review_input_carries_the_trend_next_to_the_improvements(self) -> None:
         self.seed_trend()
