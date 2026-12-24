@@ -1488,10 +1488,13 @@ Registro de auditoría (cláusula 7.5.3 de ISO 9001):
   por MCP (un agente nunca lee credenciales): no salen en el listado ni en el
   total, y `qms_get` de una de ellas responde «no encontrada».
 - Cada entrada devuelve `id`, `occurred_at` (ISO 8601, UTC), `actor_user_id`,
-  `actor_label`, `channel`, `entity_type`, `entity_id`, `action` y `changes`:
-  una lista de `{key, before, after}` con los mismos textos que la pantalla
-  (en una creación `before` es nulo; en una baja, `after`). Nunca se devuelven
-  las instantáneas en bruto.
+  `actor_label`, `channel`, `entity_type`, `entity_id`, `action`, `motivo` y
+  `changes`: una lista de `{key, before, after}` con los mismos textos que la
+  pantalla (en una creación `before` es nulo; en una baja, `after`). Nunca se
+  devuelven las instantáneas en bruto. `motivo` es el motivo escrito al borrar el
+  registro: solo lo tienen las entradas `delete` posteriores a su introducción;
+  en las demás es nulo. Por MCP nunca se borra: el motivo lo exige el borrado
+  definitivo de la web, que solo pueden hacer los administradores.
 - Filtros: `entity_type`, `entity_id`, `actor_user_id`, `action` (`create`,
   `update` o `delete`), `date_from` y `date_to` (fechas AAAA-MM-DD inclusivas,
   en UTC). Un valor no válido da un error claro, como en los demás módulos.

@@ -353,6 +353,12 @@ nobody can change or delete an entry.
   value; a create or a delete shows the whole record as it was at that moment.
 - Passwords and tokens are never shown, and API token entries are visible to
   the Administrator only, on the web.
+- **Reason for a delete**: permanent deletion is still for administrators
+  only, but the **Eliminar** button always asks for the **Motivo del borrado**
+  (required, up to 500 characters); nothing is deleted without it. The reason
+  is kept in the audit log with the snapshot of the deleted record and shown
+  on the entry page and in the list. Deletes recorded before this change have
+  no reason. MCP cannot delete.
 - **MCP agents**: the `registro_auditoria` module lets an agent with a read
   token and the Administrator or Auditor role list and filter entries (with
   the same filters as the screen, dates in UTC) but never create, change or

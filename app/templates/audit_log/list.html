@@ -16,10 +16,11 @@
 </form>
 {% if rows %}
 <div class="table-wrap"><table>
-<thead><tr><th scope="col">Fecha y hora</th><th scope="col">Usuario</th><th scope="col">Canal</th><th scope="col">Acción</th><th scope="col">Registro</th><th scope="col">Id</th><th scope="col">Detalle</th></tr></thead>
+<thead><tr><th scope="col">Fecha y hora</th><th scope="col">Usuario</th><th scope="col">Canal</th><th scope="col">Acción</th><th scope="col">Registro</th><th scope="col">Id</th><th scope="col">Motivo del borrado</th><th scope="col">Detalle</th></tr></thead>
 <tbody>{% for r in rows %}<tr>
 <td>{{ r.occurred_at | audit_time }}</td><td>{{ r.actor_label }}</td><td>{{ r.channel }}</td>
 <td>{{ action_labels.get(r.action, r.action) }}</td><td>{{ r.entity_type }}</td><td>{{ r.entity_id if r.entity_id is not none else '—' }}</td>
+<td>{{ r.motivo if r.motivo else '—' }}</td>
 <td><a href="{{ url_for('audit_log.show_entry', entry_id=r.id) }}">Ver</a></td>
 </tr>{% endfor %}</tbody></table></div>
 {% else %}{{ empty_state('No hay entradas que coincidan con los filtros.') }}{% endif %}

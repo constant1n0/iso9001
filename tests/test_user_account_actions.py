@@ -29,7 +29,7 @@ from app.utils.security_logger import log_admin_reset_link
 
 BASE = "/usuarios"
 CANONICAL_RESET_BASE = "https://qms.example.invalid"
-CLI_ADMIN = Actor(user_id=None, label="cli:operator", role=ADMIN, channel="cli")
+CLI_ADMIN = Actor(user_id=None, label="cli:operator", role=ADMIN, channel="cli", reason="Motivo de prueba")
 ACTIONS = ("desactivar", "reactivar", "enviar-enlace")
 DENIED = ("danger", "No tienes permiso para acceder a esta página.")
 DEACTIVATED = ("success", "Usuario desactivado exitosamente")

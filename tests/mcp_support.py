@@ -344,7 +344,7 @@ class McpDbCase(unittest.IsolatedAsyncioTestCase):
         for field in module.fields:
             if field.type == "date" and field.name in data:
                 data[field.name] = date.fromisoformat(data[field.name])
-        admin = Actor(user_id=None, label="seed", role=ADMIN, channel="cli")
+        admin = Actor(user_id=None, label="seed", role=ADMIN, channel="cli", reason="Motivo de prueba")
         row = module.service.create(db.session, admin, data)
         db.session.commit()
         return sa_inspect(row).mapper.primary_key_from_instance(row)[0]
@@ -384,7 +384,7 @@ class McpDbCase(unittest.IsolatedAsyncioTestCase):
         from app.services import production
         if db.session.get(ProductionOrder, 1) is None:
             self.seed('production_orders')
-        who = Actor(None, 'fixture', ADMIN, 'web')
+        who = Actor(None, 'fixture', ADMIN, 'web', reason="Motivo de prueba")
         row = db.session.get(ProductionOrder, 1)
         if row.state is ProductionState.planned:
             production.transition(db.session, who, row.id, 'in_progress')
@@ -404,7 +404,7 @@ class McpDbCase(unittest.IsolatedAsyncioTestCase):
         db.session.add(user)
         db.session.commit()
         people.create(db.session, self.cli(), {'nombre': user.username, 'user_id': user.id})
-        who = Actor(user.id, user.username, ADMIN, 'web')
+        who = Actor(user.id, user.username, ADMIN, 'web', reason="Motivo de prueba")
         design_changes.approve_output(db.session, who, output_id, today=date(2020, 1, 1))
         db.session.commit()
 
@@ -417,7 +417,7 @@ class McpDbCase(unittest.IsolatedAsyncioTestCase):
 
     @staticmethod
     def cli() -> Actor:
-        return Actor(user_id=None, label="cli", role=ADMIN, channel="cli")
+        return Actor(user_id=None, label="cli", role=ADMIN, channel="cli", reason="Motivo de prueba")
 
     def issue_token(self, role=ADMIN, scopes=("read", "write"), days=90):
         """Issue an API token for a new user; returns ``(plaintext, row, user)``."""

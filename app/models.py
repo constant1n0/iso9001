@@ -4883,6 +4883,11 @@ class AuditLog(db.Model):
             "channel IN ('web', 'mcp', 'cli', 'system')",
             name='ck_audit_logs_channel',
         ),
+        db.CheckConstraint(
+            "motivo IS NULL OR (action = 'delete' AND length(trim(motivo)) > 0 "
+            "AND length(motivo) <= 500)",
+            name='ck_audit_logs_motivo',
+        ),
         db.Index('ix_audit_logs_entity', 'entity_type', 'entity_id', 'id'),
         db.Index('ix_audit_logs_occurred_at', 'occurred_at'),
         db.Index('ix_audit_logs_actor_user_id', 'actor_user_id'),
@@ -4901,6 +4906,8 @@ class AuditLog(db.Model):
     before = db.Column(db.JSON().with_variant(JSONB, 'postgresql'))
     after = db.Column(db.JSON().with_variant(JSONB, 'postgresql'))
     request_id = db.Column(db.String(64))
+    # Why a record was deleted; only delete rows carry one (older rows have none).
+    motivo = db.Column(db.Text)
 
     def __repr__(self):
         return f'<AuditLog {self.action} {self.entity_type}#{self.entity_id}>'

@@ -71,7 +71,7 @@ class AuditRoutesTestCase(unittest.TestCase):
         from app.services.actor import Actor
 
         with self.app.app_context():
-            who = Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system")
+            who = Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system", reason="Motivo de prueba")
             created = audits.create(
                 db.session,
                 who,

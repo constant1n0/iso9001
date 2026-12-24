@@ -51,7 +51,9 @@ class _PostForms(HTMLParser):
             self._current = {"action": attrs.get("action"), "fields": {}}
             self.forms.append(self._current)
         elif tag == "input" and self._current is not None and attrs.get("name"):
-            self._current["fields"][attrs["name"]] = attrs.get("value") or ""
+            # A person types the reason of a delete; the form submits what a browser would.
+            default = "Motivo de prueba" if attrs["name"] == "motivo" else ""
+            self._current["fields"][attrs["name"]] = attrs.get("value") or default
 
     def handle_endtag(self, tag):
         if tag == "form":

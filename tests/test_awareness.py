@@ -13,7 +13,7 @@ from app.services.actor import Actor
 from app.services.errors import Conflict, PermissionDenied, ValidationError
 
 TODAY = date(2026, 11, 29)
-ADMIN = Actor(None, 'test', RoleEnum.ADMINISTRADOR, 'web')
+ADMIN = Actor(None, 'test', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
 VALID = dict(fecha=TODAY, presenter_id=1, topic_a=True, attendee_ids=[1])
 RESULT = dict(result='comprende', method='pregunta', reinforcement_action=None)
 

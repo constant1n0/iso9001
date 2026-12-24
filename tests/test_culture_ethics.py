@@ -20,7 +20,7 @@ ITEM_CODE = '5.1.1 cultura'
 ITEM_LABEL = 'Promover la cultura de la calidad y el comportamiento ético'
 NEW_MESSAGE = 'Indica al menos un tema de la lista de 7.3.'
 CLAUSE_MESSAGE = 'El apartado debe ser 5.1.1 a–j, 5.1.1 cultura o 5.1.2 a–c.'
-ADMIN = Actor(None, 'test', RoleEnum.ADMINISTRADOR, 'web')
+ADMIN = Actor(None, 'test', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
 SESSION = dict(fecha=date(2026, 11, 29), presenter_id=1, attendee_ids=[1])
 EVIDENCE = dict(date=date(2020, 1, 2), person_id=1, subclause='5.1.1 a', description='Minutes')
 EVIDENCE_JSON = EVIDENCE | {'date': '2020-01-02'}

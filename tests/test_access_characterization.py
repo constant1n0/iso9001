@@ -803,7 +803,7 @@ class AccessCharacterizationTestCase(unittest.TestCase):
             from app.services import leadership, people, roles_responsibilities
             from app.services.actor import Actor
             with self.app.app_context():
-                actor = Actor(None, 'leadership fixture', ADMIN, 'cli')
+                actor = Actor(None, 'leadership fixture', ADMIN, 'cli', reason="Motivo de prueba")
                 role = roles_responsibilities.create(db.session, actor,
                     {'rol': 'Leadership fixture', 'alta_direccion': True})
                 people.update(db.session, actor, 1, {'rol_ids': [role.id_rol]})

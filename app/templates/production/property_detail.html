@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_partials/ui.html' import page_header, action_form %}
+{% from '_partials/ui.html' import page_header, action_form, delete_form %}
 {% block title %}{{ item.identification }}{% endblock %}
 {% block content %}
 {% call page_header('8.5.3 · Propiedad de terceros', item.identification) %}
@@ -16,7 +16,7 @@
 {% if item.status.name == 'custody' and can('update', 'production') %}
 <form method="post" action="{{ url_for('production.transition_property', item_id=item.id) }}" class="form-card">
 {{ transition_form.hidden_tag() }}{% for f in transition_form if f.name != 'csrf_token' %}{{ f.label }}{{ f() }}{% endfor %}<button class="btn">Registrar devolución o baja</button></form>{% endif %}
-{% if item.status.name == 'custody' and not incidents and not item.order_ids and can('delete', 'production') %}{{ action_form(url_for('production.delete_property', item_id=item.id), 'Eliminar propiedad', '¿Eliminar propiedad sin vínculos ni incidencias?') }}{% endif %}
+{% if item.status.name == 'custody' and not incidents and not item.order_ids and can('delete', 'production') %}{{ delete_form(url_for('production.delete_property', item_id=item.id), '¿Eliminar propiedad sin vínculos ni incidencias?', 'Eliminar propiedad') }}{% endif %}
 <h2>Incidencias (inmutables)</h2>
 {% for incident in incidents %}<div class="card"><p>{{ incident.date }} · {{ incident.kind.value }} · {{ incident.description }}</p>
 <p>Dueño notificado: sí · {{ incident.notification_date }} · {{ incident.notification_means }}</p>

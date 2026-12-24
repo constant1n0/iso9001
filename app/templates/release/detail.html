@@ -35,6 +35,6 @@
 <p>{{ check.evidence }} · {{ check.person.nombre }} · {{ check.date }}</p>
 {% if item.status.name == 'draft' and can('update', 'release') %}
 <a class="btn" href="{{ url_for('release.edit_verification', release_id=item.id, check_id=check.id) }}">Editar verificación</a>
-<form method="post" action="{{ url_for('release.delete_verification', release_id=item.id, check_id=check.id) }}">{{ action_form.hidden_tag() }}<button class="btn" type="submit">Eliminar verificación</button></form>
+{{ delete_form(url_for('release.delete_verification', release_id=item.id, check_id=check.id), none, 'Eliminar verificación') }}
 {% endif %}</article>{% else %}<p>Sin verificaciones.</p>{% endfor %}</section>
 {% endblock %}

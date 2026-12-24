@@ -19,7 +19,7 @@ from ..services import (clientes, design, design_changes, design_controls, desig
 from ..services.actor import Actor
 from ..services.errors import NotFound
 from ..utils.permissions import require_permission
-from ..utils.web_actor import current_actor
+from ..utils.web_actor import REASON_FIELD, current_actor
 from .auditoria_routes import committed
 from .people_routes import form_data, saved
 
@@ -328,7 +328,7 @@ def _control_payload_refused(form: Any, project_id: int) -> bool:
         return True
     if request.method == 'POST':
         # Uploaded files are submitted fields too; these forms accept none.
-        unknown = ((set(request.form) - {field.name for field in form} - {'project_id'})
+        unknown = ((set(request.form) - {field.name for field in form} - {'project_id', REASON_FIELD})
                    | set(request.files))
         if unknown:
             flash(f'Campos no permitidos: {", ".join(sorted(unknown))}.', 'danger')

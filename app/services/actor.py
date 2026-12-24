@@ -42,6 +42,9 @@ class Actor:
             as for web sessions. Scopes only narrow the role, never widen it.
         token_prefix: Public prefix of the API token that authenticated an
             ``mcp`` actor (never the secret or its hash); None otherwise.
+        reason: Why the actor is deleting, typed by a person (the ``motivo`` of a
+            web delete form) or fixed by a command. Every audited delete needs
+            one (``audit.record``); other operations ignore it.
     """
 
     user_id: int | None
@@ -50,6 +53,7 @@ class Actor:
     channel: str
     scopes: frozenset[str] | None = None
     token_prefix: str | None = None
+    reason: str | None = None
 
     def __post_init__(self) -> None:
         if self.channel not in CHANNELS:
@@ -62,6 +66,7 @@ class Actor:
         channel: str,
         scopes: Iterable[str] | None = None,
         token_prefix: str | None = None,
+        reason: str | None = None,
     ) -> Actor:
         """Build an actor from a ``User`` row; the channel is explicit."""
         return cls(
@@ -71,4 +76,5 @@ class Actor:
             channel=channel,
             scopes=None if scopes is None else frozenset(scopes),
             token_prefix=token_prefix,
+            reason=reason,
         )

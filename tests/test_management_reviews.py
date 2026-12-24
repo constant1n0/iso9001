@@ -44,7 +44,7 @@ from app.services.actor import Actor
 POSTGRES_URI = os.environ.get("TEST_POSTGRES_URI")
 ADMIN, AUDITOR, OPERATIVO = RoleEnum.ADMINISTRADOR, RoleEnum.AUDITOR, RoleEnum.OPERATIVO
 # No user id: attribution and audit rows stay valid when foreign keys are enforced.
-CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli")
+CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli", reason="Motivo de prueba")
 TODAY = date(2026, 10, 12)
 REVIEW = {"fecha": date(2026, 7, 10), "periodo_desde": date(2026, 4, 1),
           "periodo_hasta": date(2026, 6, 30)}

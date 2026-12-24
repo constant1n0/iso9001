@@ -616,7 +616,7 @@ cubre el estado local, como `logs/` y `celerybeat-schedule`.
 | Registro de acceso de Gunicorn | `logs/gunicorn-access.log` | Dirección del extremo remoto, hora, estado, tamaño, User-Agent y duración de cada petición |
 | Registro de errores de Gunicorn | `logs/gunicorn-error.log` | Errores de Gunicorn y de la aplicación |
 | Registro de seguridad | `SECURITY_LOG_FILE` (`logs/security.log`) | Inicios de sesión y fallos, cierres de sesión, sesiones caducadas (`SESSION_EXPIRED`), rechazos por límite de peticiones (`RATE_LIMIT_EXCEEDED`), solicitudes y cambios de restablecimiento de contraseña, estado de las cuentas, cambios de correo electrónico y de enlaces de restablecimiento, tokens de API emitidos, revocados y fallidos (`API_TOKEN_AUTH_FAILED`, `API_TOKEN_RATE_LIMITED`, `MCP_AUTH_RATE_LIMITED`), subidas y rechazos de adjuntos |
-| Registro de auditoría | Base de datos | Cada cambio hecho a través de los servicios, con el actor y el canal |
+| Registro de auditoría | Base de datos | Cada cambio hecho a través de los servicios, con el actor y el canal, y el motivo de cada borrado (`audit_logs.motivo`; bajar esa migración elimina los motivos guardados) |
 
 - **Privacidad del registro de acceso**: `gunicorn.conf.py` omite
   deliberadamente el destino de la petición, la ruta, la cadena de consulta y

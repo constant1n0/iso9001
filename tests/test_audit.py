@@ -26,7 +26,7 @@ def audit_module():
 def make_actor(channel="web", user_id=7, label="alice", role=RoleEnum.OPERATIVO):
     from app.services.actor import Actor
 
-    return Actor(user_id=user_id, label=label, role=role, channel=channel)
+    return Actor(user_id=user_id, label=label, role=role, channel=channel, reason="Motivo de prueba")
 
 
 class SnapshotTestCase(unittest.TestCase):
@@ -169,7 +169,7 @@ class AuditDatabaseTestCase(AuditDbBase):
         from app.services.actor import Actor
 
         nc = self.new_nc()
-        system = Actor(None, "system", RoleEnum.ADMINISTRADOR, "system")
+        system = Actor(None, "system", RoleEnum.ADMINISTRADOR, "system", reason="Motivo de prueba")
         row = audit.record(db.session, system, "update", nc, before={}, after={})
         mcp = audit.record(db.session, make_actor("mcp"), "update", nc, before={}, after={})
         db.session.commit()

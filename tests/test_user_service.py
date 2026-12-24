@@ -36,7 +36,7 @@ PASSWORD = "clave-actual-1"
 SEED_HASH = generate_password_hash(PASSWORD, method="pbkdf2:sha256:1000")
 KEY = "unit-test-secret-key"
 NOW = datetime(2026, 10, 4, 12, 0, tzinfo=timezone.utc)
-CLI_ADMIN = Actor(user_id=None, label="cli:operator", role=ADMIN, channel="cli")
+CLI_ADMIN = Actor(user_id=None, label="cli:operator", role=ADMIN, channel="cli", reason="Motivo de prueba")
 NEW = {
     "username": "maria",
     "email": "maria@example.com",

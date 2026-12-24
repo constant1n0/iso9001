@@ -20,7 +20,7 @@ from app.services import audit, knowledge, people
 from app.services.actor import Actor
 from app.services.errors import Conflict, ValidationError
 
-ADMIN = Actor(None, 'links', models.RoleEnum.ADMINISTRADOR, 'cli')
+ADMIN = Actor(None, 'links', models.RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 LISTS = {'process_ids': 'procesos', 'document_ids': 'documentos',
          'expert_ids': 'personas', 'training_ids': 'capacitaciones',
          'requirement_ids': 'competencias_requeridas'}

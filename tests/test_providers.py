@@ -40,7 +40,7 @@ POSTGRES_URI = os.environ.get("TEST_POSTGRES_URI")
 TODAY = date(2026, 10, 18)
 YESTERDAY = TODAY - timedelta(days=1)
 # No user id: attribution and audit rows stay valid when SQLite enforces foreign keys.
-CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli")
+CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli", reason="Motivo de prueba")
 PROVIDER = {"nombre": "Aceros del Norte", "tipo_suministro": "producto"}
 GOOD = {"calidad": 4, "plazo": 4, "servicio": 3, "documentacion": 5}  # 4.00, apto
 BAD = {"calidad": 2, "plazo": 2, "servicio": 2, "documentacion": 3}  # 2.25, no_apto
@@ -95,7 +95,7 @@ class Helpers:
         user_id = self.insert(User.__table__, username=f"admin{nombre}", password="x",
                               role=ADMIN)
         person_id = self.person(nombre, user_id=user_id)
-        return Actor(user_id=user_id, label="admin", role=ADMIN, channel="web"), person_id
+        return Actor(user_id=user_id, label="admin", role=ADMIN, channel="web", reason="Motivo de prueba"), person_id
 
     def provider(self, **values) -> Proveedor:
         created = pv().providers.create(db.session, CLI, PROVIDER | values)

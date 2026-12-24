@@ -518,7 +518,7 @@ class McpTestCase(McpDbCase):
         db.session.commit()
         db.session.add(Person(nombre="Dirección", user_id=user.id))
         db.session.commit()
-        return Actor(user_id=user.id, label="admin", role=ADMIN, channel="web")
+        return Actor(user_id=user.id, label="admin", role=ADMIN, channel="web", reason="Motivo de prueba")
 
     async def test_reading_a_stored_2015_version_returns_the_codes_it_stored(self) -> None:
         who = mcp_actor(AUDITOR)

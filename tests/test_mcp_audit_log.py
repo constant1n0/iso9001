@@ -39,7 +39,7 @@ class ReadTestCase(AuditLogMcpBase):
         self.assertEqual(
             {"id": entry, "occurred_at": "2026-10-01T12:00:00+00:00", "actor_user_id": 7,
              "actor_label": "Ana", "channel": "web", "entity_type": "risks", "entity_id": 1,
-             "action": "update",
+             "action": "update", "motivo": None,
              "changes": [{"key": "estado", "before": "a", "after": "b"}]}, item)
         got = await self.call(mcp_actor(ADMIN), "qms_get", {"module": SLUG, "id": entry})
         self.assertEqual(item, got.structured_content)

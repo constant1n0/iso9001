@@ -18,7 +18,7 @@ from mcp_support import McpDbCase, mcp_actor
 from test_communication_independent import hashes
 
 DAY = date(2020, 1, 2)
-WEB = Actor(None, "independent", RoleEnum.ADMINISTRADOR, "web")
+WEB = Actor(None, "independent", RoleEnum.ADMINISTRADOR, "web", reason="Motivo de prueba")
 DATA = dict(
     persona_id=1, tipo="documento",
     document_revision_id=1, fecha_confirmacion=DAY,

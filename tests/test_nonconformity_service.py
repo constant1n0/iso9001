@@ -36,6 +36,7 @@ def actor(role=OPERATIVO, channel="web", user_id=7, scopes=None) -> Actor:
         role=role,
         channel=channel,
         scopes=None if scopes is None else frozenset(scopes),
+        reason="Motivo de prueba",  # every audited delete needs one
     )
 
 

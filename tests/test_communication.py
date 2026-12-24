@@ -11,7 +11,7 @@ from app.services.actor import Actor
 from app.services.errors import Conflict, NotFound, PermissionDenied, ValidationError
 
 TODAY = date(2026, 11, 2)
-ADMIN = Actor(None, 'test', RoleEnum.ADMINISTRADOR, 'cli')
+ADMIN = Actor(None, 'test', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 AUDITOR = Actor(None, 'test', RoleEnum.AUDITOR, 'cli')
 OPERATOR = Actor(None, 'test', RoleEnum.OPERATIVO, 'cli')
 

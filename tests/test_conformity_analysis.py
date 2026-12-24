@@ -16,7 +16,7 @@ from test_nonconformity_service import ServiceBase
 
 START, END = date(2026, 4, 1), date(2026, 6, 30)
 TODAY = date(2026, 10, 12)
-ADMIN = Actor(None, "test", RoleEnum.ADMINISTRADOR, "web")
+ADMIN = Actor(None, "test", RoleEnum.ADMINISTRADOR, "web", reason="Motivo de prueba")
 
 
 class ConformityFixtures:

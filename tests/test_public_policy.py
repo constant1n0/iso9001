@@ -44,7 +44,7 @@ class PublicPolicyTestCase(ScreensBase):
     def observed(self, doc_id):
         with self.app.app_context():
             return (audit.snapshot(documents.get(db.session,
-                Actor(self.ids[ADMIN], 'administrador', ADMIN, 'web'), doc_id)),
+                Actor(self.ids[ADMIN], 'administrador', ADMIN, 'web', reason="Motivo de prueba"), doc_id)),
                 [audit.snapshot(row) for row in AuditLog.query.order_by(AuditLog.id)])
 
     def test_anonymous_reads_only_public_fields_and_exact_verified_attachment(self):
@@ -175,7 +175,7 @@ class PublicPolicyTestCase(ScreensBase):
         self.enable(doc_id)
         before = self.observed(doc_id)
         with self.app.app_context(), self.assertRaisesRegex(ValidationError, CATEGORY_ERROR):
-            documents.update(db.session, Actor(self.ids[ADMIN], 'admin', ADMIN, 'web'),
+            documents.update(db.session, Actor(self.ids[ADMIN], 'admin', ADMIN, 'web', reason="Motivo de prueba"),
                              doc_id, {'category': DocumentCategory.OTRO})
         self.assertEqual(before, self.observed(doc_id))
 

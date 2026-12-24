@@ -43,7 +43,7 @@ TODAY = date(2026, 10, 21)
 YESTERDAY = TODAY - timedelta(days=1)
 TOMORROW = TODAY + timedelta(days=1)
 # No user id: attribution and audit rows stay valid when SQLite enforces foreign keys.
-CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli")
+CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli", reason="Motivo de prueba")
 CHANGE = {"titulo": "Nuevo ERP", "descripcion": "Sustituir la hoja de pedidos por un ERP",
           "origen": "otro", "proposito": "Trazabilidad de los pedidos",
           "fecha_propuesta": date(2026, 10, 1)}
@@ -613,7 +613,7 @@ class GuardTestCase(Helpers, ServiceBase):
             for who in (*(self.web(role, f"{name} {role.name}")[0] for role in denied[name]),
                         mcp_actor(ADMIN), mcp_actor(AUDITOR),
                         Actor(user_id=None, label="x", role=ADMIN, channel="web",
-                              scopes=frozenset({"read"}))):
+                              scopes=frozenset({"read"}), reason="Motivo de prueba")):
                 with self.subTest(transition=name, role=who.role.name, channel=who.channel):
                     message = self.refused(errors().PermissionDenied, call, who, change_id,
                                            today=TODAY, **kwargs)

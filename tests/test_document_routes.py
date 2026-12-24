@@ -87,7 +87,7 @@ class DocumentRoutesBase(unittest.TestCase):
         from app.services.actor import Actor
 
         with self.app.app_context():
-            who = Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system")
+            who = Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system", reason="Motivo de prueba")
             created = documents.create(
                 db.session,
                 who,
@@ -103,7 +103,7 @@ class DocumentRoutesBase(unittest.TestCase):
         from app.services.actor import Actor
 
         with self.app.app_context():
-            who = Actor(None, "seed", RoleEnum.ADMINISTRADOR, "system")
+            who = Actor(None, "seed", RoleEnum.ADMINISTRADOR, "system", reason="Motivo de prueba")
             db.session.execute(Person.__table__.insert().values(nombre="Eva"))  # id 2
             (first,) = revisions.list_(db.session, who, doc_id)
             revisions.submit(db.session, who, first.id)
@@ -288,7 +288,7 @@ class AttachmentRoutesBase(DocumentRoutesBase):
         from app.services.actor import Actor
 
         with self.app.app_context():
-            who = Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system")
+            who = Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system", reason="Motivo de prueba")
             draft = document_revisions.start_draft(
                 db.session, who, doc_id, {"author_id": 1, "change_summary": "Cambio"})
             db.session.commit()
@@ -450,7 +450,7 @@ class AttachmentRoutesTestCase(AttachmentRoutesBase):
         from app.services.actor import Actor
 
         with self.app.app_context():
-            who = Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system")
+            who = Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system", reason="Motivo de prueba")
             document_revisions.submit(db.session, who, submitted)
             db.session.commit()
         self.login()
@@ -531,7 +531,7 @@ class AttachmentRoutesTestCase(AttachmentRoutesBase):
         from app.services.actor import Actor
 
         with self.app.app_context():
-            who = Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system")
+            who = Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system", reason="Motivo de prueba")
             draft_id = revisions.start_draft(db.session, who, doc_id, {"author_id": 1}).id
             db.session.commit()
         self.login(RoleEnum.AUDITOR)
@@ -596,7 +596,7 @@ class AttachmentRoutesTestCase(AttachmentRoutesBase):
         from app.services.actor import Actor
 
         with self.app.app_context():
-            who = Actor(None, "seed", RoleEnum.ADMINISTRADOR, "system")
+            who = Actor(None, "seed", RoleEnum.ADMINISTRADOR, "system", reason="Motivo de prueba")
             revisions.withdraw(db.session, who, doc_id, "Sustituido", today=date(2026, 10, 9))
             db.session.commit()
         self.login(RoleEnum.OPERATIVO)

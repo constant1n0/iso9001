@@ -38,7 +38,7 @@ POSTGRES_URI = os.environ.get("TEST_POSTGRES_URI")
 TODAY = date(2026, 10, 21)
 YESTERDAY = TODAY - timedelta(days=1)
 # No user id: attribution and audit rows stay valid when SQLite enforces foreign keys.
-CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli")
+CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli", reason="Motivo de prueba")
 ISSUE = {"tipo": "externa", "categoria": "legal", "titulo": "Nueva normativa de envases",
          "descripcion": "El reglamento europeo de envases obliga a rediseñar el embalaje.",
          "efecto": "negativo", "pertinente": True, "fecha_identificacion": date(2026, 9, 1)}

@@ -7,7 +7,7 @@ from app.services import awareness, quality_objectives
 from app.services.actor import Actor
 from app.models import EstadoObjetivo, RoleEnum
 
-WEB = Actor(None, 'independent', RoleEnum.ADMINISTRADOR, 'web')
+WEB = Actor(None, 'independent', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
 
 
 class FrozenSnapshotIndependent(McpDbCase):

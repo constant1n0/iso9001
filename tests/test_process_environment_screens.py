@@ -11,7 +11,7 @@ MASTER = dict(proceso_id='1', factor='fisico', descripcion='Temperatura del tall
               criterio='18 a 25 °C', frecuencia='Mensual', fecha_proxima='2020-01-01', responsable_id='')
 ENTRY = dict(fecha='2020-01-01', resultado='conforme', realizado_por='Ana',
              evidencia='Lectura 21 °C', acciones='', fecha_proxima='2099-01-01')
-WHO = Actor(None, 'fixture', RoleEnum.ADMINISTRADOR, 'cli')
+WHO = Actor(None, 'fixture', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 
 
 class ProcessEnvironmentScreensTestCase(RegisterRoutesBase):

@@ -45,6 +45,7 @@ EVIDENCE_REQUIRED = 'La evidencia es obligatoria para cerrar la sesión.'
 RESULTS_REQUIRED = 'Todos los asistentes deben tener un resultado.'
 METHOD_REQUIRED = 'Indica cómo se comprobó la comprensión.'
 REINFORCEMENT_REQUIRED = 'Indica una acción de refuerzo cuando el resultado requiere refuerzo.'
+REPLACED_ATTENDEE_REASON = 'Asistente retirado al modificar la sesión.'
 UNKNOWN_ATTENDEE = 'El resultado debe corresponder a un asistente de la sesión.'
 IMMUTABLE = 'Una sesión cerrada no se puede modificar ni eliminar.'
 
@@ -328,7 +329,8 @@ def _attendance(session, actor, row, ids, results):
     for pid in sorted(set(existing) - set(ids)):
         # Replacing attendance is a parent UPDATE, not a register DELETE;
         # every draft writer may remove an attendee, including MCP writers.
-        audit.record(session, actor, 'delete', existing[pid])
+        audit.record(session, actor, 'delete', existing[pid],
+                     reason=audit.reason_or(actor, REPLACED_ATTENDEE_REASON))
         session.delete(existing[pid])
     for pid in ids:
         if pid not in existing:

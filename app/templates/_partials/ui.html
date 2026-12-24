@@ -37,9 +37,23 @@
 </form>
 {% endmacro %}
 
-{# POST delete button; confirmation handled by static/js/app.js. #}
-{% macro delete_form(action, message) %}
-{{ action_form(action, 'Eliminar', message, 'danger') }}
+{# The reason every permanent delete needs (``motivo``, up to 500 characters): the audit log
+   keeps it with the snapshot of the deleted record. #}
+{% macro reason_field() %}
+<label class="delete-form__reason">
+    <span class="visually-hidden">Motivo del borrado</span>
+    <input type="text" name="motivo" required maxlength="500" placeholder="Motivo del borrado" autocomplete="off">
+</label>
+{% endmacro %}
+
+{# POST delete button that asks for the reason first; confirmation is handled by
+   static/js/app.js. Every button that deletes a record goes through this macro. #}
+{% macro delete_form(action, message, label='Eliminar') %}
+<form class="inline-form delete-form" action="{{ action }}" method="post"{% if message %} data-confirm="{{ message }}"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {{ reason_field() }}
+    <button type="submit" class="btn btn--sm btn--danger">{{ label }}</button>
+</form>
 {% endmacro %}
 
 {% macro empty_state(message) %}

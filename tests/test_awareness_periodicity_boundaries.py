@@ -8,7 +8,7 @@ from app.models import RoleEnum
 from app.services import awareness, people
 from app.services.actor import Actor
 
-ACTOR = Actor(None, 'boundary probe', RoleEnum.ADMINISTRADOR, 'web')
+ACTOR = Actor(None, 'boundary probe', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
 
 
 class BoundaryProbe(RegisterRoutesBase):

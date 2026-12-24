@@ -38,7 +38,7 @@ from app.services.actor import Actor
 
 POSTGRES_URI = os.environ.get("TEST_POSTGRES_URI")
 # No user id: attribution and audit rows stay valid when SQLite enforces foreign keys.
-CLI = Actor(user_id=None, label="cli", role=RoleEnum.ADMINISTRADOR, channel="cli")
+CLI = Actor(user_id=None, label="cli", role=RoleEnum.ADMINISTRADOR, channel="cli", reason="Motivo de prueba")
 OBJECTIVE = {"titulo": "Entregas a tiempo", "indicador": "% de pedidos a tiempo", "meta": 95,
              "sentido": SentidoObjetivo.mayor_igual, "anio": 2026,
              "fecha_inicio": date(2026, 1, 1), "fecha_limite": date(2026, 12, 31),

@@ -37,7 +37,7 @@ PLANNED, DONE, CHECKED, TODAY = (date(2026, 10, 20), date(2026, 10, 12),
 DONE_BEFORE = "La fecha de realización no puede ser anterior a la fecha en que se detectó"
 NC_NOT_OPEN = "cerrada o cancelada"
 # No user id: attribution and audit rows stay valid when foreign keys are enforced.
-NO_USER = Actor(user_id=None, label="cli", role=ADMIN, channel="cli")
+NO_USER = Actor(user_id=None, label="cli", role=ADMIN, channel="cli", reason="Motivo de prueba")
 POSTGRES_URI = os.environ.get("TEST_POSTGRES_URI")
 
 

@@ -242,7 +242,7 @@ def _audit_entry(entry: Any) -> dict[str, Any]:
         "id": entry.id, "occurred_at": moment.isoformat(),
         "actor_user_id": entry.actor_user_id, "actor_label": entry.actor_label,
         "channel": entry.channel, "entity_type": entry.entity_type, "entity_id": entry.entity_id,
-        "action": entry.action,
+        "action": entry.action, "motivo": entry.motivo,
         "changes": [change._asdict() for change in audit_log.changes(entry)],
     }
 

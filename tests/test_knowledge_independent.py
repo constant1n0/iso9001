@@ -20,7 +20,7 @@ from app.services import people, knowledge
 from app.services.actor import Actor
 from app.services.errors import PermissionDenied, ValidationError
 
-ADMIN = Actor(None, 'probe', RoleEnum.ADMINISTRADOR, 'cli')
+ADMIN = Actor(None, 'probe', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 FORM = dict(kind='leccion', title='Lección de ajuste', summary='Conserva la muestra.',
             source='Taller', owner_id='1', next_review_date='')
 

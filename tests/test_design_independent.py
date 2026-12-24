@@ -38,7 +38,7 @@ class IndependentWeb(RegisterRoutesBase):
         return int(response.location.rsplit('/', 1)[1])
 
     def test_s1_approved_scope_is_displayed_but_never_changed(self):
-        who = Actor(self.ids[RoleEnum.ADMINISTRADOR], 'Owner', RoleEnum.ADMINISTRADOR, 'web')
+        who = Actor(self.ids[RoleEnum.ADMINISTRADOR], 'Owner', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
         with self.app.app_context():
             scope = qms_scope.new_draft(db.session, who, {
                 'declaracion': 'Manufacturing', 'aplicabilidad': {
@@ -108,7 +108,7 @@ class IndependentStages(RegisterRoutesBase):
         self.addCleanup(self.ctx.pop)
         from app.services import design
         self.design = design
-        self.who = Actor(None, 'Owner', RoleEnum.ADMINISTRADOR, 'web')
+        self.who = Actor(None, 'Owner', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
         self.project = design.projects.create(db.session, self.who, FORM | {'owner_id': 1})
         db.session.commit()
 
@@ -186,7 +186,7 @@ class IndependentMcp(McpDbCase):
             self.assertEqual('Error executing tool qms_update: Campos no permitidos: state.',
                              result.content[0].text)
             self.assertEqual(before, hashes())
-        who = Actor(None, 'Owner', RoleEnum.ADMINISTRADOR, 'web')
+        who = Actor(None, 'Owner', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
         design.transition(db.session, who, pid, 'cancelado', cancellation_reason='Stopped')
         db.session.commit()
         for tool, args in (('qms_update', {'module': 'design_projects', 'id': pid,

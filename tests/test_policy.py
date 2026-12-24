@@ -257,7 +257,7 @@ class ActorTestCase(unittest.TestCase):
         from app.services.actor import Actor
 
         with self.assertRaises(ValueError):
-            Actor(user_id=1, label="x", role=ADMIN, channel="smoke", scopes=None)
+            Actor(user_id=1, label="x", role=ADMIN, channel="smoke", scopes=None, reason="Motivo de prueba")
 
     def test_from_user_takes_the_channel_explicitly(self) -> None:
         from app.models import User

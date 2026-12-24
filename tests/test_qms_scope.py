@@ -36,7 +36,7 @@ POSTGRES_URI = os.environ.get("TEST_POSTGRES_URI")
 GAP_ANALYSIS = Path(__file__).resolve().parents[1] / "docs" / "analisis-brechas-iso-9001.md"
 TODAY = date(2026, 10, 22)
 # No user id: attribution and audit rows stay valid when SQLite enforces foreign keys.
-CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli")
+CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli", reason="Motivo de prueba")
 SCOPE = {"declaracion": "Diseño y fabricación de envases metálicos para alimentación.",
          "productos_servicios": "Latas y tapas", "centros": "Planta de Burgos"}
 CODES = ["4.1", "4.2", "4.3", "4.4", "5.1", "5.2", "5.3", "6.1.1", "6.1.2", "6.1.3", "6.2", "6.3",
@@ -77,7 +77,7 @@ class Helpers:
         """A web administrator whose user account is linked to a person; returns both."""
         user_id = self.insert(User.__table__, username=f"admin{nombre}", password="x",
                               role=ADMIN)
-        return (Actor(user_id=user_id, label="admin", role=ADMIN, channel="web"),
+        return (Actor(user_id=user_id, label="admin", role=ADMIN, channel="web", reason="Motivo de prueba"),
                 self.person(nombre, user_id=user_id))
 
     def draft(self, who: Actor = CLI, data: dict | None = None) -> AlcanceSGC:
@@ -548,7 +548,7 @@ class McpTestCase(McpDbCase):
         db.session.commit()
         db.session.add(Person(nombre="Dirección", user_id=user.id))
         db.session.commit()
-        return Actor(user_id=user.id, label="admin", role=ADMIN, channel="web")
+        return Actor(user_id=user.id, label="admin", role=ADMIN, channel="web", reason="Motivo de prueba")
 
     async def test_drafts_round_trip_and_approval_stays_on_the_web(self) -> None:
         who = mcp_actor(AUDITOR)

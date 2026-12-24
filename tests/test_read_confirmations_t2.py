@@ -36,7 +36,7 @@ class ReadingScreens(RegisterRoutesBase):
 
     def publish(self, revision):
         with self.app.app_context():
-            actor = Actor(None, 'fixture', RoleEnum.ADMINISTRADOR, 'web')
+            actor = Actor(None, 'fixture', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
             document_revisions.submit(db.session, actor, revision)
             document_revisions.approve(db.session, actor, revision, approver_id=2, today=date(2020, 1, 1))
             document_revisions.publish(db.session, actor, revision, today=date(2020, 1, 1))
@@ -84,7 +84,7 @@ class ReadingScreens(RegisterRoutesBase):
         html = self.client.get('/personas/1').get_data(as_text=True)
         self.assertIn('Confirmada', html)
         with self.app.app_context():
-            document_revisions.start_draft(db.session, Actor(None, 'fixture', RoleEnum.ADMINISTRADOR, 'web'),
+            document_revisions.start_draft(db.session, Actor(None, 'fixture', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba"),
                 1, {'author_id': 1, 'change_summary': 'New ethics'})
             db.session.commit()
         self.publish(2)
@@ -274,7 +274,7 @@ class ReadingMcp(McpDbCase):
         self.prepare()
         # The flag is set through its administrator web service, not MCP.
         from app.services import read_confirmations
-        documents.set_read_confirmation(db.session, Actor(None, 'fixture', RoleEnum.ADMINISTRADOR, 'web'), 1, True)
+        documents.set_read_confirmation(db.session, Actor(None, 'fixture', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba"), 1, True)
         db.session.commit()
         before = hashes()
         result = await self.call(mcp_actor(), 'qms_get', {'module': 'personas', 'id': 1})
@@ -291,7 +291,7 @@ class ReadingMcp(McpDbCase):
         self.assertFalse(result.structured_content['annulled'])
         result = await self.call(mcp_actor(), 'qms_get', {'module': 'personas', 'id': 1})
         self.assertTrue(result.structured_content['read_status'][0]['confirmed'])
-        read_confirmations.annul(db.session, Actor(None, 'fixture', RoleEnum.ADMINISTRADOR, 'web'), 1, 'Wrong')
+        read_confirmations.annul(db.session, Actor(None, 'fixture', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba"), 1, 'Wrong')
         db.session.commit()
         result = await self.call(mcp_actor(), 'qms_get', {'module': 'confirmaciones_lectura', 'id': 1})
         self.assertTrue(result.structured_content['annulled'])

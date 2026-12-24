@@ -17,7 +17,7 @@ from app.services.errors import Conflict, NotFound, PermissionDenied, Validation
 from test_nonconformity_service import ServiceBase
 
 TODAY = date(2026, 10, 18)
-ADMIN = Actor(None, 'test', RoleEnum.ADMINISTRADOR, 'cli')
+ADMIN = Actor(None, 'test', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 
 
 class ReadConfirmationsTestCase(ServiceBase):
@@ -127,7 +127,7 @@ class ReadConfirmationsTestCase(ServiceBase):
         for channel, scopes in [('mcp', frozenset({'read', 'write'})), ('web', frozenset({'read'}))]:
             with self.assertRaises(PermissionDenied):
                 confirmations.delete(db.session, Actor(None, 'test', RoleEnum.ADMINISTRADOR,
-                                                       channel, scopes), row.id)
+                                                       channel, scopes, reason="Motivo de prueba"), row.id)
 
     def test_draft_confirmation_rejected_and_uncited_draft_can_be_discarded(self):
         from app.models import EstadoRevision

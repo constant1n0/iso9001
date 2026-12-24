@@ -40,7 +40,7 @@ class OrderContention(unittest.TestCase):
             connection.execute(Cliente.__table__.insert().values(id=1, nombre='Customer'))
             connection.execute(User.__table__.insert().values(id=1, username='Admin', password='unused', role=RoleEnum.ADMINISTRADOR))
             connection.execute(Person.__table__.insert().values(id=1, nombre='Reviewer', user_id=1))
-        who = Actor(1, 'Admin', RoleEnum.ADMINISTRADOR, 'web')
+        who = Actor(1, 'Admin', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
         with Session(engine) as session:
             service.orders.create(session, who, ORDER, today=TODAY)
             session.commit()

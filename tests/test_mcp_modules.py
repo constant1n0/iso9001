@@ -321,7 +321,7 @@ class ModulesToolTestCase(McpDbCase):
         record = result.structured_content
         self.assertIn('conformidad', record['preview'])
         with self.app.app_context():
-            mr.hold(db.session, Actor(None, 'admin', ADMIN, 'web'), review,
+            mr.hold(db.session, Actor(None, 'admin', ADMIN, 'web', reason="Motivo de prueba"), review,
                     today=date(2026, 10, 12))
             db.session.commit()
             fixtures.decision(date(2026, 6, 1))

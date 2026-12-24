@@ -125,7 +125,7 @@ class IndependentMcpHistory(McpDbCase):
         user = User(username='Independent', password='unused', role=RoleEnum.ADMINISTRADOR)
         db.session.add(user)
         db.session.commit()
-        who = Actor(user.id, user.username, RoleEnum.ADMINISTRADOR, 'web')
+        who = Actor(user.id, user.username, RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
         people.create(db.session, who, {'nombre': 'Independent', 'user_id': user.id})
         rid = self.seed('production_changes', review='Checked')
         if rejecting:

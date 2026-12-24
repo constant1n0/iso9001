@@ -16,6 +16,7 @@
  -->
 {% extends "base.html" %}
 {% from "auditorias/_macros.html" import estado_badge %}
+{% from "_partials/ui.html" import delete_form %}
 {% block title %}Auditorías{% endblock %}
 {% block crumb %}Calidad · Auditorías{% endblock %}
 {% set filtros = ['area', 'auditor', 'estado', 'fecha_inicio', 'fecha_fin'] %}
@@ -87,11 +88,7 @@
                         {% endif %}
                         <a class="btn btn--sm" href="{{ url_for('auditoria.exportar_pdf', id=auditoria.id) }}" target="_blank" rel="noopener">PDF</a>
                         {% if can('delete', 'audits') %}
-                        <form class="inline-form" action="{{ url_for('auditoria.eliminar_auditoria', id=auditoria.id) }}" method="post"
-                              data-confirm="¿Eliminar la auditoría de {{ auditoria.area_auditada }}?">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn--sm btn--danger">Eliminar</button>
-                        </form>
+                        {{ delete_form(url_for('auditoria.eliminar_auditoria', id=auditoria.id), '¿Eliminar la auditoría de ' ~ auditoria.area_auditada ~ '?') }}
                         {% endif %}
                     </div>
                 </td>

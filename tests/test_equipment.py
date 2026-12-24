@@ -20,7 +20,7 @@ from test_nonconformity_service import ServiceBase
 from mcp_support import McpDbCase, SEEDS, mcp_actor
 
 TODAY = date(2026, 11, 2)
-ADMIN = Actor(None, "test", RoleEnum.ADMINISTRADOR, "cli")
+ADMIN = Actor(None, "test", RoleEnum.ADMINISTRADOR, "cli", reason="Motivo de prueba")
 OPERATOR = Actor(None, "test", RoleEnum.OPERATIVO, "cli")
 REPLAY_MESSAGE = ('La comprobación apta repite una ya registrada; para recuperar el equipo '
                   'registra una nueva comprobación con otra referencia o certificado.')

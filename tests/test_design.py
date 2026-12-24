@@ -16,7 +16,7 @@ PROJECT = dict(title='New packaging', description='Recyclable container', owner_
 
 
 def actor(role=RoleEnum.ADMINISTRADOR, channel='web', scopes=None):
-    return Actor(None, 'Designer', role, channel, scopes)
+    return Actor(None, 'Designer', role, channel, scopes, reason='Motivo de prueba')
 
 
 class DesignCase(RegisterRoutesBase):
@@ -119,7 +119,7 @@ class DesignTests(DesignCase):
             'user_id': self.ids[RoleEnum.ADMINISTRADOR]})
         db.session.commit()
         approver = Actor(self.ids[RoleEnum.ADMINISTRADOR], 'Approver',
-                         RoleEnum.ADMINISTRADOR, 'web')
+                         RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
         allowed = {('borrador', 'planificado'), ('planificado', 'en_curso'),
                    ('borrador', 'cancelado'), ('planificado', 'cancelado'),
                    ('en_curso', 'cancelado'), ('en_curso', 'completado')}

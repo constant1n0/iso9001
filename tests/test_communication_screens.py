@@ -101,7 +101,7 @@ class CommunicationScreensTestCase(RegisterRoutesBase):
         self.assertEqual(302, self.client.post('/comunicaciones/nuevo', data=data).status_code)
         with self.app.app_context():
             from app.services.actor import Actor
-            actor = Actor(1, 'admin', RoleEnum.ADMINISTRADOR, 'cli')
+            actor = Actor(1, 'admin', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
             people.update(db.session, actor, 1, {'activo': False})
             people.update(db.session, actor, person, {'activo': False})
             from datetime import date

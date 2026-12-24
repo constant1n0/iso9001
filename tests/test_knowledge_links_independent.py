@@ -25,7 +25,7 @@ from app.extensions import db
 from app.services import audit, knowledge
 from app.services.actor import Actor
 
-ADMIN = Actor(None, 'independent', m.RoleEnum.ADMINISTRADOR, 'cli')
+ADMIN = Actor(None, 'independent', m.RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 LISTS = ('process_ids', 'document_ids', 'expert_ids', 'training_ids', 'requirement_ids')
 ORIGINS = ('no_conformidad_id', 'hallazgo_id', 'mejora_id', 'accion_revision_id')
 VALID = dict(kind='leccion', title='Independent lesson', summary='Keep the sample.', owner_id=1)

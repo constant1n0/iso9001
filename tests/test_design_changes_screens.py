@@ -159,7 +159,7 @@ class DesignChangeMcp(McpDbCase):
         db.session.add(user)
         db.session.commit()
         people.create(db.session, self.cli(), {'nombre': 'Approver', 'user_id': user.id})
-        admin = Actor(user.id, 'Admin', RoleEnum.ADMINISTRADOR, 'web')
+        admin = Actor(user.id, 'Admin', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
         design_changes.approve_output(db.session, admin, oid, today=TODAY)
         db.session.commit()
         read = await self.call(mcp_actor(), 'qms_get', {'module': 'design_outputs', 'id': oid})
