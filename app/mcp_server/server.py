@@ -60,6 +60,7 @@ def build_server(app: Flask) -> MCPServer:
                     "filters": [_describe(f) for f in module.filters],
                     "permissions": {
                         action.value: policy.can(actor, action, module.resource)
+                        and not (module.read_only and action is not Action.READ)
                         for action in (Action.READ, Action.CREATE, Action.UPDATE)
                     },
                 }

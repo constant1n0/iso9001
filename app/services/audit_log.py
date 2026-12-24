@@ -145,11 +145,12 @@ def entity_types(session: Session, actor: Actor) -> list[str]:
 def actors(session: Session, actor: Actor) -> list[tuple[int, str]]:
     """``(user id, latest label)`` of every user with visible entries, by label."""
     _require_read(actor)
-    query = (
-        select(AuditLog.actor_user_id, func.max(AuditLog.actor_label))
+    latest = (
+        select(func.max(AuditLog.id))
         .where(AuditLog.actor_user_id.is_not(None), *_visible(actor))
         .group_by(AuditLog.actor_user_id)
     )
+    query = select(AuditLog.actor_user_id, AuditLog.actor_label).where(AuditLog.id.in_(latest))
     return sorted(((user, label) for user, label in session.execute(query)),
                   key=lambda pair: (pair[1].lower(), pair[0]))
 

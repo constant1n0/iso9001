@@ -149,6 +149,18 @@ class ListTestCase(AuditLogBase):
         found = dict(service().actors(db.session, actor(ADMIN)))
         self.assertEqual({2}, set(found))
 
+    def test_actors_show_the_label_of_the_latest_row_not_the_alphabetically_last(self):
+        self.add(user=2, label="Zoe Old", at=datetime(2026, 9, 1, tzinfo=timezone.utc))
+        self.add(user=2, label="Ana New", at=datetime(2026, 10, 1, tzinfo=timezone.utc))
+        self.add(user=3, label="Bea", at=datetime(2026, 10, 2, tzinfo=timezone.utc))
+        self.assertEqual([(2, "Ana New"), (3, "Bea")], service().actors(db.session, actor(ADMIN)))
+
+    def test_actors_latest_label_ignores_rows_hidden_from_the_viewer(self):
+        self.add("risks", user=2, label="Visible")
+        self.add("api_tokens", user=2, label="Token Row")  # latest, but hidden from the auditor
+        self.assertEqual([(2, "Visible")], service().actors(db.session, actor(AUDITOR)))
+        self.assertEqual([(2, "Token Row")], service().actors(db.session, actor(ADMIN)))
+
 
 class ApiTokenVisibilityTestCase(AuditLogBase):
     def test_token_rows_are_hidden_from_a_viewer_who_may_not_read_tokens(self):

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timezone
 from enum import Enum
 from typing import Any
 
@@ -35,7 +36,7 @@ from ..models import (
     PostDeliveryKind, PostDeliveryStatus, ReleaseStatus, CustomerOrderKind, CustomerOrderStatus,
 )
 from ..services import (
-    audit_findings, audit_indicators, audit_programmes, audits, clientes, competence, context_issues,
+    audit_findings, audit_indicators, audit_log, audit_programmes, audits, clientes, competence, context_issues,
     awareness, leadership, reclamaciones, read_confirmations, equipment, equipment_certificates, infrastructure, process_environment,
     operational_controls, knowledge, communication, communication_log,
     corrective_actions, document_revisions, documents, improvements, management_reviews,
@@ -87,6 +88,11 @@ class Module:
     fields: tuple[FieldDef, ...]
     filters: tuple[FieldDef, ...] = ()
     extras: Callable[[Any], dict[str, Any]] | None = None
+    #: A read-only module is never written through the tools: ``qms_create`` and
+    #: ``qms_update`` refuse it before the service, and ``qms_modules`` reports read only.
+    read_only: bool = False
+    #: Turns a row into the record the tools return, instead of its plain columns.
+    render: Callable[[Any], dict[str, Any]] | None = None
 
 
 def _person_extras(person: Any) -> dict[str, Any]:
@@ -199,6 +205,20 @@ def _nonconformity_extras(nc: Any) -> dict[str, Any]:
 def _change_task_extras(task: Any) -> dict[str, Any]:
     change = object_session(task).get(CambioSGC, task.cambio_id)
     return {"vencida": qms_changes.is_overdue(task, change, today=local_today())}
+
+
+def _audit_entry(entry: Any) -> dict[str, Any]:
+    """An audit entry as the screen shows it: keys redacted again, never the raw snapshots."""
+    moment = entry.occurred_at
+    if moment.tzinfo is None:  # stored in UTC; some drivers return it naive
+        moment = moment.replace(tzinfo=timezone.utc)
+    return {
+        "id": entry.id, "occurred_at": moment.isoformat(),
+        "actor_user_id": entry.actor_user_id, "actor_label": entry.actor_label,
+        "channel": entry.channel, "entity_type": entry.entity_type, "entity_id": entry.entity_id,
+        "action": entry.action,
+        "changes": [change._asdict() for change in audit_log.changes(entry)],
+    }
 
 
 class _ScopeVersions:
@@ -947,6 +967,16 @@ _MODULES = (
             "vigente: in force; sin_publicar: in use with no revision in force; "
             "de_baja: withdrawn.")),
     ), extras=_document_extras),
+    # The audit log is read only through MCP: it lists and gets through the screen's
+    # service, which owns the filters, the token-row rule and the display-time scrub.
+    Module("registro_auditoria", "Audit log", Resource.AUDIT_LOG, audit_log, (), (
+        _f("entity_type", note="Register (table name) the entry belongs to."),
+        _f("entity_id", "integer"),
+        _f("actor_user_id", "integer", note="User who made the change."),
+        _f("action", "enum", allowed=("create", "update", "delete")),
+        _f("date_from", "date", note="First day, inclusive (UTC)."),
+        _f("date_to", "date", note="Last day, inclusive (UTC)."),
+    ), read_only=True, render=_audit_entry),
     Module("capacitaciones", "Training", Resource.TRAINING, training, (
         _f("tema", required=True), _f("fecha", "date", True),
         _legacy_name("personal", "persona_id"),

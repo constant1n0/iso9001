@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from ..services import audit, crud
 from ..services.actor import Actor
-from ..services.errors import ValidationError
+from ..services.errors import PermissionDenied, ValidationError
 from .registry import MODULES, FieldDef, Module
 
 
@@ -29,6 +29,8 @@ def serialise(row: Any, module: Module | None = None) -> dict[str, Any]:
     A module's ``extras`` (values that are not columns, such as ``rol_ids``)
     are added after the columns.
     """
+    if module is not None and module.render is not None:
+        return audit.json_safe(module.render(row))
     record = audit.snapshot(row)
     record["id"] = sa_inspect(row).mapper.primary_key_from_instance(row)[0]
     if module is not None and module.extras is not None:
@@ -102,11 +104,18 @@ def _clean_data(module: Module, data: dict[str, Any]) -> dict[str, Any]:
     return clean
 
 
+def _require_writable(module: Module) -> None:
+    if module.read_only:
+        raise PermissionDenied(f"El módulo «{module.slug}» es de solo lectura.")
+
+
 def create_record(session: Session, actor: Actor, module: Module, data: dict[str, Any]) -> dict[str, Any]:
+    _require_writable(module)
     return serialise(module.service.create(session, actor, _clean_data(module, data)), module)
 
 
 def update_record(session: Session, actor: Actor, module: Module, record_id: int,
                   data: dict[str, Any]) -> dict[str, Any]:
+    _require_writable(module)
     record = module.service.update(session, actor, record_id, _clean_data(module, data))
     return serialise(record, module)

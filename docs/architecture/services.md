@@ -70,7 +70,7 @@ bounded: the page is clamped to `1..crud.MAX_PAGE` and the size to
 | `training_resources.py`, `audit_indicators.py` | Legacy registers on `crud`, with web screens and JSON endpoints |
 | `users.py` | User accounts: administration and self-service (see below) |
 | `api_tokens.py` | Bearer tokens for non-browser adapters (see below) |
-| `audit_log.py` | Read-only view of the append-only audit log for the web screen: filters on indexed columns, `api_tokens` rows hidden from viewers who may not read `API_TOKENS`, and sensitive keys dropped again for display (`audit.is_sensitive`). No MCP module |
+| `audit_log.py` | Read-only view of the append-only audit log for the web screen: filters on indexed columns, `api_tokens` rows hidden from viewers who may not read `API_TOKENS`, and sensitive keys dropped again for display (`audit.is_sensitive`). Also the service of the read-only MCP module `registro_auditoria`, which renders each entry through `changes` (never the raw snapshots) |
 | `policy.py`, `actor.py`, `errors.py`, `audit.py`, `attribution.py`, `fields.py` | The shared kernel |
 
 ## Actor and channels
@@ -104,7 +104,7 @@ then the scopes, then the role.
 | External providers and their evaluations (`EXTERNAL_PROVIDERS`) | all roles | ADMIN, AUDITOR (approve, condition and block: ADMIN, never `mcp`) | ADMIN |
 | Context issues and QMS scope (`ORGANIZATION_CONTEXT`) | all roles | ADMIN, AUDITOR (approve the scope: ADMIN, never `mcp`) | context issues: ADMIN; scope drafts: ADMIN, AUDITOR as an update, never `mcp`; approved scope versions: nobody |
 | Changes to the QMS and their tasks (`QMS_CHANGES`) | all roles | ADMIN, AUDITOR (approve and cancel: ADMIN; implement and review the effectiveness: ADMIN, AUDITOR; none on `mcp`) | ADMIN (a proposed change, with its tasks; tasks of an open change) |
-| Users (web screens; no MCP module); audit log (read-only web screen; no MCP module) | ADMIN, AUDITOR | ADMIN | nobody |
+| Users (web screens; no MCP module); audit log (read-only web screen and read-only MCP module `registro_auditoria`) | ADMIN, AUDITOR | ADMIN | nobody |
 | API tokens (list, issue, revoke) | ADMIN | ADMIN | nobody |
 
 Roles are `ADMINISTRADOR`, `AUDITOR` and `OPERATIVO`. Hard deletes leave an

@@ -26,7 +26,7 @@
 {% else %}
 {% set shown = 'after' if entry.action == 'create' else 'before' %}
 <thead><tr><th scope="col">Campo</th><th scope="col">{{ 'Valores registrados' if entry.action == 'create' else 'Valores eliminados' }}</th></tr></thead>
-<tbody>{% for c in changes %}{% set v = c[shown] %}<tr><th scope="row">{{ c.key }}</th><td>{% if '\n' in v %}<pre>{{ v }}</pre>{% else %}{{ v }}{% endif %}</td></tr>{% endfor %}</tbody>
+<tbody>{% for c in changes %}{% set v = c[shown] %}<tr><th scope="row">{{ c.key }}</th><td>{% if v is none %}<em>sin valor</em>{% elif '\n' in v %}<pre>{{ v }}</pre>{% else %}{{ v }}{% endif %}</td></tr>{% endfor %}</tbody>
 {% endif %}
 </table></div>
 {% else %}{{ empty_state('Esta entrada no guarda valores.') }}{% endif %}
