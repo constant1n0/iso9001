@@ -1082,6 +1082,69 @@ class ProgramaAuditoria(RecordMetadataMixin, db.Model):
         return f'<ProgramaAuditoria {self.anio}>'
 
 
+class FrecuenciaAuditoria(enum.Enum):
+    """How often a process is audited (ISO 9001 clause 9.2.2 a; decision D6 of ``quality-hardening``)."""
+
+    mensual = 'Mensual'
+    trimestral = 'Trimestral'
+    semestral = 'Semestral'
+    anual = 'Anual'
+    bienal = 'Bienal'
+
+
+class MetodoAuditoria(enum.Enum):
+    """How a process is audited (ISO 9001 clause 9.2.2 a; decision D6 of ``quality-hardening``)."""
+
+    presencial = 'En el lugar'
+    remota = 'A distancia'
+    documental = 'Revisión documental'
+    mixta = 'Mixta'
+
+
+class ConclusionAuditoria(enum.Enum):
+    """The conclusion of an audit report (ISO 9001 clause 9.2.2 e; decision D5 of ``quality-hardening``)."""
+
+    conforme = 'Conforme'
+    con_observaciones = 'Conforme con observaciones'
+    no_conforme = 'No conforme'
+
+
+class ProgramaProceso(RecordMetadataMixin, db.Model):
+    """A process an audit programme covers, with its frequency, method and importance (9.2.2 a).
+
+    One line per programme and process (``uq_programa_procesos_pair``). ``importancia``
+    says why the process matters: the results of earlier audits or its risks. Both keys
+    are ``ON DELETE RESTRICT``: a programme's lines go before it
+    (``services.audit_programmes``) and a process a line cites cannot be deleted.
+    """
+
+    __tablename__ = 'programa_procesos'
+    __table_args__ = (
+        db.UniqueConstraint('programa_id', 'proceso_id', name='uq_programa_procesos_pair'),
+        db.CheckConstraint('length(trim(importancia)) > 0', name='ck_programa_procesos_importancia'),
+        db.ForeignKeyConstraint(
+            ['programa_id'], ['programas_auditoria.id'],
+            name='fk_programa_procesos_programa_id_programas_auditoria', ondelete='RESTRICT',
+        ),
+        db.ForeignKeyConstraint(
+            ['proceso_id'], ['procesos_operacion.id_proceso'],
+            name='fk_programa_procesos_proceso_id_procesos_operacion', ondelete='RESTRICT',
+        ),
+        db.Index('ix_programa_procesos_proceso_id', 'proceso_id'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    programa_id = db.Column(db.Integer, nullable=False)
+    proceso_id = db.Column(db.Integer, nullable=False)
+    frecuencia = db.Column(text_enum(FrecuenciaAuditoria, 'ck_programa_procesos_frecuencia'),
+                           nullable=False)
+    metodo = db.Column(text_enum(MetodoAuditoria, 'ck_programa_procesos_metodo'), nullable=False)
+    importancia = db.Column(db.String(1000), nullable=False)
+
+    def __repr__(self):
+        return f'<ProgramaProceso {self.programa_id} {self.proceso_id}>'
+
+
 # The audit team (decision AP2); a plain table, not audited itself: team
 # changes are recorded on the audit's own rows (``equipo_ids``).
 auditoria_equipo = db.Table(
@@ -1098,6 +1161,26 @@ auditoria_equipo = db.Table(
         name='fk_auditoria_equipo_persona_id_personas', ondelete='RESTRICT',
     ),
     db.Index('ix_auditoria_equipo_persona_id', 'persona_id'),
+)
+
+
+# The processes an audit cites (decision D6): a plain table like ``nc_riesgos``, its changes
+# recorded on the audit's own rows (``proceso_ids``). Both keys are ``ON DELETE RESTRICT``:
+# a cited process cannot be deleted, and a deleted audit's citations go before it.
+auditoria_procesos = db.Table(
+    'auditoria_procesos',
+    db.Column('auditoria_id', db.Integer, nullable=False),
+    db.Column('proceso_id', db.Integer, nullable=False),
+    db.PrimaryKeyConstraint('auditoria_id', 'proceso_id', name='pk_auditoria_procesos'),
+    db.ForeignKeyConstraint(
+        ['auditoria_id'], ['auditorias.id'],
+        name='fk_auditoria_procesos_auditoria_id_auditorias', ondelete='RESTRICT',
+    ),
+    db.ForeignKeyConstraint(
+        ['proceso_id'], ['procesos_operacion.id_proceso'],
+        name='fk_auditoria_procesos_proceso_id_procesos_operacion', ondelete='RESTRICT',
+    ),
+    db.Index('ix_auditoria_procesos_proceso_id', 'proceso_id'),
 )
 
 
@@ -1130,6 +1213,11 @@ class Auditoria(RecordMetadataMixin, db.Model):
     alcance = db.Column(db.Text)
     criterios = db.Column(db.Text)  # e.g. "ISO 9001:2026, procedimientos internos"
     responsable_area_id = person_link('auditorias', 'responsable_area_id')
+    # The report (9.2.2 e, decision D5): required when the audit is completed, but never
+    # backfilled, so an audit completed before it stays valid without them.
+    conclusion = db.Column(text_enum(ConclusionAuditoria, 'ck_auditorias_conclusion'))
+    fecha_informe = db.Column(db.Date)
+    informado_a_id = person_link('auditorias', 'informado_a_id')
 
     # One-way on purpose, like ``Person.roles``: a back-reference would mark
     # people as changed (and unaudited) whenever a team changes.
@@ -1144,6 +1232,19 @@ class Auditoria(RecordMetadataMixin, db.Model):
     def equipo_ids(self) -> list[int]:
         """Ids of the team members, ascending."""
         return sorted(person.id for person in self.equipo)
+
+    # The processes it audits (D6); one-way like ``equipo``.
+    procesos = db.relationship(
+        'ProcesoOperacion',
+        secondary=auditoria_procesos,
+        order_by='ProcesoOperacion.id_proceso',
+        lazy='selectin',
+    )
+
+    @property
+    def proceso_ids(self) -> list[int]:
+        """Ids of the processes it cites, ascending."""
+        return sorted(process.id_proceso for process in self.procesos)
 
     def __repr__(self):
         return f'<Auditoria {self.area_auditada}>'

@@ -138,7 +138,7 @@ class ScreensBase(unittest.TestCase):
         with self.app.app_context():
             found = audits.create(db.session, SYSTEM, {
                 "area_auditada": "Compras", "fecha": date(2026, 10, 1), "auditor": "Luis",
-                "resultado": "Correcta"} | values)
+                "resultado": "Correcta"} | values, today=date(2026, 12, 31))
             db.session.commit()
             return found.id
 
@@ -553,8 +553,12 @@ class PdfTestCase(ScreensBase):
             "Responsable del área": "Ana Pérez",
             "Auditor jefe": "Luis · Persona: Luis Gil",
             "Equipo auditor": "Eva Ruiz, Inés Mora",
+            "Procesos auditados": "—",
             "Fecha": "01/10/2026",
             "Estado": "En Proceso",
+            "Conclusión del informe": "—",  # no report yet (9.2.2 e)
+            "Fecha del informe": "—",
+            "Informado a": "—",
         }, self.pdf_fields(html))
         for text in ("Proceso de compras", "ISO 9001:2026", "Correcta", "Revisar el registro",
                      "Acción correctiva (texto heredado)"):
@@ -580,7 +584,9 @@ class PdfTestCase(ScreensBase):
     def test_the_programme_pdf_holds_its_approval_and_its_audits_by_date(self) -> None:
         pid = self.programme(2026, approved=True)  # approved by Luis on 15/01/2026
         later = self.audit(programa_id=pid, area_auditada="Ventas", fecha=date(2026, 11, 3),
-                           auditor="", auditor_id=self.eva, estado="COMPLETADA")
+                           auditor="", auditor_id=self.eva, estado="COMPLETADA",
+                           conclusion="conforme", fecha_informe=date(2026, 11, 4),
+                           informado_a_id=self.ana)
         earlier = self.audit(programa_id=pid, area_auditada="Almacén", fecha=date(2026, 3, 2))
         for tipo in ("nc_menor", "observacion", "observacion"):
             self.finding(later, tipo=tipo)

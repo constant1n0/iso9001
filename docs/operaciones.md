@@ -809,6 +809,7 @@ TEST_POSTGRES_URI=postgresql://postgres:<password>@127.0.0.1:55432/postgres \
 ```
 
 Los nombres de las comprobaciones, `Python 3.11 tests` y `Python 3.14 tests`,
-son estables. Solo bloquean las fusiones si un responsable del mantenimiento
-las configura como obligatorias en las reglas del repositorio o en la
-protección de ramas.
+son estables. La protección de la rama `main` exige las dos en verde, con la
+rama al día, antes de fusionar una PR (configurado el 24 de diciembre de 2026).
+Si se renombra un trabajo, hay que actualizar también esa protección, o las
+PR quedarán esperando una comprobación que ya no existe.

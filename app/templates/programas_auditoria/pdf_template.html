@@ -38,6 +38,22 @@
 {{ section('Objetivos', programa.objetivos) }}
 {{ section('Alcance', programa.alcance) }}
 <div class="section">
+    <h2>Procesos planificados</h2>
+    {% if not lineas %}<p class="muted">Este programa todavía no planifica ningún proceso.</p>{% endif %}
+</div>
+{% if lineas %}
+<table class="auditorias">
+    <thead>
+        <tr><th>Proceso</th><th>Frecuencia</th><th>Método</th><th>Importancia</th><th>Auditorías que lo citan</th></tr>
+    </thead>
+    <tbody>
+        {% for cobertura in lineas %}
+        <tr><td>{{ cobertura.proceso.proceso }}</td><td>{{ cobertura.linea.frecuencia.value }}</td><td>{{ cobertura.linea.metodo.value }}</td><td>{{ cobertura.linea.importancia }}</td><td>{% if cobertura.auditorias %}{% for auditoria in cobertura.auditorias %}n.º {{ auditoria.id }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}Sin auditar{% endif %}</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+<div class="section">
     <h2>Auditorías del programa</h2>
     {% if not auditorias %}<p class="muted">Este programa todavía no tiene auditorías.</p>{% endif %}
 </div>

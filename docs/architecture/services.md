@@ -187,6 +187,18 @@ adapter exposes neither `verify` nor the state functions: they are web-only.
 
 ## Audit programmes and findings
 
+- `audits.create` and `audits.update` take `today=` and require the report
+  (conclusion, report date, person informed) to complete an audit, except for
+  audits completed before the report existed; `proceso_ids` writes
+  `auditoria_procesos`.
+- `audit_programmes` keeps the planned processes (`ProgramaProceso`, unique per
+  programme): `add_line`, `update_line`, `remove_line`, `lines_of`, the
+  `lineas` replace-set field for MCP and `coverage` (cancelled audits excluded);
+  `delete` removes the lines first.
+- `process_operations.cited_by` also returns `auditorias` and
+  `lineas_programa` (`None` without the audits grant); `delete` refuses
+  `CITED_BY_AUDITS` and `CITED_BY_PROGRAMMES`.
+
 Decisions AP1-AP7 of `audit-programme` (ISO 9001 clause 9.2). Programmes,
 audits and findings share the `AUDITS` resource.
 

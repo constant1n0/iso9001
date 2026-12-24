@@ -29,7 +29,9 @@ pair is stored once in ``proceso_relaciones``, lower id first, and
 of its own, so the create and update rows of a process carry ``relacionados``
 next to the columns. ``list_`` and ``list_page`` filter by ``tipo`` and
 ``responsable_id``; ``cited_by`` gathers the quality objectives, risks,
-opportunities and nonconformities citing a process (PR2 and clause 8.7), and ``counts`` how many of them and of
+opportunities and nonconformities citing a process (PR2 and clause 8.7) and, for readers of
+audits, the audits that cite it and the audit-programme lines that cover it (9.2.2, D6), and
+``counts`` how many of them and of
 related processes each process has, for the list. Writes flush and never
 commit, and an update that changes nothing writes nothing.
 
@@ -39,7 +41,8 @@ A process that quality objectives cite cannot be deleted (``Conflict`` with
 nor one linked to external providers (``LINKED_TO_PROVIDERS``), nor one that
 changes to the QMS affect (``LINKED_TO_CHANGES``, CP1 of ``change-planning``):
 nor one cited by nonconformities (``CITED_BY_NONCONFORMITIES``, 8.7), nor one
-with environment conditions (``CITED_BY_ENVIRONMENT``, 7.1.4).
+with environment conditions (``CITED_BY_ENVIRONMENT``, 7.1.4), nor one cited by audits
+(``CITED_BY_AUDITS``) or planned in an audit programme (``CITED_BY_PROGRAMMES``).
 ``delete`` checks these citations, and the ``ON DELETE RESTRICT`` foreign keys, which
 SQLite only enforces on request, refuse a citation, relation or link added
 after the check. Any other conflict keeps its own message.
@@ -58,15 +61,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import (
-    CondicionAmbiente, ControlOperacional, NoConformidad, ObjetivoCalidad, Oportunidad,
-    ProcesoOperacion, Riesgo, TipoProceso, cambio_procesos,
-    proceso_relaciones, proveedor_procesos,
+    Auditoria, CondicionAmbiente, ControlOperacional, NoConformidad, ObjetivoCalidad,
+    Oportunidad, ProcesoOperacion, ProgramaAuditoria, ProgramaProceso, Riesgo, TipoProceso,
+    auditoria_procesos, cambio_procesos, proceso_relaciones, proveedor_procesos,
 )
 from . import audit, crud, fields, nonconformities, people, policy, quality_objectives, risks
 from .actor import Actor
 from .attribution import stamp_created, stamp_updated
 from .errors import Conflict, NotFound, ValidationError
-from .policy import Action, Resource
+from .policy import Action, Resource, can
 
 PROCESO_MAX = 100  # mirrors ProcesoOperacion.proceso
 RELATED = "relacionados"
@@ -131,6 +134,13 @@ CITED_BY_NONCONFORMITIES = (
     "No se puede eliminar un proceso al que se refieren no conformidades; "
     "quítalo antes de esos registros."
 )
+CITED_BY_AUDITS = (
+    "No se puede eliminar un proceso al que se refieren auditorías; quítalo antes de esas auditorías."
+)
+CITED_BY_PROGRAMMES = (
+    "No se puede eliminar un proceso incluido en un programa de auditoría; "
+    "quítalo antes de esos programas."
+)
 
 get = partial(crud.get, SPEC)
 
@@ -143,6 +153,9 @@ class Citations:
     riesgos: list[Riesgo]
     oportunidades: list[Oportunidad]
     no_conformidades: list[NoConformidad]
+    # ``None`` when the reader may not read audits: the citations are unknown, not absent.
+    auditorias: list[Auditoria] | None = None
+    lineas_programa: list[tuple[ProgramaProceso, ProgramaAuditoria]] | None = None
 
 
 def _conditions(tipo: TipoProceso | str | None = None,
@@ -200,11 +213,25 @@ def cited_by(session: Session, actor: Actor, process_id: int) -> Citations:
     """The quality objectives, risks, opportunities and nonconformities citing a process.
 
     ``NotFound`` for an unknown process; needs the read grant of processes,
-    quality objectives, risks and opportunities, and nonconformities.
+    quality objectives, risks and opportunities, and nonconformities. The audits and the
+    audit-programme lines that cite it (the latter with their programme, newest year first)
+    are read only with the grant of audits, and are ``None`` without it.
     """
     found = get(session, actor, process_id)
     own = found.id_proceso
+    readable = can(actor, Action.READ, Resource.AUDITS)
     return Citations(
+        auditorias=list(session.scalars(
+            select(Auditoria).where(Auditoria.procesos.any(
+                ProcesoOperacion.id_proceso == own)).order_by(Auditoria.fecha.desc(), Auditoria.id.desc())
+        )) if readable else None,
+        lineas_programa=[(line, programme) for line, programme in session.execute(
+            select(ProgramaProceso, ProgramaAuditoria)
+            .join(ProgramaAuditoria, ProgramaAuditoria.id == ProgramaProceso.programa_id)
+            .where(ProgramaProceso.proceso_id == own)
+            .order_by(ProgramaAuditoria.anio.desc(), ProgramaProceso.id))
+        ] if readable else None,
+
         objetivos=crud.list_(quality_objectives.OBJECTIVE_SPEC, session, actor,
                              [ObjetivoCalidad.proceso_id == own]),
         riesgos=crud.list_(risks.RISK_SPEC, session, actor, [Riesgo.proceso_id == own]),
@@ -323,6 +350,10 @@ def delete(session: Session, actor: Actor, record_id: int) -> None:
         raise Conflict(LINKED_TO_CHANGES)
     if _cited_by_nonconformities(session, found.id_proceso):
         raise Conflict(CITED_BY_NONCONFORMITIES)
+    if session.scalar(select(exists().where(auditoria_procesos.c.proceso_id == found.id_proceso))):
+        raise Conflict(CITED_BY_AUDITS)
+    if session.scalar(select(exists().where(ProgramaProceso.proceso_id == found.id_proceso))):
+        raise Conflict(CITED_BY_PROGRAMMES)
     if session.scalar(select(exists().where(CondicionAmbiente.proceso_id == found.id_proceso))):
         raise Conflict(CITED_BY_ENVIRONMENT)
     if session.scalar(select(exists().where(ControlOperacional.proceso_id == found.id_proceso))):
@@ -459,6 +490,10 @@ _CITED_BY = {OBJECTIVES_FK: CITED_BY_OBJECTIVES, **dict.fromkeys(RISKS_FKS, CITE
              **dict.fromkeys(RELATIONS_FKS, HAS_RELATIONS), PROVIDERS_FK: LINKED_TO_PROVIDERS,
              CHANGES_FK: LINKED_TO_CHANGES, NONCONFORMITIES_FK: CITED_BY_NONCONFORMITIES,
              _foreign_key(CondicionAmbiente): CITED_BY_ENVIRONMENT,
+             _foreign_key(ProgramaProceso): CITED_BY_PROGRAMMES,
+             **dict.fromkeys((fk.constraint.name for fk in auditoria_procesos.foreign_keys
+                              if fk.column.table is ProcesoOperacion.__table__),
+                             CITED_BY_AUDITS),
              _foreign_key(ControlOperacional): CITED_BY_CONTROLS}
 
 

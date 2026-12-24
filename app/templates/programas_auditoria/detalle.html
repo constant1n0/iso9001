@@ -55,6 +55,59 @@
     </article>
 </section>
 
+<section aria-labelledby="procesos">
+    <div class="section-header">
+        <h2 id="procesos">Procesos planificados</h2>
+        {% if can('update', 'audits') %}
+        <a class="btn btn--primary btn--sm" href="{{ url_for('programa_auditoria.nueva_linea', id=programa.id) }}">+ Añadir proceso</a>
+        {% endif %}
+    </div>
+    {% if lineas %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Proceso</th>
+                    <th scope="col">Frecuencia</th>
+                    <th scope="col">Método</th>
+                    <th scope="col">Importancia</th>
+                    <th scope="col">Auditorías que lo citan</th>
+                    <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for cobertura in lineas %}
+                <tr>
+                    <td><a href="{{ url_for('proceso.show_process', process_id=cobertura.proceso.id_proceso) }}">{{ cobertura.proceso.proceso }}</a></td>
+                    <td>{{ cobertura.linea.frecuencia.value }}</td>
+                    <td>{{ cobertura.linea.metodo.value }}</td>
+                    <td>{{ cobertura.linea.importancia }}</td>
+                    <td>
+                        {% if cobertura.auditorias %}
+                        <span class="badge badge--ok">{{ cobertura.auditorias | length }}</span>
+                        {% for auditoria in cobertura.auditorias %}<a href="{{ url_for('auditoria.ver_auditoria', id=auditoria.id) }}">Auditoría n.º {{ auditoria.id }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+                        {% else %}
+                        <span class="badge badge--warn">Sin auditar</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="table__actions">
+                            {% if can('update', 'audits') %}
+                            <a class="btn btn--sm" href="{{ url_for('programa_auditoria.editar_linea', id=programa.id, linea_id=cobertura.linea.id) }}">Editar</a>
+                            {{ delete_form(url_for('programa_auditoria.eliminar_linea', id=programa.id, linea_id=cobertura.linea.id), '¿Quitar el proceso «' ~ cobertura.proceso.proceso ~ '» del programa?') }}
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        {{ empty_state('Este programa todavía no planifica ningún proceso.') }}
+    {% endif %}
+</section>
+
 <section aria-labelledby="auditorias">
     <div class="section-header">
         <h2 id="auditorias">Auditorías del programa</h2>

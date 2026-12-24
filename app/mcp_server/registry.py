@@ -19,7 +19,7 @@ from .context import current_actor
 from ..audit_notifications import local_today
 from ..models import (
     CATEGORIAS_POR_TIPO, CambioSGC, CanalContacto, CategoriaCuestion, CompetenceEvaluation, CompetenceType,
-    EstadoReclamacion, TipoConfirmacion, TipoEncuesta, IndicadorSatisfaccion, SentidoMetaSatisfaccion,
+    ConclusionAuditoria, EstadoReclamacion, TipoConfirmacion, TipoEncuesta, IndicadorSatisfaccion, SentidoMetaSatisfaccion,
     DecisionOportunidad, DocumentCategory, EfectoCuestion, EficaciaAccion, EstadoAccionCorrectiva,
     EstadoAccionRevision, EstadoAccionRiesgo, EstadoAlcance, EstadoAuditoriaEnum, EstadoCambio,
     EstadoCuestion, EstadoMejora, OrigenMejora, EstadoNoConformidad, EstadoObjetivo, EstadoOportunidad,
@@ -108,7 +108,15 @@ def _process_extras(process: Any) -> dict[str, Any]:
 
 
 def _audit_extras(found: Any) -> dict[str, Any]:
-    return {"equipo_ids": found.equipo_ids}
+    return {"equipo_ids": found.equipo_ids, "proceso_ids": found.proceso_ids}
+
+
+def _programme_extras(programme: Any) -> dict[str, Any]:
+    """The processes the programme plans, by process id, shaped as ``lineas`` is written."""
+    return {audit_programmes.LINES: {
+        str(line.proceso_id): {"frecuencia": line.frecuencia.value, "metodo": line.metodo.value,
+                               "importancia": line.importancia}
+        for line in audit_programmes.lines_of(object_session(programme), programme.id)}}
 
 
 def _action_extras(action: Any) -> dict[str, Any]:
@@ -923,7 +931,7 @@ _MODULES = (
         extras=_nonconformity_extras),
     # ``auditor_id`` is the lead auditor. No auditor (lead or team) may be the
     # audited-area owner, and the date must fall in the programme's year.
-    Module("auditorias", "Audits", Resource.AUDITS, audits, (
+    Module("auditorias", "Audits", Resource.AUDITS, _DatedWrites(audits), (
         _f("area_auditada", required=True), _f("fecha", "date", True),
         _legacy_name("auditor", "auditor_id"), _f("auditor_id", "integer"),
         _f("resultado", required=True),  # the legacy ``accion_correctiva`` is not writable
@@ -936,6 +944,17 @@ _MODULES = (
             "Person (personas) who owns the audited area; never the lead auditor or a "
             "team member.")),
         _f("equipo_ids", "integer_list", note="People (personas) in the audit team; replaces it."),
+        _f("proceso_ids", "integer_list", note=(
+            "Processes (procesos) the audit covers; optional, replaces the set, [] clears it. "
+            "A cited process cannot be deleted.")),
+        _f("conclusion", "enum", members=ConclusionAuditoria, note=(
+            "Conclusion of the report (9.2.2 e). With fecha_informe and informado_a_id it is "
+            "required to set estado COMPLETADA; an audit completed before the report existed "
+            "keeps saving without them.")),
+        _f("fecha_informe", "date", note=(
+            "Date of the report; never after today nor before the audit date.")),
+        _f("informado_a_id", "integer", note=(
+            "Person (personas) the results were reported to.")),
     ), (_f("area"), _f("auditor"), _f("estado", "enum", members=EstadoAuditoriaEnum),
         _f("fecha_inicio", "date"), _f("fecha_fin", "date"), _f("programa_id", "integer")),
         extras=_audit_extras),
@@ -946,7 +965,16 @@ _MODULES = (
     Module("programas_auditoria", "Audit programmes", Resource.AUDITS, audit_programmes, (
         _f("anio", "integer", True, note="Year of the programme (2000-2100), one per year."),
         _f("objetivos", required=True), _f("alcance", required=True),
-    ), (_f("anio", "integer"), _f("estado", "enum", members=EstadoProgramaAuditoria))),
+        _f("lineas", "object", note=(
+            "Processes the programme plans (9.2.2 a), by process id: "
+            '{"3": {"frecuencia": "anual", "metodo": "mixta", "importancia": "..."}}. '
+            "Replaces the set: a process left out is removed, one given is added or changed "
+            "(a new one needs the three keys; a listed one may give only those that change). "
+            "frecuencia: mensual, trimestral, semestral, anual or bienal; metodo: presencial, "
+            "remota, documental or mixta; importancia: why it matters, up to 1000 characters. "
+            "Also editable once approved; {} clears it.")),
+    ), (_f("anio", "integer"), _f("estado", "enum", members=EstadoProgramaAuditoria)),
+        extras=_programme_extras),
     # Shares the ``AUDITS`` grant (AP7). A non-conformity finding (``nc_mayor``,
     # ``nc_menor``) creates its non-conformity in the same write (AP5); records show
     # its id as ``no_conformidad_id``, which no tool writes. ``tipo`` shows the

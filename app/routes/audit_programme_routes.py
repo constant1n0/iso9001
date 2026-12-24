@@ -41,9 +41,16 @@ from flask_login import login_required
 
 from ..audit_notifications import local_today
 from ..extensions import db
-from ..forms import CHOOSE_PERSON, AprobarProgramaForm, ProgramaAuditoriaForm, person_choices
-from ..models import Auditoria, EstadoProgramaAuditoria, ProgramaAuditoria, TipoHallazgo
-from ..services import audit_findings, audit_programmes, audits, crud, people
+from ..forms import (
+    CHOOSE_PERSON, AprobarProgramaForm, LineaProgramaForm, ProgramaAuditoriaForm, person_choices,
+)
+from ..models import (
+    Auditoria, EstadoProgramaAuditoria, ProcesoOperacion, ProgramaAuditoria, ProgramaProceso,
+    TipoHallazgo,
+)
+from ..services import (
+    audit_findings, audit_programmes, audits, crud, people, process_operations,
+)
 from ..services.actor import Actor
 from ..services.errors import PermissionDenied
 from ..utils.pdf import pdf_response, render_pdf
@@ -55,6 +62,7 @@ from .people_routes import form_data, saved
 bp = Blueprint('programa_auditoria', __name__, url_prefix='/programas-auditoria')
 
 FORM_FIELDS = ('anio', 'objetivos', 'alcance')
+LINE_FIELDS = ('proceso_id', 'frecuencia', 'metodo', 'importancia')
 
 
 def may_approve() -> bool:
@@ -96,6 +104,7 @@ def _audits_context(actor: Actor, programa: ProgramaAuditoria,
             for a in auditorias
         },
         tipos=list(TipoHallazgo),
+        lineas=audit_programmes.coverage(db.session, actor, programa.id),
         personas=people.names(db.session, actor, (
             programa.aprobado_por_id, *(a.auditor_id for a in auditorias))),
     )
@@ -214,4 +223,71 @@ def eliminar_programa(id: int) -> ResponseReturnValue:
     if committed(lambda: audit_programmes.delete(db.session, current_actor(), id)):
         flash('Programa de auditoría eliminado.', 'success')
         return redirect(url_for('programa_auditoria.listar_programas'))
+    return _programme_page(id)
+
+
+# -- the processes a programme plans (9.2.2 a) ----------------------------------------
+
+
+def _render_line_form(form: LineaProgramaForm, programa: ProgramaAuditoria,
+                      linea: ProgramaProceso | None = None) -> str:
+    """The line form page; ``linea`` is the line being edited (its process is fixed)."""
+    return render_template('programas_auditoria/linea_form.html', form=form, programa=programa,
+                           linea=linea, proceso=(db.session.get(
+                               ProcesoOperacion, linea.proceso_id) if linea else None))
+
+
+def _unplanned(actor: Actor, programme_id: int) -> list:
+    """The processes the programme does not plan yet, by name."""
+    planned = {line.proceso_id for line in audit_programmes.lines_of(db.session, programme_id)}
+    return [(p.id_proceso, p.proceso) for p in sorted(
+        process_operations.list_(db.session, actor),
+        key=lambda process: (process.proceso.casefold(), process.id_proceso))
+        if p.id_proceso not in planned]
+
+
+@bp.route('/<int:id>/procesos/nuevo', methods=['GET', 'POST'])
+@login_required
+@require_permission('update', 'audits')
+def nueva_linea(id: int) -> ResponseReturnValue:
+    """Add a process to the programme with its frequency, method and importance."""
+    actor = current_actor()
+    programa = audit_programmes.get(db.session, actor, id)
+    form = LineaProgramaForm()
+    form.proceso_id.choices = _unplanned(actor, id)
+    if form.validate_on_submit() and saved(lambda: audit_programmes.add_line(
+        db.session, actor, id, form_data(form, LINE_FIELDS)
+    )):
+        flash('Proceso añadido al programa.', 'success')
+        return _programme_page(id)
+    return _render_line_form(form, programa)
+
+
+@bp.route('/<int:id>/procesos/<int:linea_id>/editar', methods=['GET', 'POST'])
+@login_required
+@require_permission('update', 'audits')
+def editar_linea(id: int, linea_id: int) -> ResponseReturnValue:
+    """Change a line's frequency, method or importance; its process stays."""
+    actor = current_actor()
+    programa = audit_programmes.get(db.session, actor, id)
+    linea = audit_programmes.get_line(db.session, actor, id, linea_id)
+    form = LineaProgramaForm(obj=linea)
+    del form.proceso_id
+    if form.validate_on_submit() and saved(lambda: audit_programmes.update_line(
+        db.session, actor, id, linea_id, form_data(form, LINE_FIELDS[1:])
+    )):
+        flash('Proceso del programa actualizado.', 'success')
+        return _programme_page(id)
+    return _render_line_form(form, programa, linea)
+
+
+@bp.route('/<int:id>/procesos/<int:linea_id>/eliminar', methods=['POST'])
+@login_required
+@require_permission('update', 'audits')
+def eliminar_linea(id: int, linea_id: int) -> ResponseReturnValue:
+    """Remove a process from the programme."""
+    if committed(lambda: audit_programmes.remove_line(
+        db.session, current_actor(), id, linea_id
+    )):
+        flash('Proceso quitado del programa.', 'success')
     return _programme_page(id)

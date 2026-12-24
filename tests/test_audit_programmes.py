@@ -593,7 +593,8 @@ class McpTestCase(McpDbCase):
         self.assertTrue(hidden.is_error)
         modules = (await self.call(mcp_actor(ADMIN), "qms_modules")).structured_content
         described = {m["slug"]: m for m in modules["modules"]}["programas_auditoria"]
-        self.assertEqual({"anio", "objetivos", "alcance"}, {f["name"] for f in described["fields"]})
+        self.assertEqual({"anio", "objetivos", "alcance", "lineas"},
+                         {f["name"] for f in described["fields"]})
         self.assertEqual({"anio", "estado"}, {f["name"] for f in described["filters"]})
 
     async def test_programmes_update_and_get_through_mcp(self) -> None:

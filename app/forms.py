@@ -32,6 +32,7 @@ from .models import (
     KnowledgeType, CommunicationChannel, CommunicationScope,
     TipoInfraestructura, TipoMantenimiento, ResultadoMantenimiento, FactorAmbiente,
     CustomerOrderKind, RequirementCheck, OrderReviewResult,
+    ConclusionAuditoria, FrecuenciaAuditoria, MetodoAuditoria,
     DesignInputType, DesignOutputType, DesignControlKind, DesignControlResult, ProductionKind,
     ProductionControlKind, PreservationAspect, ProductionResult, PropertyIncidentKind, PostDeliveryKind,
 )
@@ -486,29 +487,6 @@ def programme_choices(programmes):
     return [NO_PROGRAMME, *((p.id, f'Programa {p.anio} ({p.estado.value})') for p in programmes)]
 
 
-# Planning fields (``audit-programme``, AP2): the routes fill the programme,
-# people and team choices; the service checks independence and the year.
-class AuditoriaForm(BaseForm):
-    area_auditada = StringField('Área Auditada', validators=[DataRequired(), Length(max=50)])
-    fecha = DateField('Fecha', validators=[DataRequired()])
-    programa_id = SelectField('Programa de auditoría', coerce=optional_id, choices=[NO_PROGRAMME])
-    auditor = StringField('Auditor', validators=[Length(max=50)])
-    auditor_id = person_field('Auditor (persona)')
-    equipo_ids = SelectMultipleField('Equipo auditor', coerce=int, choices=[])
-    responsable_area_id = person_field('Responsable del área auditada')
-    objetivos = TextAreaField('Objetivos de la auditoría')
-    alcance = TextAreaField('Alcance')
-    criterios = TextAreaField('Criterios de auditoría')
-    resultado = TextAreaField('Resultado', validators=[DataRequired()])
-    estado = SelectField(
-        'Estado',
-        choices=[(e.name, e.value) for e in EstadoAuditoriaEnum],
-        validators=[DataRequired()]
-    )
-    submit = SubmitField('Guardar')
-
-
-# Formulario para registrar No Conformidades
 def member_name(value):
     """Select value from a stored enum member (its name), a posted name or nothing (``''``)."""
     if isinstance(value, enum.Enum):
@@ -532,6 +510,35 @@ def optional_enum_field(label, enum_cls, empty_label):
                              choices=[('', empty_label), *((m.name, m.value) for m in enum_cls)])
 
 
+# Planning fields (``audit-programme``, AP2): the routes fill the programme,
+# people and team choices; the service checks independence and the year.
+class AuditoriaForm(BaseForm):
+    area_auditada = StringField('Área Auditada', validators=[DataRequired(), Length(max=50)])
+    fecha = DateField('Fecha', validators=[DataRequired()])
+    programa_id = SelectField('Programa de auditoría', coerce=optional_id, choices=[NO_PROGRAMME])
+    auditor = StringField('Auditor', validators=[Length(max=50)])
+    auditor_id = person_field('Auditor (persona)')
+    equipo_ids = SelectMultipleField('Equipo auditor', coerce=int, choices=[])
+    proceso_ids = SelectMultipleField('Procesos auditados', coerce=int, choices=[])
+    responsable_area_id = person_field('Responsable del área auditada')
+    objetivos = TextAreaField('Objetivos de la auditoría')
+    alcance = TextAreaField('Alcance')
+    criterios = TextAreaField('Criterios de auditoría')
+    resultado = TextAreaField('Resultado', validators=[DataRequired()])
+    # The report (9.2.2 e): all three are needed to complete the audit; the service says so.
+    conclusion = optional_enum_field('Conclusión del informe', ConclusionAuditoria,
+                                     '— Sin conclusión —')
+    fecha_informe = DateField('Fecha del informe', validators=[Optional()])
+    informado_a_id = person_field('Informado a')
+    estado = SelectField(
+        'Estado',
+        choices=[(e.name, e.value) for e in EstadoAuditoriaEnum],
+        validators=[DataRequired()]
+    )
+    submit = SubmitField('Guardar')
+
+
+# Formulario para registrar No Conformidades
 def number_text(value):
     """A decimal as Spanish text without trailing zeros (``Decimal('88.5000')`` is ``88,5``)."""
     if value is None:
@@ -894,6 +901,20 @@ class ProgramaAuditoriaForm(BaseForm):
     anio = IntegerField('Año', validators=[DataRequired(), NumberRange(min=2000, max=2100)])
     objetivos = TextAreaField('Objetivos', validators=[DataRequired()])
     alcance = TextAreaField('Alcance', validators=[DataRequired()])
+
+
+class LineaProgramaForm(BaseForm):
+    """A process of an audit programme (9.2.2 a); the route fills the process picker."""
+
+    proceso_id = SelectField('Proceso', coerce=int, choices=[], validators=[DataRequired()])
+    frecuencia = SelectField('Frecuencia de auditoría', coerce=member_name,
+                             choices=[(m.name, m.value) for m in FrecuenciaAuditoria],
+                             validators=[DataRequired()])
+    metodo = SelectField('Método de auditoría', coerce=member_name,
+                         choices=[(m.name, m.value) for m in MetodoAuditoria],
+                         validators=[DataRequired()])
+    importancia = TextAreaField('Importancia del proceso (resultados anteriores o riesgos)',
+                                validators=[DataRequired(), Length(max=1000)])
 
 
 class AprobarProgramaForm(BaseForm):

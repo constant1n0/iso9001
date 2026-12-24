@@ -1615,8 +1615,19 @@ un programa por año.
   su área, su auditor jefe, su estado y sus hallazgos contados por tipo
   (hasta las primeras 100 auditorías). **+ Nueva auditoría** en esa página
   crea una auditoría ya incluida en el programa.
+- **Procesos planificados** (apartado 9.2.2 a): en la página del programa,
+  **+ Añadir proceso** pide el proceso, la **Frecuencia de auditoría**
+  (**Mensual**, **Trimestral**, **Semestral**, **Anual** o **Bienal**), el
+  **Método de auditoría** (**En el lugar**, **A distancia**, **Revisión
+  documental** o **Mixta**) y la **Importancia del proceso** (por qué importa:
+  resultados de auditorías anteriores o riesgos; hasta 1000 caracteres). Cada
+  proceso aparece una sola vez y se puede editar o quitar también en un
+  programa aprobado. Junto a cada proceso se listan las auditorías del
+  programa que lo citan, sin contar las canceladas, y **Sin auditar** si no
+  hay ninguna. El PDF del programa repite esa tabla.
 - No se puede eliminar un programa que tiene auditorías: **No se puede
-  eliminar un programa que tiene auditorías; quítalas antes.**
+  eliminar un programa que tiene auditorías; quítalas antes.** Al eliminar un
+  programa sin auditorías se eliminan también sus procesos planificados.
 - **PDF** genera el programa: año, estado, quien lo aprobó y fecha de
   aprobación, objetivos y alcance, y todas las auditorías por fecha con su
   área, su auditor jefe, su estado y sus hallazgos por tipo.
@@ -1640,8 +1651,21 @@ página.
   **Criterios de auditoría** (por ejemplo, *ISO 9001:2026, procedimientos
   internos*). Las auditorías anteriores se quedan sin objetivos; muestran
   **—** hasta que se rellenen;
-- **Resultado** (obligatorio);
+- **Resultado** (obligatorio): el resumen del informe;
+- **Conclusión del informe** (**Conforme**, **Conforme con observaciones** o
+  **No conforme**), **Fecha del informe** e **Informado a** (la persona a
+  quien se comunicaron los resultados; apartado 9.2.2 e). Los tres son
+  obligatorios para pasar la auditoría a **Completada**; si falta alguno, el
+  formulario vuelve con **Para completar la auditoría indica la conclusión,
+  la fecha del informe y la persona a quien se informó.** La fecha del informe
+  no puede ser posterior a hoy ni anterior a la de la auditoría. Las
+  auditorías que ya estaban completadas antes siguen guardándose sin informe;
+- **Procesos auditados** (varios): los procesos que cubre la auditoría. Un
+  proceso citado no se puede eliminar;
 - **Estado**: **Pendiente**, **En Proceso**, **Completada** o **Cancelada**.
+
+La página y el PDF de la auditoría muestran el **Informe · 9.2.2 e** y los
+**Procesos auditados**.
 
 El antiguo campo **Acción Correctiva** de la auditoría ya no se edita: las
 acciones nacen de los hallazgos. Si hay texto de versiones anteriores, la ficha
@@ -1991,7 +2015,10 @@ Para añadir un proceso, pulse **+ Nuevo proceso** y rellene:
   personas responsables de algún proceso).
 - **La página de un proceso** muestra todos sus campos, sus **Procesos
   relacionados** y los **Registros que citan el proceso**: **Objetivos de
-  calidad**, **Riesgos** y **Oportunidades**, cada uno con su enlace. También
+  calidad**, **Riesgos** y **Oportunidades**, cada uno con su enlace, y, para
+  quien puede leer auditorías, las **Auditorías · 9.2** que lo citan y los
+  **Programas de auditoría · 9.2.2** que lo planifican. Un proceso citado así
+  no se puede eliminar. También
   muestra su **Plan de control operacional · 8.1** y sus condiciones de ambiente.
   La tarjeta **Cambios en el SGC · 6.3** lista los cambios existentes que lo
   citan, con título, estado y enlace, por fecha de propuesta más reciente y,

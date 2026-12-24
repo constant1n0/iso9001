@@ -87,7 +87,7 @@ class Helpers:
         db.session.commit()
 
     def new_audit(self, **overrides) -> Auditoria:
-        found = audits().create(db.session, CLI, AUDIT | overrides)
+        found = audits().create(db.session, CLI, AUDIT | overrides, today=date(2026, 12, 31))
         db.session.commit()
         return found
 
@@ -215,7 +215,9 @@ class CreateTestCase(Helpers, ServiceBase):
                 self.assertIn("cláusula", message)
 
     def test_a_cancelled_audit_takes_no_findings_but_a_completed_one_does(self) -> None:
-        completed = self.new_audit(estado="COMPLETADA")
+        completed = self.new_audit(
+            estado="COMPLETADA", conclusion="conforme", fecha_informe=date(2026, 10, 2),
+            informado_a_id=self.person())
         kept = self.add(completed.id, tipo="nc_menor")
         self.assertEqual("Otra", self.edit(kept.id, {"descripcion": "Otra"}).descripcion)
         cancelled = self.new_audit()
