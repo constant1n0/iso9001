@@ -27,7 +27,8 @@ from test_scope_screens import SCOPE_FORM, ScopeScreensBase, applicability
 from test_audit_screens import ADMIN, AUDITOR, OPERATIVO, SYSTEM
 
 from app.extensions import db
-from app.models import (CuestionContexto, Document, DocumentCategory, HistorialPertinencia,
+from app.models import (CuestionContexto, Document, DocumentCategory, DocumentRevision,
+                        EstadoRevision, HistorialPertinencia,
                         ProcesoOperacion, RoleEnum, User, alcance_documentos, alcance_lineas,
                         alcance_procesos, proceso_documentos, proceso_secuencia)
 from app.services import context_issues, process_operations, qms_scope
@@ -321,6 +322,20 @@ class ScopeLinksTestCase(ScopeBase):
             {"nombre": "Planta", "descripcion": "Naves A | B"}]})
         self.assertEqual([{"nombre": "Planta", "descripcion": "Naves A | B"}],
                          qms_scope.lines_of(db.session, found.id)["lineas_centros"])
+
+    def test_a_line_name_or_description_cannot_contain_a_line_break(self) -> None:
+        # The web box writes one row per line and reads it back by lines.
+        found = self.draft(data=self.full())
+        for key in ("lineas_productos_servicios", "lineas_centros"):
+            for line in ({"nombre": "Latas\ntapas"}, {"nombre": "Latas\rtapas"},
+                         {"nombre": "Latas", "descripcion": "Una\nDos"},
+                         {"nombre": "Latas", "descripcion": "Una\r\nDos"}):
+                with self.subTest(key=key, line=line):
+                    self.assertEqual(qms_scope.LINE_BREAK.format(key=key), self.refused(
+                        errors().ValidationError, qms_scope.update_draft, CLI, found.id,
+                        {key: [line]}))
+        self.assertEqual(2, len(qms_scope.lines_of(db.session, found.id)[
+            "lineas_productos_servicios"]))
 
     def test_line_limits_names_of_200_pass_and_201_fail_and_100_lines_pass_and_101_fail(self) -> None:
         found = self.draft(data=self.full())
@@ -656,3 +671,43 @@ class ProcessScreensTestCase(RegisterScreensBase):
         with self.app.app_context():
             self.assertEqual([draft], process_operations.get(
                 db.session, SYSTEM, process).documento_ids)
+
+
+class McpLinksTestCase(McpDbCase):
+    def documents(self) -> tuple[int, int]:
+        """A document in force and a draft (no revision), by id."""
+        draft = db.session.execute(Document.__table__.insert().values(
+            title="Borrador", code="BR-01", category=DocumentCategory.OTRO)).inserted_primary_key[0]
+        in_force = db.session.execute(Document.__table__.insert().values(
+            title="Vigente", code="VG-01", category=DocumentCategory.OTRO)).inserted_primary_key[0]
+        db.session.execute(DocumentRevision.__table__.insert().values(
+            document_id=in_force, numero=1, content="c", estado=EstadoRevision.vigente,
+            effective_from=date(2026, 1, 1)))
+        db.session.commit()
+        return in_force, draft
+
+    async def test_process_and_scope_list_only_the_documents_the_caller_may_read(self) -> None:
+        in_force, draft = self.documents()
+        process = process_operations.create(db.session, CLI, {
+            "proceso": "Compras", "documentos": [in_force, draft]}).id_proceso
+        scope = qms_scope.new_draft(db.session, CLI, SCOPE | {
+            "documentos": [in_force, draft]}).id
+        db.session.commit()
+        for module, record in (("procesos", process), ("alcances_sgc", scope)):
+            for role, expected in ((OPERATIVO, [in_force]), (AUDITOR, [in_force, draft]),
+                                   (ADMIN, [in_force, draft])):
+                with self.subTest(module=module, role=role):
+                    result = await self.call(mcp_actor(role), "qms_get",
+                                             {"module": module, "id": record})
+                    self.assertFalse(result.is_error, result.content)
+                    self.assertEqual(sorted(expected), sorted(result.structured_content["documentos"]))
+
+    async def test_a_line_with_a_line_break_is_refused_through_the_tools(self) -> None:
+        created = await self.call(mcp_actor(ADMIN), "qms_create", {
+            "module": "alcances_sgc", "data": SCOPE})
+        self.assertFalse(created.is_error, created.content)
+        refused = await self.call(mcp_actor(ADMIN), "qms_update", {
+            "module": "alcances_sgc", "id": created.structured_content["id"],
+            "data": {"lineas_centros": [{"nombre": "Planta", "descripcion": "Una\nDos"}]}})
+        self.assertTrue(refused.is_error)
+        self.assertIn(qms_scope.LINE_BREAK.format(key="lineas_centros"), str(refused.content))

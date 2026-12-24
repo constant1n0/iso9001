@@ -215,6 +215,9 @@ LINE_TOO_LONG = "El nombre de una línea de «{key}» no puede pasar de {max} ca
 LINE_NAME_SEPARATOR = (
     "El nombre de una línea de «{key}» no puede contener «|»; separa nombre y descripción "
     "con «descripcion».")
+LINE_BREAK = (
+    "El nombre y la descripción de una línea de «{key}» no pueden contener saltos de línea; "
+    "cada línea se guarda en una sola fila.")
 DUPLICATE_LINE = "La línea «{name}» está repetida en «{key}»."
 TOO_MANY_LINES = "«{key}» admite como máximo {max} líneas."
 BAD_FILTER = "El filtro «estado» no admite ese valor."
@@ -706,8 +709,11 @@ def _lines(data: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
             if name.casefold() in seen:
                 raise ValidationError(DUPLICATE_LINE.format(key=key, name=name))
             seen.add(name.casefold())
-            lines.append({"nombre": name, "descripcion": fields.text(
-                {"descripcion": item.get("descripcion")}, "descripcion", strip=False)})
+            description = fields.text(
+                {"descripcion": item.get("descripcion")}, "descripcion", strip=False)
+            if any(char in text for text in (name, description or "") for char in "\r\n"):
+                raise ValidationError(LINE_BREAK.format(key=key))  # the web box is one row a line
+            lines.append({"nombre": name, "descripcion": description})
         result[key] = lines
     return result
 

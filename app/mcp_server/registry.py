@@ -104,13 +104,26 @@ def _person_extras(person: Any) -> dict[str, Any]:
                 if can(actor, Action.READ, Resource.READ_CONFIRMATIONS) else []}
 
 
+def _readable_document_ids(session: Any, ids: list[int]) -> list[int]:
+    """The cited documents the caller may read, by the rule of the web pages (drafts only
+    for administrators and auditors); outside a tool call the caller is not privileged."""
+    try:
+        actor = current_actor()
+    except ToolError:
+        return [i for i in ids if document_revisions.in_force(session, i) is not None]
+    if not can(actor, Action.READ, Resource.DOCUMENTS):
+        return []
+    readable = {document.id for document in documents.list_(session, actor)}
+    return [i for i in ids if i in readable]
+
+
 def _process_extras(process: Any) -> dict[str, Any]:
     """The ids of the related processes (mutual), the previous and next ones and the documents."""
     session = object_session(process)
     previous, following = process_operations.sequence_ids(session, process.id_proceso)
     return {"relacionados": process_operations.related_ids(session, process.id_proceso),
             "anteriores": previous, "siguientes": following,
-            "documentos": process.documento_ids}
+            "documentos": _readable_document_ids(session, process.documento_ids)}
 
 
 def _audit_extras(found: Any) -> dict[str, Any]:
@@ -230,7 +243,8 @@ def _issue_extras(issue: Any) -> dict[str, Any]:
 def _scope_extras(scope: Any) -> dict[str, Any]:
     """Whether each requirement of the catalogue applies to the version, and why not."""
     return {"aplicabilidad": qms_scope.applicability_of(object_session(scope), scope.id),
-            "procesos": scope.proceso_ids, "documentos": scope.documento_ids,
+            "procesos": scope.proceso_ids,
+            "documentos": _readable_document_ids(object_session(scope), scope.documento_ids),
             **qms_scope.lines_of(object_session(scope), scope.id)}
 
 
