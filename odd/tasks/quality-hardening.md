@@ -64,9 +64,9 @@ Each gap is quoted from the row of `docs/analisis-brechas-iso-9001.md` named in 
 | ID | Specs | Route | Status | Evidence |
 |---|---|---|---|---|
 | T0 | — | parent inline | done | `b23f07c`: delivery entry L8 in `odd/tasks/audit-log-and-nc-links.md` |
-| T1 | S1 | delegated writer (parallel with T2; context backstop) | in progress | |
+| T1 | S1 | delegated writer (parallel with T2; context backstop) | committed `03570cd`; verifier and seam check running | RED: actors() 2 failures, detail.html 500 on None, MCP module 14 failures 6 errors; R3-002 already held (test only); GREEN: test_audit_log_* 40 OK, test_mcp_* 114 OK, test_public_policy* 18 OK |
 | T2 | S2 | parent inline (under 100 lines) | committed `879768b` | RED: 4 grant tests (5 failures) + hidden-links test; GREEN: test_nonconformity_links* 39 OK, test_risk* 93 OK, test_nonconformit* 132 OK, test_change* 79 OK |
-| T3 | S3 | delegated writer, migration | pending | |
+| T3 | S3 | delegated writer, migration | in progress | |
 | T4 | S4 | delegated writer, migration | pending | |
 | T5 | S5 | delegated writer, migration | pending | |
 | T6 | S6 | delegated writer, migration | pending | |
@@ -84,3 +84,4 @@ Migrations run one task at a time so the Alembic chain stays linear. Shared docu
 - L3 Decisions taken by the assistant as defaults, to report to the user: D1 to D21 as written in the specs. D3 reverses D13 of the previous feature, because the user now asks to close every gap. D21 declines the generic `Action` entity in favour of per-domain actions, which the application already uses.
 - L4 Forecast: about 6,000 authored changed lines over ten tasks; eight migrations. Delivery: one PR per task, stacked to main.
 - L5 T2: implementing the picker guard showed a data loss: without the risk read grant the form posted empty pickers and cleared links the viewer could not see. `_form_data` now leaves those keys out, so the service keeps them (pinned by a test). The delete button of risks and opportunities follows `risks.deletion_blocked`, which also covers a citation by a QMS change.
+- L6 T1: the writer also bumped the module count in `tests/test_mcp_http.py` (66 to 67), outside its surface; accepted as necessary. Over MCP the policy never grants `API_TOKENS`, so token rows are hidden from every MCP reader, administrators included; the guides say so. MCP date filters of the audit log are in UTC, the screen's in the application time zone.
