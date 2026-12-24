@@ -645,6 +645,28 @@ class JsonRoundTripTestCase(RegisterRoutesBase):
         cleared = self.client.put(f"{self.ROLES}{created['id_rol']}", json={"reporta_a_id": None})
         self.assertEqual((200, None), (cleared.status_code, cleared.get_json()["reporta_a_id"]))
 
+    def test_a_role_dumps_its_processes_and_lists_and_accepts_them_back_unchanged(self) -> None:
+        self.login(RoleEnum.ADMINISTRADOR)
+        compras = self._post(self.PROCESSES, {"proceso": "Compras"})["id_proceso"]
+        created = self._post(self.ROLES, {
+            "rol": "Calidad", "procesos": [compras],
+            "lista_responsabilidades": ["Mantener el SGC", "Auditar"],
+            "lista_autoridades": ["Detener envíos"]})
+        self.assertEqual(([compras], ["Mantener el SGC", "Auditar"], ["Detener envíos"]),
+                         tuple(created[key] for key in ("procesos", "lista_responsabilidades",
+                                                        "lista_autoridades")))
+        listed = self._listed(self.ROLES, "id_rol")[created["id_rol"]]
+        self.assertEqual(created, listed)
+        bare = self._post(self.ROLES, {"rol": "Sin nada"})
+        self.assertEqual(([], [], []), tuple(bare[key] for key in (
+            "procesos", "lista_responsabilidades", "lista_autoridades")))
+        # PUT of the dumped body is not refused for these keys (only the row's own
+        # read-only columns are) and changes nothing.
+        body = {k: v for k, v in listed.items() if k not in ("id_rol", "created_at", "updated_at")}
+        again = self.client.put(f"{self.ROLES}{created['id_rol']}", json=body)
+        self.assertEqual(200, again.status_code, again.get_json())
+        self.assertEqual(listed, again.get_json())
+
 
 if __name__ == "__main__":
     unittest.main()

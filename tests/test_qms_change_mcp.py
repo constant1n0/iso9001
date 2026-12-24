@@ -168,6 +168,46 @@ class ToolsTestCase(McpDbCase):
             self.assertEqual(updated.structured_content["titulo"],
                              got.structured_content["titulo"])
 
+    async def test_a_change_lists_only_the_documents_and_revisions_the_caller_may_read(self) -> None:
+        from sqlalchemy import update
+
+        from app.models import Document, DocumentCategory, DocumentRevision, EstadoRevision, cambio_documentos
+
+        owner = self.seed("personas")
+        draft = db.session.execute(Document.__table__.insert().values(
+            title="Borrador", code="BR-01", category=DocumentCategory.OTRO)).inserted_primary_key[0]
+        in_force = db.session.execute(Document.__table__.insert().values(
+            title="Vigente", code="VG-01", category=DocumentCategory.OTRO)).inserted_primary_key[0]
+        revisions = {}
+        for document in (in_force, draft):
+            revisions[document] = db.session.execute(DocumentRevision.__table__.insert().values(
+                document_id=document, numero=1, content="c", estado=EstadoRevision.vigente,
+                effective_from=date(2026, 1, 1))).inserted_primary_key[0]
+        db.session.commit()
+        created = await self.call(mcp_actor(ADMIN), "qms_create", {"module": "cambios_sgc", "data": (
+            self.change_data(owner, documentos=[in_force, draft]))})
+        self.assertFalse(created.is_error, created.content)
+        change = created.structured_content["id"]
+        for document, revision in revisions.items():
+            db.session.execute(update(cambio_documentos).where(
+                cambio_documentos.c.cambio_id == change,
+                cambio_documentos.c.documento_id == document).values(revision_id=revision))
+        db.session.commit()
+        # The draft has no revision in force (it is a draft): drop its revision state.
+        db.session.execute(DocumentRevision.__table__.update().where(
+            DocumentRevision.__table__.c.document_id == draft).values(estado=EstadoRevision.borrador))
+        db.session.commit()
+        for role, documents in ((OPERATIVO, [in_force]), (AUDITOR, [in_force, draft]),
+                                (ADMIN, [in_force, draft])):
+            with self.subTest(role=role):
+                got = await self.call(mcp_actor(role), "qms_get",
+                                      {"module": "cambios_sgc", "id": change})
+                self.assertFalse(got.is_error, got.content)
+                record = got.structured_content
+                self.assertEqual(sorted(documents), sorted(record["documentos"]))
+                self.assertEqual({str(d): revisions[d] for d in documents},
+                                 record["documentos_revisiones"])
+
     async def test_the_state_and_the_web_only_steps_stay_out_of_reach(self) -> None:
         owner = self.seed("personas")
         admin = mcp_actor(ADMIN)

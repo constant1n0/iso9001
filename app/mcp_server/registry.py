@@ -308,10 +308,12 @@ def _change_extras(change: Any) -> dict[str, Any]:
     """The processes, documents and roles the change affects, the revision that implements it in
     each document, the history of its planned date and whether it is past its plan."""
     session = object_session(change)
-    return {"procesos": change.proceso_ids, "documentos": change.documento_ids,
+    readable = _readable_document_ids(session, change.documento_ids)
+    return {"procesos": change.proceso_ids, "documentos": readable,
             "roles": change.rol_ids,
             "documentos_revisiones": {str(document): revision for document, revision
-                                      in qms_changes.revisions_of(session, change.id).items()},
+                                      in qms_changes.revisions_of(session, change.id).items()
+                                      if document in readable},
             "historial_fecha_prevista": [
                 {"fecha": entry.fecha, "persona_id": entry.persona_id, "autor": entry.autor,
                  "fecha_anterior": entry.fecha_anterior, "fecha_nueva": entry.fecha_nueva,
