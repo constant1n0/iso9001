@@ -35,6 +35,7 @@
                 <th scope="col">Correo electrónico</th>
                 <th scope="col">Rol</th>
                 <th scope="col">Estado</th>
+                <th scope="col">Último acceso</th>
                 <th scope="col"><span class="visually-hidden">Acciones</span></th>
             </tr>
         </thead>
@@ -48,6 +49,7 @@
                     {% if user.is_active %}<span class="badge badge--ok">Activo</span>
                     {% else %}<span class="badge badge--danger">Inactivo</span>{% endif %}
                 </td>
+                <td>{{ (user.last_login | audit_time) if user.last_login else 'Nunca' }}</td>
                 <td>
                     <div class="table__actions">
                         {% if can('update', 'users') %}

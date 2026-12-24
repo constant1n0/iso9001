@@ -25,11 +25,13 @@ from flask import (
 )
 from flask_login import login_user, logout_user, login_required, current_user
 from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import check_password_hash, generate_password_hash
 from .. import session_lifetime
 from ..models import User
 from ..forms import LoginForm, PasswordResetRequestForm, PasswordResetForm
-from ..extensions import limiter
+from ..extensions import db, limiter
+from ..services import users as users_service
 from ..utils.password_reset_mail import (
     ResetEmailError,
     describe_failure,
@@ -49,6 +51,16 @@ GENERIC_RESET_MESSAGE = (
 INVALID_RESET_MESSAGE = 'El enlace de recuperación es inválido o ha expirado.'
 
 
+def _stamp_last_login(user: User) -> None:
+    """Record the login on the account; a failure to write it never blocks the login."""
+    try:
+        users_service.record_login(db.session, user)
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        logger.warning('The last login of user %s could not be recorded', user.id, exc_info=True)
+
+
 @bp.route('/login', methods=['GET', 'POST'])
 @limiter.limit("5 per minute", methods=["POST"])
 def login():
@@ -64,6 +76,7 @@ def login():
                 # The cookie stays a browser-session cookie; the idle and
                 # absolute limits are enforced from these stamps (DD4).
                 session_lifetime.start(session)
+                _stamp_last_login(user)
                 log_login_attempt(username, success=True)
                 flash('Inicio de sesión exitoso', 'success')
                 return redirect(url_for('dashboard.dashboard'))

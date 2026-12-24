@@ -188,6 +188,7 @@ def ver_no_conformidad(id):
     return render_template(
         'no_conformidades/detalle.html', no_conformidad=no_conformidad, acciones=acciones,
         personas=_people_of(actor, no_conformidad, acciones),
+        cerrada_por=nonconformities.closer_label(db.session, no_conformidad),
         proveedor=None if no_conformidad.proveedor_id is None else providers.providers.get(
             db.session, actor, no_conformidad.proveedor_id),
         proceso=None if no_conformidad.proceso_id is None else process_operations.get(
@@ -282,6 +283,7 @@ def exportar_pdf(id):
     acciones = corrective_actions.list_(db.session, actor, no_conformidad_id=id)
     pdf = render_pdf('no_conformidades/pdf_template.html', no_conformidad=no_conformidad,
                      acciones=acciones, personas=_people_of(actor, no_conformidad, acciones),
+                     cerrada_por=nonconformities.closer_label(db.session, no_conformidad),
                      proceso=None if no_conformidad.proceso_id is None else process_operations.get(
                          db.session, actor, no_conformidad.proceso_id),
                      cambios=citing_changes(actor, 'no_conformidad', id))

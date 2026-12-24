@@ -90,7 +90,7 @@ client that echoes the record back keeps working. Stored values are kept.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
@@ -102,7 +102,7 @@ from ..models import (
     VerificacionProveedor,
     AccionCorrectiva, CambioSGC, EstadoNoConformidad, GravedadNoConformidad, HallazgoAuditoria,
     NoConformidad, OrigenNoConformidad, ProcesoOperacion, Proveedor, ResultadoVerificacion,
-    RoleEnum, TratamientoSalidaNoConforme, KnowledgeItem, Mejora, Reclamacion,
+    RoleEnum, TratamientoSalidaNoConforme, User, KnowledgeItem, Mejora, Reclamacion,
     ProductionControlRecord, ProductionPreservationRecord, PropertyIncident,
     PostDeliveryActivity, MantenimientoInfraestructura, EjecucionControl, Oportunidad, Riesgo,
     nc_similares,
@@ -185,6 +185,13 @@ def get(session: Session, actor: Actor, nc_id: int) -> NoConformidad:
     """Return one nonconformity or raise ``NotFound``."""
     policy.require(actor, Action.READ, Resource.NONCONFORMITIES)
     return _load(session, nc_id)
+
+
+def closer_label(session: Session, nc: NoConformidad) -> str | None:
+    """Username of the user who closed ``nc``, or ``None`` (not closed by a user, or removed)."""
+    if nc.closed_by_id is None:
+        return None
+    return session.scalar(select(User.username).where(User.id == nc.closed_by_id))
 
 
 def _load(session: Session, nc_id: int) -> NoConformidad:
@@ -673,7 +680,8 @@ def close(session: Session, actor: Actor, nc_id: int, *, today: date) -> NoConfo
     missing = close_blockers(_actions(session, nc.id))
     if missing:
         raise ValidationError(f"No se puede cerrar la no conformidad: {'; '.join(missing)}.")
-    _transition(session, actor, nc, EstadoNoConformidad.cerrada, today=today)
+    _transition(session, actor, nc, EstadoNoConformidad.cerrada, today=today,
+                closed_by_id=actor.user_id)
     return nc
 
 
@@ -760,14 +768,15 @@ def sync_state(session: Session, actor: Actor, nc: NoConformidad) -> None:
 
 def _transition(
     session: Session, actor: Actor, nc: NoConformidad, estado: EstadoNoConformidad,
-    *, today: date | None = None, motivo: str | None = None,
+    *, today: date | None = None, motivo: str | None = None, closed_by_id: int | None = None,
 ) -> None:
     """Move ``nc`` to ``estado``, then stamp, audit and flush; the only writer of states.
 
-    Callers check permissions and whether the move is allowed first.
+    Callers check permissions and whether the move is allowed first. ``closed_by_id`` is the
+    closer, passed by ``close`` alone.
     """
     before = audit.snapshot(nc)
-    _set_state(nc, estado, today=today, motivo=motivo)
+    _set_state(nc, estado, today=today, motivo=motivo, closed_by_id=closed_by_id)
     stamp_updated(nc, actor)
     audit.record(session, actor, "update", nc, before=before)
     _flush(session)
@@ -775,13 +784,15 @@ def _transition(
 
 def _set_state(
     nc: NoConformidad, estado: EstadoNoConformidad,
-    *, today: date | None = None, motivo: str | None = None,
+    *, today: date | None = None, motivo: str | None = None, closed_by_id: int | None = None,
 ) -> None:
     """Set ``estado`` and keep its companions consistent.
 
     ``fecha_cierre`` holds ``today`` in a terminal state, which needs it (there
     is no server-clock fallback), and is empty otherwise;
-    ``motivo_cancelacion`` is kept only while ``cancelada``.
+    ``motivo_cancelacion`` is kept only while ``cancelada``. ``closed_by_id`` and ``closed_at``
+    are stamped only by a closing (a cancellation clears them) and are empty in every other
+    state; a closing by a system actor without a user stores no closer but still the moment.
     """
     terminal = estado in TERMINAL_STATES
     if terminal and today is None:
@@ -789,6 +800,9 @@ def _set_state(
     nc.estado = estado
     nc.fecha_cierre = today if terminal else None
     nc.motivo_cancelacion = motivo if estado is EstadoNoConformidad.cancelada else None
+    closing = estado is EstadoNoConformidad.cerrada
+    nc.closed_by_id = closed_by_id if closing else None
+    nc.closed_at = datetime.now(timezone.utc) if closing else None
 
 
 def delete(session: Session, actor: Actor, nc_id: int) -> None:

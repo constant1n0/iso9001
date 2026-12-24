@@ -227,9 +227,9 @@ Esta era la propuesta de la línea base. La columna de estado recoge lo que entr
 
 | Entidad | Cambios | En la reevaluación |
 |---|---|---|
-| `User` | Vínculo con `Person`; `active`, `last_login` | Hecho salvo `last_login`: `Person.user_id` (`models.py:343`), `User.active` (`models.py:164`) |
+| `User` | Vínculo con `Person`; `active`, `last_login` | Hecho: `Person.user_id` (`models.py:343`), `User.active` (`models.py:164`) y `User.last_login`, el último acceso correcto por la web (migración `b3d5f7a9c1e6`; no genera entrada en el registro de auditoría) |
 | `Document` | `status`, `owner_id`, `next_review_date`, `retention_until`; el contenido y los archivos pasan a `DocumentRevision`; `approved_by` pasa a ser una clave foránea | Hecho salvo `retention_until`: el estado está en las revisiones; `owner_id`, `next_review_date`, `approver_id` |
-| `NoConformidad` | `source`, `process_id`, `severity`, `containment`, `disposition`, `responsible_id`, `root_cause`, `created_by`, `closed_by`; `estado` pasa a ser un enum con transiciones | Hecho salvo `process_id`, `disposition` y `closed_by` (el cierre queda en el registro de auditoría) |
+| `NoConformidad` | `source`, `process_id`, `severity`, `containment`, `disposition`, `responsible_id`, `root_cause`, `created_by`, `closed_by`; `estado` pasa a ser un enum con transiciones | Hecho salvo `process_id` y `disposition`; `closed_by` y `closed_at` entregados (migración `b3d5f7a9c1e6`): el servicio los fija al cerrar y los borra al reabrir, y los cierres anteriores no tienen cerrador |
 | `Auditoria` | `programme_id`, `scope`, `criteria`, `lead_auditor_id`, equipo auditor, informe | Hecho salvo un informe estructurado (`resultado` sigue siendo texto libre) |
 | `Mejora` | Pasa a ser una oportunidad de mejora vinculada a su origen | Incorporado: descripción, beneficio, responsable, origen vinculado, aprobación, implantación real y revisión independiente de eficacia |
 | `Capacitacion` | Vínculo con `Person` y `CompetenceRequirement`; resultado de eficacia | Hecho: `persona_id`; `CompetenceRecord.capacitacion_id` la vincula como evidencia y guarda la evaluación de la eficacia |
@@ -253,7 +253,7 @@ Esta era la propuesta de la línea base. La columna de estado recoge lo que entr
 | `SupplierEvaluation` | Puntuación y resultado periódicos | 8.4 | Entregado como `EvaluacionProveedor` |
 | `MeasuringEquipment`, `CalibrationRecord` | Estado del equipo y próxima fecha prevista | 7.1.5 | Entregado como `EquipoMedicion` y `ComprobacionEquipo`: calibraciones/verificaciones, fallo, evaluación del impacto, próxima fecha, identificación del estado y protección |
 | `ContextIssue`, `InterestedPartyRequirement` | Contexto y requisitos de las partes interesadas con marca climática | 4.1, 4.2 | Entregado como `CuestionContexto`; los requisitos de las partes interesadas, como campos de `ParteInteresada` con marca climática y, para la decisión de 4.2 c, un registro por requisito (`StakeholderRequirement`). El alcance, como `AlcanceSGC` |
-| `Action` | Acción genérica para riesgos, objetivos y salidas de la revisión | 6.1.2, 6.1.3, 9.3 | Abierto; las acciones correctivas y las de revisión son entidades separadas |
+| `Action` | Acción genérica para riesgos, objetivos y salidas de la revisión | 6.1.2, 6.1.3, 9.3 | No se construye: las acciones siguen por dominio (`AccionCorrectiva`, `AccionRiesgo`, `TareaCambio`, `AccionObjetivo`), cada una con su responsable, su fecha límite, su estado y sus reglas de verificación, que una entidad genérica tendría que reimplementar |
 | `ChangeRecord` | Cambios planificados del SGC con impacto y responsable | 6.3 | Entregado como `CambioSGC`, con sus tareas (`TareaCambio`), los procesos y documentos afectados, la aprobación, la implantación y la revisión de la eficacia |
 | `CompetenceRequirement`, `CommunicationPlan` | Competencia por rol; qué, cuándo, a quién y cómo | 7.2, 7.4 | `CompetenceRequirement` entregado, junto con `CompetenceRecord`; `CommunicationPlan` (CM1) y el registro de comunicaciones realizadas, `CommunicationLog` (CM2), entregados |
 

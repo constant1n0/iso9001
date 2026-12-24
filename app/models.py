@@ -421,6 +421,8 @@ class User(UserMixin, db.Model):
     active = db.Column(
         db.Boolean, nullable=False, default=True, server_default=db.true()
     )
+    # Last successful web login (UTC); stamped by the login route only, never audited (D20).
+    last_login = db.Column(db.DateTime(timezone=True), nullable=True)
 
     @property
     def is_active(self) -> bool:
@@ -933,6 +935,15 @@ class NoConformidad(RecordMetadataMixin, db.Model):
     lote = db.Column(db.String(100))  # lot or batch
     cantidad = db.Column(db.Numeric(12, 3))  # quantity affected, positive
     fecha_cierre = db.Column(db.Date)  # set on closing or cancelling, cleared on reopening
+    # Who closed it and when (D20): set by ``nonconformities.close``, cleared on reopening;
+    # never set by a cancellation, and empty for closings made before these columns existed.
+    closed_by_id = db.Column(
+        db.Integer,
+        db.ForeignKey('users.id', name='fk_no_conformidades_closed_by_id_users',
+                      ondelete='SET NULL'),
+        nullable=True,
+    )
+    closed_at = db.Column(db.DateTime(timezone=True), nullable=True)
     motivo_cancelacion = db.Column(db.Text)
     proveedor_id = db.Column(
         db.Integer,
