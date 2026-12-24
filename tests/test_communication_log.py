@@ -19,7 +19,7 @@ from app.services.actor import Actor
 from app.services.errors import Conflict, PermissionDenied, ValidationError
 
 DAY = date(2020, 1, 2)
-ADMIN = Actor(None, 'recorder', RoleEnum.ADMINISTRADOR, 'cli')
+ADMIN = Actor(None, 'recorder', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 AUDITOR = Actor(None, 'auditor', RoleEnum.AUDITOR, 'cli')
 OPERATOR = Actor(None, 'reader', RoleEnum.OPERATIVO, 'cli')
 PLAN = dict(title='Results', content='Explain results', scope='ambas', channel='web',

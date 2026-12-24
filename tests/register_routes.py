@@ -59,7 +59,7 @@ class RegisterRoutesBase(unittest.TestCase):
     def seed_with(self, module, values) -> int:
         """Create a record through its service, as production code would."""
         with self.app.app_context():
-            created = module.create(db.session, Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system"), values)
+            created = module.create(db.session, Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system", reason="Motivo de prueba"), values)
             db.session.commit()
             return sa_inspect(created).identity[0]
 

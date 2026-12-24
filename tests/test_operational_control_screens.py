@@ -13,7 +13,7 @@ MASTER = dict(proceso_id='1', descripcion='Dimensional inspection', criterio='1 
               fecha_proxima='2020-01-01', responsable_id='')
 ENTRY = dict(fecha='2020-01-01', resultado='conforme', realizado_por='Ana',
              evidencia='Report R-1', acciones='', fecha_proxima='2099-01-01', no_conformidad_id='')
-WHO = Actor(None, 'fixture', RoleEnum.ADMINISTRADOR, 'cli')
+WHO = Actor(None, 'fixture', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 
 
 class OperationalControlScreensTestCase(RegisterRoutesBase):

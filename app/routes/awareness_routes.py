@@ -10,7 +10,7 @@ from ..models import AwarenessState, DocumentRevision
 from ..services import awareness, crud, people
 from ..services.errors import ValidationError
 from ..utils.permissions import require_permission
-from ..utils.web_actor import current_actor
+from ..utils.web_actor import REASON_FIELD, current_actor
 from .auditoria_routes import committed
 from .people_routes import all_roles, form_data, saved
 
@@ -23,13 +23,13 @@ def _check_form(form):
     """Never silently drop lifecycle fields, files or non-form request bodies."""
     if request.method != 'POST':
         return
-    if request.files or ((set(request.form) - set(form._fields))) or (
+    if request.files or ((set(request.form) - set(form._fields) - {REASON_FIELD})) or (
             request.get_data(cache=True) and request.mimetype not in
             ('application/x-www-form-urlencoded', 'multipart/form-data')):
         abort(400)
     for key in request.form:
         values = request.form.getlist(key)
-        if len(values) > 1 and not isinstance(form[key], SelectMultipleField):
+        if key != REASON_FIELD and len(values) > 1 and not isinstance(form[key], SelectMultipleField):
             abort(400)
 
 

@@ -22,7 +22,7 @@ from app.services.actor import Actor
 
 ADMIN, AUDITOR, OPERATIVO = RoleEnum.ADMINISTRADOR, RoleEnum.AUDITOR, RoleEnum.OPERATIVO
 # No user id: attribution and audit rows stay valid when SQLite enforces foreign keys.
-CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli")
+CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli", reason="Motivo de prueba")
 OBTAINED = date(2026, 3, 10)
 
 

@@ -26,7 +26,7 @@ class DecisionCase(ReleaseCase):
             'nombre': 'Release authority', 'user_id': self.ids[RoleEnum.ADMINISTRADOR]})
         db.session.commit()
         self.authority = Actor(self.ids[RoleEnum.ADMINISTRADOR], 'Admin',
-                               RoleEnum.ADMINISTRADOR, 'web')
+                               RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
 
     def authorize(self, row, **values):
         self.assertTrue(callable(getattr(service, 'authorize', None)),
@@ -349,7 +349,7 @@ class DecisionMcp(McpDbCase):
                     password='unused', role=RoleEnum.ADMINISTRADOR)
         db.session.add(user)
         db.session.commit()
-        who = Actor(user.id, 'Authority', RoleEnum.ADMINISTRADOR, 'web')
+        who = Actor(user.id, 'Authority', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
         decider = people.create(db.session, who, {'nombre': 'Authority', 'user_id': user.id})
         db.session.commit()
         service.authorize(db.session, who, 1, today=TODAY, concession=True,

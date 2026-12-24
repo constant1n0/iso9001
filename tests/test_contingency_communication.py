@@ -24,7 +24,7 @@ FORM = dict(title='Aviso de incidencia', content='Informar a los clientes', scop
 PLAN = {'title': 'Aviso de incidencia', 'content': 'Informar a los clientes', 'scope': 'externa',
         'channel': 'correo', 'owner_id': 1, 'frequency': 'Al ocurrir',
         'next_date': date(2030, 1, 1), 'audience_text': 'Clientes afectados'}
-ADMIN = Actor(1, 'admin', RoleEnum.ADMINISTRADOR, 'system')
+ADMIN = Actor(1, 'admin', RoleEnum.ADMINISTRADOR, 'system', reason="Motivo de prueba")
 BAD_TYPE = 'El campo «contingency» debe ser verdadero o falso.'
 
 

@@ -19,7 +19,7 @@ from app.services.actor import Actor
 from app.services.errors import ValidationError
 from test_infrastructure import DAY, NEXT, MASTER, ENTRY
 
-ADMIN = Actor(None, 'contention-test', RoleEnum.ADMINISTRADOR, 'cli')
+ADMIN = Actor(None, 'contention-test', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 
 URI = os.environ.get('TEST_POSTGRES_URI')
 

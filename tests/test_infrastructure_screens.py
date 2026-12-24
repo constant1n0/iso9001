@@ -19,7 +19,7 @@ class InfrastructureScreensTestCase(RegisterRoutesBase):
         from app.services import infrastructure
         from app.services.audit import snapshot
         from app.services.actor import Actor
-        who = Actor(None, 'reader', RoleEnum.ADMINISTRADOR, 'cli')
+        who = Actor(None, 'reader', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
         with self.app.app_context():
             return ([snapshot(r) for r in infrastructure.items.list_(db.session, who)],
                     [snapshot(r) for r in infrastructure.maintenance.list_(db.session, who)],

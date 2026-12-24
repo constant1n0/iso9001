@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_partials/ui.html' import page_header, action_form %}
+{% from '_partials/ui.html' import page_header, action_form, delete_form %}
 {% block title %}Actividad de posventa{% endblock %}
 {% block content %}
 {% call page_header('8.5.5 · Posventa', item.description) %}
@@ -17,5 +17,5 @@
 {% for form, endpoint, label in [(complete_form, 'production.complete_post_delivery', 'Registrar realización'), (cancel_form, 'production.cancel_post_delivery', 'Anular actividad')] %}
 <form method="post" action="{{ url_for(endpoint, activity_id=item.id) }}" class="form-card">
 {{ form.hidden_tag() }}{% for f in form if f.name != 'csrf_token' %}{{ f.label }}{{ f() }}{% endfor %}<button class="btn">{{ label }}</button></form>{% endfor %}{% endif %}
-{% if item.status.name == 'pending' and not item.order_ids and can('delete', 'production') %}{{ action_form(url_for('production.delete_post_delivery', activity_id=item.id), 'Eliminar actividad', '¿Eliminar actividad pendiente sin órdenes?') }}{% endif %}
+{% if item.status.name == 'pending' and not item.order_ids and can('delete', 'production') %}{{ delete_form(url_for('production.delete_post_delivery', activity_id=item.id), '¿Eliminar actividad pendiente sin órdenes?', 'Eliminar actividad') }}{% endif %}
 {% endblock %}

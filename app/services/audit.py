@@ -35,6 +35,7 @@ from .. import models
 from ..extensions import db
 from ..models import AuditLog
 from .actor import Actor
+from .errors import ValidationError
 
 ACTIONS = frozenset({"create", "update", "delete"})
 SENSITIVE_MARKERS = ("password", "token", "secret")
@@ -54,6 +55,10 @@ AUDITED_MODELS: tuple[type, ...] = tuple(
 )
 
 _SUSPEND_GUARD = "audit_guard_suspended"
+
+REASON_MAX_LENGTH = 500
+REASON_REQUIRED = "Indica el motivo del borrado."
+REASON_TOO_LONG = f"El motivo del borrado no puede superar los {REASON_MAX_LENGTH} caracteres."
 
 
 class AuditLogImmutable(Exception):
@@ -121,6 +126,25 @@ def _diff(
     )
 
 
+def reason_or(actor: Actor, fallback: str) -> str:
+    """The actor's reason, or ``fallback`` when none was typed.
+
+    For a removal that is a side effect of another operation (replacing the
+    attendees of a session, say), where the form has no delete reason to ask for.
+    """
+    return actor.reason if actor.reason and actor.reason.strip() else fallback
+
+
+def deletion_reason(reason: str | None) -> str:
+    """The trimmed reason of a delete; ``ValidationError`` when blank or too long."""
+    text = (reason or "").strip()
+    if not text:
+        raise ValidationError(REASON_REQUIRED)
+    if len(text) > REASON_MAX_LENGTH:
+        raise ValidationError(REASON_TOO_LONG)
+    return text
+
+
 def record(
     session: Session,
     actor: Actor,
@@ -129,15 +153,19 @@ def record(
     before: dict[str, Any] | None = None,
     after: dict[str, Any] | None = None,
     request_id: str | None = None,
+    reason: str | None = None,
 ) -> AuditLog:
     """Add one audit row for ``instance``; the caller commits.
 
     create: ``after`` is the full snapshot. update: pass the ``before``
     snapshot taken ahead of the change; only differing keys are stored on
-    both sides. delete: ``before`` is the full snapshot (decision D3).
+    both sides. delete: ``before`` is the full snapshot (decision D3), and a
+    reason is required: ``reason``, else the actor's (``Actor.reason``); a
+    delete without one raises ``ValidationError`` before anything is added.
     """
     if action not in ACTIONS:
         raise ValueError(f"Unknown audit action: {action!r}")
+    motivo = deletion_reason(actor.reason if reason is None else reason) if action == "delete" else None
 
     if action == "create" and _primary_key(instance) is None:
         # The primary key is assigned by the database; flush this one row
@@ -175,6 +203,7 @@ def record(
         before=stored_before,
         after=stored_after,
         request_id=request_id,
+        motivo=motivo,
     )
     session.add(row)
     return row

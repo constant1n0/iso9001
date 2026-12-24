@@ -26,7 +26,7 @@ class OrderCase(RegisterRoutesBase):
         self.context = self.app.app_context()
         self.context.push()
         self.addCleanup(self.context.pop)
-        self.who = Actor(self.ids[RoleEnum.ADMINISTRADOR], 'Admin', RoleEnum.ADMINISTRADOR, 'web')
+        self.who = Actor(self.ids[RoleEnum.ADMINISTRADOR], 'Admin', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
         clientes.create(db.session, self.who, {'nombre': 'Customer'})
         people.create(db.session, self.who, {'nombre': 'Reviewer', 'user_id': self.who.user_id})
         db.session.commit()

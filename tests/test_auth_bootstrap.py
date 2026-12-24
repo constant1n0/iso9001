@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import dotenv
+from flask.testing import FlaskClient
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -98,13 +99,39 @@ BASE_TEST_CONFIG = {
 VALID_PASSWORD = "StrongPassword123!"
 
 
+class ReasonClient(FlaskClient):
+    """A test client that gives every delete request a reason (``motivo``).
+
+    Every permanent delete asks for one, as the ``delete_form`` macro does in a
+    browser, so a test that posts to a delete route (``DELETE_PATHS``) or sends a
+    DELETE to the JSON API of a register need not repeat it. A test of the refusal sets ``client.auto_reason = False``; a
+    ``motivo`` the test posts itself is never replaced.
+    """
+
+    auto_reason = True
+    DELETE_PATHS = ("/eliminar", "/discard")
+    DEFAULT_REASON = "Motivo de prueba"
+
+    def open(self, *args, **kwargs):
+        method, data = kwargs.get("method"), kwargs.get("data")
+        if (self.auto_reason and args and isinstance(args[0], str)
+                and not {"json", "content_type", "input_stream"} & kwargs.keys()):
+            deleting = method == "DELETE" or (
+                method == "POST" and any(part in args[0] for part in self.DELETE_PATHS))
+            if deleting and (data is None or type(data) is dict):  # not a MultiDict
+                kwargs["data"] = {"motivo": self.DEFAULT_REASON} | (data or {})
+        return super().open(*args, **kwargs)
+
+
 def build_app(**overrides: object):
     """Build an isolated app while remaining usable for the initial RED run."""
     config = BASE_TEST_CONFIG | overrides
     with ExitStack() as stack:
         for key, value in config.items():
             stack.enter_context(patch.object(Config, key, value, create=True))
-        return create_app()
+        app = create_app()
+    app.test_client_class = ReasonClient
+    return app
 
 
 def build_app_with_schema(testcase: unittest.TestCase, **overrides: object):

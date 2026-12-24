@@ -31,7 +31,7 @@ from app.services.actor import Actor
 PASSWORD = "StrongPassword123!"
 PASSWORD_HASH = generate_password_hash(PASSWORD)
 ADMIN, AUDITOR, OPERATIVO = RoleEnum.ADMINISTRADOR, RoleEnum.AUDITOR, RoleEnum.OPERATIVO
-SYSTEM = Actor(1, "seed", ADMIN, "system")
+SYSTEM = Actor(1, "seed", ADMIN, "system", reason="Motivo de prueba")
 BASE = "/no_conformidades"
 DETECTED = date(2026, 10, 1)
 TODAY = date(2026, 10, 30)

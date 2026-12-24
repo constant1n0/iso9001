@@ -14,7 +14,7 @@ from app.services.actor import Actor
 from app.services.errors import PermissionDenied
 
 TODAY = date(2026, 11, 30)
-ADMIN = Actor(None, 'coverage test', RoleEnum.ADMINISTRADOR, 'web')
+ADMIN = Actor(None, 'coverage test', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
 
 
 def add_person(name, **values):

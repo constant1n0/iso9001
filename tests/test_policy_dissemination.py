@@ -14,7 +14,7 @@ from app.services import communication, communication_log, document_revisions, d
 from app.services.actor import Actor
 from app.services.errors import Conflict, ValidationError
 
-ADMIN = Actor(None, 'recorder', RoleEnum.ADMINISTRADOR, 'cli')
+ADMIN = Actor(None, 'recorder', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 DAY = date(2020, 1, 2)
 PLAN = dict(title='política de la calidad', content='Disseminate the policy', scope='externa',
             channel='correo', owner_id=1, frequency='On revision', next_date=date(2099, 1, 1),

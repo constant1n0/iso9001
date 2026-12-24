@@ -27,7 +27,7 @@ from app.services.actor import Actor
 
 POSTGRES_URI = os.environ.get("TEST_POSTGRES_URI")
 TODAY, LATER = date(2026, 10, 10), date(2026, 11, 2)
-SYSTEM = Actor(user_id=None, label="seed", role=ADMIN, channel="cli")
+SYSTEM = Actor(user_id=None, label="seed", role=ADMIN, channel="cli", reason="Motivo de prueba")
 
 
 def models():

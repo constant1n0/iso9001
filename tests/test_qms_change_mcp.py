@@ -110,7 +110,7 @@ class ToolsTestCase(McpDbCase):
         db.session.flush()
         db.session.add(Person(nombre="Dirección", user_id=user.id))
         db.session.commit()
-        return Actor(user_id=user.id, label="direccion", role=ADMIN, channel="web")
+        return Actor(user_id=user.id, label="direccion", role=ADMIN, channel="web", reason="Motivo de prueba")
 
     async def test_changes_and_tasks_round_trip(self) -> None:
         owner = self.seed("personas")
@@ -194,9 +194,9 @@ class ToolsTestCase(McpDbCase):
                     "recursos": "Licencias", "responsabilidades": "Dirección",
                     "fecha_prevista": date(2026, 12, 31)}
             qc().changes.update(db.session, Actor(user_id=None, label="cli", role=ADMIN,
-                                                  channel="cli"), change_id, data, today=TODAY)
+                                                  channel="cli", reason="Motivo de prueba"), change_id, data, today=TODAY)
             qc().tasks.create(db.session, Actor(user_id=None, label="cli", role=ADMIN,
-                                                channel="cli"),
+                                                channel="cli", reason="Motivo de prueba"),
                               {"cambio_id": change_id, "descripcion": "Migrar",
                                "responsable_id": owner, "fecha_limite": date(2026, 11, 30)},
                               today=TODAY)

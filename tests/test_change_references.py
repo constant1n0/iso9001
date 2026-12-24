@@ -34,7 +34,7 @@ from app.services.actor import Actor
 
 POSTGRES_URI = os.environ.get("TEST_POSTGRES_URI")
 # No user id: attribution and audit rows stay valid when the foreign keys are enforced.
-CLI = Actor(user_id=None, label="cli", role=RoleEnum.ADMINISTRADOR, channel="cli")
+CLI = Actor(user_id=None, label="cli", role=RoleEnum.ADMINISTRADOR, channel="cli", reason="Motivo de prueba")
 CHANGE = {"titulo": "Nuevo ERP", "descripcion": "Sustituir la hoja de pedidos por un ERP",
           "origen": "otro", "proposito": "Trazabilidad de los pedidos",
           "fecha_propuesta": date(2026, 10, 1)}

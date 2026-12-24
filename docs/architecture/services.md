@@ -70,7 +70,7 @@ bounded: the page is clamped to `1..crud.MAX_PAGE` and the size to
 | `training_resources.py`, `audit_indicators.py` | Legacy registers on `crud`, with web screens and JSON endpoints |
 | `users.py` | User accounts: administration and self-service (see below) |
 | `api_tokens.py` | Bearer tokens for non-browser adapters (see below) |
-| `audit_log.py` | Read-only view of the append-only audit log for the web screen: filters on indexed columns, `api_tokens` rows hidden from viewers who may not read `API_TOKENS`, and sensitive keys dropped again for display (`audit.is_sensitive`). Also the service of the read-only MCP module `registro_auditoria`, which renders each entry through `changes` (never the raw snapshots) |
+| `audit_log.py` | Read-only view of the append-only audit log for the web screen: filters on indexed columns, `api_tokens` rows hidden from viewers who may not read `API_TOKENS`, and sensitive keys dropped again for display (`audit.is_sensitive`). Also the service of the read-only MCP module `registro_auditoria`, which renders each entry through `changes` (never the raw snapshots) and returns the reason of a delete (`motivo`). Every delete goes through `audit.record(..., "delete")`, which requires `Actor.reason` (the web actor takes it from the posted `motivo`) or an explicit `reason=`, and raises `ValidationError` otherwise; an update that removes child rows uses `audit.reason_or(actor, fixed_text)` |
 | `policy.py`, `actor.py`, `errors.py`, `audit.py`, `attribution.py`, `fields.py` | The shared kernel |
 
 ## Actor and channels

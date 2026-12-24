@@ -43,7 +43,7 @@ class LeadershipScreens(RegisterRoutesBase):
         self.seed_with(people, {'nombre': 'Other leader', 'rol_ids': [1]})
         self.assertEqual(302, self.client.post('/liderazgo/nueva', data=FORM | {'person_id': '2'}).status_code)
         with self.app.app_context():
-            people.update(db.session, Actor(1, 'probe', RoleEnum.ADMINISTRADOR, 'web'), 1,
+            people.update(db.session, Actor(1, 'probe', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba"), 1,
                           {'activo': False, 'rol_ids': []})
             db.session.commit()
         before = self.state()
@@ -103,7 +103,7 @@ class LeadershipScreens(RegisterRoutesBase):
     @staticmethod
     def actor():
         from app.services.actor import Actor
-        return Actor(1, 'fixture', RoleEnum.ADMINISTRADOR, 'web')
+        return Actor(1, 'fixture', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
 
     def test_invalid_subclause_and_blank_description_rejected(self):
         self.flag()

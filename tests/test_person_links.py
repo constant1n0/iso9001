@@ -33,7 +33,7 @@ from app.services.actor import Actor
 
 POSTGRES_URI = os.environ.get("TEST_POSTGRES_URI")
 # No user id: attribution and audit rows stay valid when SQLite enforces foreign keys.
-ADMIN = Actor(user_id=None, label="cli", role=RoleEnum.ADMINISTRADOR, channel="cli")
+ADMIN = Actor(user_id=None, label="cli", role=RoleEnum.ADMINISTRADOR, channel="cli", reason="Motivo de prueba")
 
 # Service module, reference field, legacy text field and minimal valid data.
 LINKS = (

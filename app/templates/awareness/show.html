@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_partials/ui.html" import page_header %}
+{% from "_partials/ui.html" import page_header, delete_form %}
 {% block title %}Sesión de sensibilización{% endblock %}
 {% block crumb %}Personas y competencia · Sensibilización{% endblock %}
 {% block content %}
@@ -21,7 +21,7 @@
 <a class="btn" href="{{ url_for('awareness.edit_session', session_id=session.id) }}">Editar</a>
 <form method="post" action="{{ url_for('awareness.close_session', session_id=session.id) }}" data-confirm="Cerrar la sesión impide modificar su contenido. ¿Continuar?">{{ action_form.hidden_tag() }}<button class="btn btn--primary" type="submit">Cerrar sesión</button></form>
 {% endif %}
-{% if can('delete', 'awareness') %}<form method="post" action="{{ url_for('awareness.delete_session', session_id=session.id) }}" data-confirm="¿Eliminar este borrador?">{{ action_form.hidden_tag() }}<button class="btn btn--danger" type="submit">Eliminar borrador</button></form>{% endif %}
+{% if can('delete', 'awareness') %}{{ delete_form(url_for('awareness.delete_session', session_id=session.id), '¿Eliminar este borrador?', 'Eliminar borrador') }}{% endif %}
 {% endif %}
 <a class="btn" href="{{ url_for('awareness.list_sessions') }}">Volver</a>
 {% endblock %}

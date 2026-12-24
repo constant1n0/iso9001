@@ -53,7 +53,7 @@ class ImprovementRoutesTestCase(RegisterRoutesBase):
 
         with self.app.app_context():
             for role, uid in self.ids.items():
-                people.create(db.session, Actor(None, 'seed', RoleEnum.ADMINISTRADOR, 'system'),
+                people.create(db.session, Actor(None, 'seed', RoleEnum.ADMINISTRADOR, 'system', reason="Motivo de prueba"),
                               {'nombre': role.name, 'user_id': uid})
             db.session.commit()
         for role in RoleEnum:

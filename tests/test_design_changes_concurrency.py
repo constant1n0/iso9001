@@ -29,7 +29,7 @@ class DesignCompletionContention(unittest.TestCase):
             user = User(username='approver', password='unused', role=RoleEnum.ADMINISTRADOR)
             session.add(user)
             session.flush()
-            self.admin = Actor(user.id, 'Approver', RoleEnum.ADMINISTRADOR, 'web')
+            self.admin = Actor(user.id, 'Approver', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
             people.create(session, parent_lock.WHO, {'nombre': 'Approver', 'user_id': user.id})
             design.stages.create(session, parent_lock.WHO, dict(project_id=self.project_id,
                 name='Plan', owner_id=self.owner_id), today=parent_lock.DAY)

@@ -14,6 +14,7 @@
     <dt>Acción</dt><dd>{{ action_labels.get(entry.action, entry.action) }}</dd>
     <dt>Registro</dt><dd>{{ entry.entity_type }}</dd>
     <dt>Id del registro</dt><dd>{{ entry.entity_id if entry.entity_id is not none else '—' }}</dd>
+    {% if entry.action == 'delete' %}<dt>Motivo del borrado</dt><dd>{{ entry.motivo if entry.motivo else '—' }}</dd>{% endif %}
     <dt>Id de la petición</dt><dd>{{ entry.request_id or '—' }}</dd>
 </dl>
 {% if changes %}

@@ -30,7 +30,7 @@ R = EstadoRevision
 OBSOLETE_ON = date(2024, 1, 31)  # revision 1 became obsolete when revision 2 was published
 TODAY = date(2026, 10, 30)
 ENDS_ON = date(2025, 1, 31)  # 12 months after OBSOLETE_ON
-WEB_ADMIN = Actor(1, "admin", ADMIN, "web")
+WEB_ADMIN = Actor(1, "admin", ADMIN, "web", reason="Motivo de prueba")
 WEB_AUDITOR = Actor(2, "auditor", AUDITOR, "web")
 
 
@@ -528,7 +528,7 @@ class McpDispositionTestCase(McpDbCase):
     async def test_documents_read_output_shows_origin_retention_and_dispositions(self) -> None:
         db.session.add(Person(nombre="Ana"))
         db.session.commit()
-        system = Actor(None, "seed", ADMIN, "system")
+        system = Actor(None, "seed", ADMIN, "system", reason="Motivo de prueba")
         created = documents.create(db.session, system, {
             "title": "Norma", "code": "N-1", "category": "OTRO", "owner_id": 1, "author_id": 1,
             "content": "v1", "origen_externo": True, "emisor_externo": "AENOR",

@@ -986,6 +986,13 @@ de solo consulta: nadie puede cambiar ni borrar una entrada.
   registro en ese momento.
 - Las contraseñas y los tokens nunca se muestran, y las entradas de los tokens
   de API solo las ve el Administrador.
+- **Motivo del borrado**: borrar un registro de forma definitiva sigue siendo
+  cosa de los administradores, pero el botón **Eliminar** pide siempre el
+  **Motivo del borrado** (obligatorio, hasta 500 caracteres); sin motivo no se
+  borra nada. El motivo queda en el registro de auditoría junto con la
+  instantánea del registro borrado y se ve en la entrada y en la lista
+  (columna **Motivo del borrado**). Los borrados anteriores a este cambio no
+  tienen motivo. Por MCP no se puede borrar.
 - **Agentes MCP**: el módulo `registro_auditoria` permite a un agente con un
   token de lectura y rol Administrador o Auditor consultar y filtrar las
   entradas (con los mismos filtros que la pantalla, con las fechas en UTC),

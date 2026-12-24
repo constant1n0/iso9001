@@ -82,6 +82,7 @@ NOT_DRAFT = "Solo se puede aprobar un programa en borrador."
 APPROVER_REQUIRED = "Indica la persona que aprueba el programa."
 DUPLICATE = "Ya existe un programa de auditoría para ese año."
 LINE_NOT_FOUND = "Proceso del programa no encontrado."
+REPLACED_LINE_REASON = "Proceso retirado al modificar el programa."
 UNKNOWN_PROCESS = "El campo «proceso_id» no corresponde a ningún proceso."
 LINE_DUPLICATE = "Ese proceso ya está en el programa."
 LINE_PROCESS_FIXED = "El proceso de una línea no se puede cambiar: quita la línea y añade otra."
@@ -412,8 +413,10 @@ def remove_line(session: Session, actor: Actor, programme_id: int, line_id: int)
     _remove_line(session, actor, _line(session, programme_id, line_id))
 
 
-def _remove_line(session: Session, actor: Actor, line: ProgramaProceso) -> None:
-    audit.record(session, actor, "delete", line)
+def _remove_line(session: Session, actor: Actor, line: ProgramaProceso,
+                 reason: str | None = None) -> None:
+    """Delete one line; ``reason`` defaults to the actor's (a delete needs one)."""
+    audit.record(session, actor, "delete", line, reason=reason)
     session.delete(line)
     _flush(session, LINE_NOT_FOUND)
 
@@ -451,7 +454,7 @@ def _replace_lines(session: Session, actor: Actor, programme: ProgramaAuditoria,
     current = {line.proceso_id: line for line in _lines(session, programme.id)}
     for process_id, line in current.items():
         if process_id not in wanted:
-            _remove_line(session, actor, line)
+            _remove_line(session, actor, line, audit.reason_or(actor, REPLACED_LINE_REASON))
     for process_id in sorted(wanted):
         if process_id in current:
             crud.update(LINE_SPEC, session, actor, current[process_id].id, wanted[process_id])

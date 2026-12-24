@@ -36,7 +36,7 @@ from app.services import policy as central_policy
 from app.services.actor import Actor
 from app.services.policy import Action, Resource
 
-WEB = Actor(None, "test", ADMIN, "web")
+WEB = Actor(None, "test", ADMIN, "web", reason="Motivo de prueba")
 SESSIONS, ROLES = "/sensibilizacion", "/roles"
 INVALID_ROLE = "El campo «{key}» no corresponde a ningún rol."
 NOT_A_LIST = "El campo «role_ids» debe ser una lista de identificadores."

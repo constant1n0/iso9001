@@ -20,7 +20,7 @@ from app.services.errors import ValidationError
 from test_equipment_concurrency import _worker_backend
 
 URI = os.environ.get('TEST_POSTGRES_URI')
-WHO = Actor(None, 'design-contention', RoleEnum.ADMINISTRADOR, 'web')
+WHO = Actor(None, 'design-contention', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
 DAY = date(2026, 1, 1)
 
 

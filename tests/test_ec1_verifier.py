@@ -19,7 +19,7 @@ from app.services.actor import Actor
 from app.services.errors import ValidationError, PermissionDenied
 
 DAY = date(2026, 11, 2)
-ADMIN = Actor(None, "verifier", RoleEnum.ADMINISTRADOR, "cli")
+ADMIN = Actor(None, "verifier", RoleEnum.ADMINISTRADOR, "cli", reason="Motivo de prueba")
 PASS = dict(fecha=DAY, tipo="verificacion", resultado="apto", realizado_por="Lab",
             referencia="REF-1", fecha_proxima=DAY + timedelta(days=1),
             etiqueta_actualizada=True, proteccion_intacta=True)

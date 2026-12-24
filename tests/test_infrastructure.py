@@ -11,7 +11,7 @@ from test_nonconformity_service import ServiceBase
 
 DAY = date(2026, 11, 2)
 NEXT = DAY + timedelta(days=30)
-ADMIN = Actor(7, 'maintainer', RoleEnum.ADMINISTRADOR, 'cli')
+ADMIN = Actor(7, 'maintainer', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 MASTER = dict(codigo='INF-1', nombre='Prensa', tipo='equipo_proceso', ubicacion='Taller',
               frecuencia='Cada mes', fecha_proxima=DAY)
 ENTRY = dict(fecha=DAY, tipo='preventivo', resultado='conforme', realizado_por='Servicio técnico',

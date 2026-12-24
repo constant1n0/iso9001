@@ -29,7 +29,7 @@ from app.services.errors import ValidationError
 
 URI = os.environ.get('TEST_POSTGRES_URI')
 DAY = date(2026, 11, 2)
-ADMIN = Actor(None, 'contention-test', RoleEnum.ADMINISTRADOR, 'cli')
+ADMIN = Actor(None, 'contention-test', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 PASS = dict(tipo='verificacion', resultado='apto', realizado_por='Laboratorio',
             referencia='Patrón trazable R-1', fecha_proxima=DAY + timedelta(days=365),
             etiqueta_actualizada=True, proteccion_intacta=True)

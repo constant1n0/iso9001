@@ -12,7 +12,7 @@ from test_nonconformity_service import ServiceBase
 
 DAY = date(2020, 1, 2)
 NEXT = DAY + timedelta(days=30)
-ADMIN = Actor(7, 'maintainer', RoleEnum.ADMINISTRADOR, 'cli')
+ADMIN = Actor(7, 'maintainer', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 MASTER = dict(proceso_id=1, descripcion='Dimensional inspection', criterio='Tolerance 1 mm',
               frecuencia='Every batch', registro_esperado='Inspection report', fecha_proxima=DAY)
 ENTRY = dict(control_id=1, fecha=DAY, resultado='conforme', realizado_por='Ana',

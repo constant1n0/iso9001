@@ -26,7 +26,7 @@ from app.services.errors import Conflict, ValidationError
 ADMIN, AUDITOR, OPERATIVO = RoleEnum.ADMINISTRADOR, RoleEnum.AUDITOR, RoleEnum.OPERATIVO
 BASE = "/competencias"
 REQ = f"{BASE}/requisitos"
-SYSTEM = Actor(1, "seed", ADMIN, "system")
+SYSTEM = Actor(1, "seed", ADMIN, "system", reason="Motivo de prueba")
 
 
 class CompetenceRoutesBase(PeopleRoutesBase):

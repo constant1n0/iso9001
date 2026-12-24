@@ -24,7 +24,7 @@ from app.services.actor import Actor
 
 ADMIN, AUDITOR, OPERATIVO = RoleEnum.ADMINISTRADOR, RoleEnum.AUDITOR, RoleEnum.OPERATIVO
 BASE = "/personas"
-SYSTEM = Actor(1, "seed", ADMIN, "system")
+SYSTEM = Actor(1, "seed", ADMIN, "system", reason="Motivo de prueba")
 
 
 class PeopleRoutesBase(RegisterRoutesBase):

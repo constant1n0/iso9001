@@ -15,7 +15,7 @@
 # junto con este programa. En caso contrario, consulte <https://www.gnu.org/licenses/>.
  -->
 {% extends "base.html" %}
-{% from "_partials/ui.html" import page_header, action_form, empty_state %}
+{% from "_partials/ui.html" import page_header, action_form, delete_form, empty_state %}
 {% from "documents/_macros.html" import fecha, estado_badge, attachment_link %}
 {# human_size is document_files.human_size, which also words the upload limit. #}
 {% macro attachment_item(revision) %}
@@ -155,7 +155,7 @@
             {{ action_form(url_for('document.detach_attachment', document_id=document.id, revision_id=pendiente.id), 'Quitar fichero', '¿Quitar el fichero de esta revisión?') }}
             {% endif %}
             {% if vigente %}
-            {{ action_form(url_for('document.discard_draft', document_id=document.id, revision_id=pendiente.id), 'Descartar borrador', '¿Descartar la revisión ' ~ pendiente.numero ~ ' y su fichero?', 'danger') }}
+            {{ delete_form(url_for('document.discard_draft', document_id=document.id, revision_id=pendiente.id), '¿Descartar la revisión ' ~ pendiente.numero ~ ' y su fichero?', 'Descartar borrador') }}
             {% endif %}
             {% elif state == 'en_revision' %}
             {% if may_approve %}

@@ -37,7 +37,7 @@ class DecisionContention(unittest.TestCase):
         engine = base.execution_options(schema_translate_map={None: schema})
         with engine.begin() as connection:
             db.metadata.create_all(connection)
-        who = Actor(1, 'Authority', RoleEnum.ADMINISTRADOR, 'web')
+        who = Actor(1, 'Authority', RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
         with Session(engine) as session:
             session.add(User(id=1, username='authority', email='authority@example.test',
                              password='unused', role=RoleEnum.ADMINISTRADOR))

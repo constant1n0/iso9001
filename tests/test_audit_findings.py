@@ -38,7 +38,7 @@ from app.services.actor import Actor
 POSTGRES_URI = os.environ.get("TEST_POSTGRES_URI")
 ADMIN, AUDITOR, OPERATIVO = RoleEnum.ADMINISTRADOR, RoleEnum.AUDITOR, RoleEnum.OPERATIVO
 # No user id: attribution and audit rows stay valid when SQLite enforces foreign keys.
-CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli")
+CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli", reason="Motivo de prueba")
 AUDIT = {"area_auditada": "Compras", "fecha": date(2026, 10, 1), "auditor": "Luis",
          "resultado": "Dos hallazgos"}
 FINDING = {"tipo": "observacion", "descripcion": "Registro de compras sin firmar"}
@@ -453,7 +453,7 @@ class ForeignKeyCases:
         # breaks ``fk_audit_logs_actor_user_id_users``, not the findings key.
         self.enforce_foreign_keys()
         found = self.new_audit()
-        ghost = Actor(user_id=424242, label="ghost", role=ADMIN, channel="cli")
+        ghost = Actor(user_id=424242, label="ghost", role=ADMIN, channel="cli", reason="Motivo de prueba")
         with self.assertRaises(errors().Conflict) as caught:
             audits().delete(db.session, ghost, found.id)
         self.assertIsInstance(caught.exception.__cause__, IntegrityError)

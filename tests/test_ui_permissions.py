@@ -194,7 +194,7 @@ class UiPermissionsTestCase(unittest.TestCase):
         from app.services import documents
         from app.services.actor import Actor
 
-        system = Actor(None, "seed", ADMIN, "system")
+        system = Actor(None, "seed", ADMIN, "system", reason="Motivo de prueba")
         with self.app.app_context():
             approver = Person(nombre="Aprobadora")
             db.session.add(approver)
@@ -279,7 +279,7 @@ class UiPermissionsTestCase(unittest.TestCase):
         from app.services import audit_programmes, audits
         from app.services.actor import Actor
 
-        system = Actor(None, "seed", ADMIN, "system")
+        system = Actor(None, "seed", ADMIN, "system", reason="Motivo de prueba")
         with self.app.app_context():
             draft = ProgramaAuditoria.query.one().id
             approved = audit_programmes.create(db.session, system, {
@@ -312,7 +312,7 @@ class UiPermissionsTestCase(unittest.TestCase):
         from app.services import audit_findings, audits
         from app.services.actor import Actor
 
-        system = Actor(None, "seed", ADMIN, "system")
+        system = Actor(None, "seed", ADMIN, "system", reason="Motivo de prueba")
         with self.app.app_context():
             open_id = Auditoria.query.one().id
             cancelled_id = audits.create(db.session, system, {
@@ -351,7 +351,7 @@ class UiPermissionsTestCase(unittest.TestCase):
         from app.services import quality_objectives as qo
         from app.services.actor import Actor
 
-        system = Actor(None, "seed", ADMIN, "system")
+        system = Actor(None, "seed", ADMIN, "system", reason="Motivo de prueba")
         with self.app.app_context():
             def objective(titulo):
                 return qo.objectives.create(db.session, system, {
@@ -407,7 +407,7 @@ class UiPermissionsTestCase(unittest.TestCase):
         from app.services import management_reviews as mr
         from app.services.actor import Actor
 
-        system = Actor(None, "seed", ADMIN, "system")
+        system = Actor(None, "seed", ADMIN, "system", reason="Motivo de prueba")
         with self.app.app_context():
             def review(*steps, action=True):
                 rid = mr.reviews.create(db.session, system, {
@@ -463,7 +463,7 @@ class UiPermissionsTestCase(unittest.TestCase):
         from app.services import risks
         from app.services.actor import Actor
 
-        system = Actor(None, "seed", ADMIN, "system")
+        system = Actor(None, "seed", ADMIN, "system", reason="Motivo de prueba")
         with self.app.app_context():
             def record(register, titulo, estado=None, action=None):
                 found = getattr(risks, register).create(db.session, system, {
@@ -533,7 +533,7 @@ class UiPermissionsTestCase(unittest.TestCase):
         from app.services import roles_responsibilities as rr
         from app.services.actor import Actor
 
-        system = Actor(None, "seed", ADMIN, "system")
+        system = Actor(None, "seed", ADMIN, "system", reason="Motivo de prueba")
         with self.app.app_context():
             def process(nombre, **values):
                 return po.create(db.session, system, {"proceso": nombre, **values}).id_proceso
@@ -575,7 +575,7 @@ class UiPermissionsTestCase(unittest.TestCase):
         from app.services import audit_indicators, training_resources
         from app.services.actor import Actor
 
-        system = Actor(None, "seed", ADMIN, "system")
+        system = Actor(None, "seed", ADMIN, "system", reason="Motivo de prueba")
         with self.app.app_context():
             resource = training_resources.create(
                 db.session, system, {"recurso_necesario": "Sala"}).id_recurso
@@ -603,7 +603,7 @@ class UiPermissionsTestCase(unittest.TestCase):
         from app.services import providers
         from app.services.actor import Actor
 
-        system = Actor(None, "seed", ADMIN, "system")
+        system = Actor(None, "seed", ADMIN, "system", reason="Motivo de prueba")
         with self.app.app_context():
             def provider(nombre):
                 return providers.providers.create(db.session, system, {
@@ -661,7 +661,7 @@ class UiPermissionsTestCase(unittest.TestCase):
         from app.services import context_issues
         from app.services.actor import Actor
 
-        system = Actor(None, "seed", ADMIN, "system")
+        system = Actor(None, "seed", ADMIN, "system", reason="Motivo de prueba")
         with self.app.app_context():
             issue = context_issues.issues.create(db.session, system, {
                 "tipo": "externa", "categoria": "legal", "titulo": "Normativa",
@@ -683,7 +683,7 @@ class UiPermissionsTestCase(unittest.TestCase):
         from app.services import qms_changes
         from app.services.actor import Actor
 
-        system = Actor(None, "seed", ADMIN, "system")
+        system = Actor(None, "seed", ADMIN, "system", reason="Motivo de prueba")
         with self.app.app_context():
             change = qms_changes.changes.create(db.session, system, {
                 "titulo": "Nuevo ERP", "descripcion": "d", "origen": "otro", "proposito": "p",
@@ -707,7 +707,7 @@ class UiPermissionsTestCase(unittest.TestCase):
         from app.services import qms_scope
         from app.services.actor import Actor
 
-        system = Actor(None, "seed", ADMIN, "system")
+        system = Actor(None, "seed", ADMIN, "system", reason="Motivo de prueba")
         with self.app.app_context():
             draft = qms_scope.new_draft(db.session, system, {"declaracion": "Alcance"}).id
             db.session.get(Person, self.owner_id).user_id = self.ids[ADMIN]  # the approver
@@ -721,7 +721,7 @@ class UiPermissionsTestCase(unittest.TestCase):
                          f'action="{draft_page}/aprobar"': admins, ">Aprobar<": admins},
         })
         with self.app.app_context():
-            qms_scope.approve(db.session, Actor(self.ids[ADMIN], "admin", ADMIN, "web"), draft,
+            qms_scope.approve(db.session, Actor(self.ids[ADMIN], "admin", ADMIN, "web", reason="Motivo de prueba"), draft,
                               today=DAY)
             db.session.commit()
         self._check_controls({

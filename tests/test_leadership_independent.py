@@ -65,7 +65,7 @@ class IndependentWeb(RegisterRoutesBase):
         self.seed_with(people, {'nombre': 'Inactive', 'activo': False, 'rol_ids': [1, 2]})
         self.seed_with(people, {'nombre': 'Not management'})
         with self.app.app_context():
-            who = Actor(1, 'probe', ADMIN, 'web')
+            who = Actor(1, 'probe', ADMIN, 'web', reason="Motivo de prueba")
             people.update(db.session, who, 1, {'rol_ids': [1, 2]})
             db.session.commit()
             self.assertEqual([1], [p.id for p in leadership.top_management(db.session, who)])
@@ -86,7 +86,7 @@ class IndependentWeb(RegisterRoutesBase):
             for channel in ('mcp', 'cli', 'system'):
                 before = hashes()
                 with self.assertRaises(PermissionDenied):
-                    leadership.annul(db.session, Actor(1, 'probe', ADMIN, channel), 1, 'No')
+                    leadership.annul(db.session, Actor(1, 'probe', ADMIN, channel, reason="Motivo de prueba"), 1, 'No')
                 self.assertEqual(before, hashes())
         for role in RoleEnum:
             self.login(role)
@@ -246,7 +246,7 @@ class IndependentMcp(McpDbCase):
         db.session.commit()
         result = await self.call(mcp_actor(), 'qms_create', {'module': 'leadership_evidence', 'data': PAYLOAD})
         self.assertFalse(result.is_error)
-        leadership.annul(db.session, Actor(1, 'probe', ADMIN, 'web'), 1, 'Duplicate')
+        leadership.annul(db.session, Actor(1, 'probe', ADMIN, 'web', reason="Motivo de prueba"), 1, 'Duplicate')
         db.session.commit()
         before = hashes()
         for role in RoleEnum:

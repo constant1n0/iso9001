@@ -2475,7 +2475,7 @@ class MigrationsTestCase(unittest.TestCase):
     def test_document_origin_retention_and_disposition_upgrade_keeps_data_guards_it_and_downgrade_drops_it(self):
         from alembic.script import ScriptDirectory
         scripts = ScriptDirectory(MIGRATIONS_DIR)
-        self.assertEqual(['f1a3c5e7b9d2'], scripts.get_heads())
+        self.assertEqual(1, len(scripts.get_heads()))  # later revisions move the head on
         self.assertEqual('e6a8c0d2f4b7', scripts.get_revision('f1a3c5e7b9d2').down_revision)
         columns = {'origen_externo', 'emisor_externo', 'conservacion_meses'}
         with self.app.app_context():
@@ -2553,6 +2553,53 @@ class MigrationsTestCase(unittest.TestCase):
             for name, rows in before.items():  # the records themselves are kept
                 with self.subTest(table=name):
                     self._assert_rows_kept(rows, f'SELECT * FROM {name}')
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
+    def test_audit_log_deletion_reason_upgrade_keeps_rows_guards_it_and_downgrade_drops_it(self):
+        from alembic.script import ScriptDirectory
+        scripts = ScriptDirectory(MIGRATIONS_DIR)
+        self.assertEqual(1, len(scripts.get_heads()))
+        self.assertEqual('f1a3c5e7b9d2', scripts.get_revision('a7c9e1f3b5d4').down_revision)
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='f1a3c5e7b9d2')
+            self.assertNotIn('motivo', {c['name'] for c in inspect(db.engine).get_columns('audit_logs')})
+            with db.engine.begin() as connection:
+                for action in ('create', 'delete'):
+                    connection.execute(text(
+                        "INSERT INTO audit_logs (entity_type, entity_id, action, actor_label, channel) "
+                        f"VALUES ('clientes', 1, '{action}', 'Ana', 'web')"))
+            before = self._named_rows('SELECT * FROM audit_logs ORDER BY id')
+            upgrade(directory=MIGRATIONS_DIR)
+            self._assert_rows_kept(before, 'SELECT * FROM audit_logs ORDER BY id')  # none backfilled
+            self.assertEqual([(None,), (None,)], self._rows('SELECT motivo FROM audit_logs ORDER BY id'))
+            inspector = inspect(db.engine)
+            found = {c['name']: c for c in inspector.get_columns('audit_logs')}
+            self.assertTrue(found['motivo']['nullable'])
+            self.assertIn('ck_audit_logs_motivo',
+                          {c['name'] for c in inspector.get_check_constraints('audit_logs')})
+            self.assertEqual([], self._schema_differences())
+            insert = ("INSERT INTO audit_logs (entity_type, entity_id, action, actor_label, channel, "
+                      "motivo) VALUES ('clientes', 2, '{action}', 'Ana', 'web', {motivo})")
+            with db.engine.begin() as connection:
+                connection.execute(text(insert.format(action='delete', motivo="'Duplicado'")))
+                connection.execute(text(insert.format(action='delete', motivo="'" + 'x' * 500 + "'")))
+                connection.execute(text(insert.format(action='create', motivo='NULL')))
+            for refused in (
+                insert.format(action='create', motivo="'Duplicado'"),  # only a delete has a reason
+                insert.format(action='update', motivo="'Duplicado'"),
+                insert.format(action='delete', motivo="'   '"),
+                insert.format(action='delete', motivo="''"),
+                insert.format(action='delete', motivo="'" + 'x' * 501 + "'"),
+            ):
+                with self.subTest(refused=refused[-40:]), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(refused))
+            downgrade(directory=MIGRATIONS_DIR, revision='f1a3c5e7b9d2')
+            self.assertNotIn('motivo', {c['name'] for c in inspect(db.engine).get_columns('audit_logs')})
+            self.assertNotIn('ck_audit_logs_motivo', {
+                c['name'] for c in inspect(db.engine).get_check_constraints('audit_logs')})
+            self.assertEqual(5, len(self._rows('SELECT id FROM audit_logs')))  # the rows are kept
             upgrade(directory=MIGRATIONS_DIR)
             self.assertEqual([], self._schema_differences())
 

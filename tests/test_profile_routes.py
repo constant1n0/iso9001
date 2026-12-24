@@ -28,7 +28,7 @@ from app.services import users as users_service
 from app.services.actor import Actor
 
 BASE = "/perfil"
-CLI_ADMIN = Actor(user_id=None, label="cli:operator", role=ADMIN, channel="cli")
+CLI_ADMIN = Actor(user_id=None, label="cli:operator", role=ADMIN, channel="cli", reason="Motivo de prueba")
 NEW_PASSWORD = "ClaveNueva2026"
 WRONG_PASSWORD = "NoEsLaMia2026"
 EMAIL_CHANGED = ("success", "Correo electrónico actualizado exitosamente")

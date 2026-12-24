@@ -20,7 +20,7 @@ CHECK = dict(fecha='2020-01-01', tipo='calibracion', resultado='apto', realizado
 YES = dict(etiqueta_actualizada='si', proteccion_intacta='si')
 FAILED = dict(resultado='no_apto', fecha_proxima='', evaluacion_impacto='Lote revisado',
               acciones='Recomprobar')
-ADMIN = Actor(None, 'verifier', RoleEnum.ADMINISTRADOR, 'cli')
+ADMIN = Actor(None, 'verifier', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 DAY = date(2026, 11, 2)
 
 

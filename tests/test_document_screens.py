@@ -35,7 +35,7 @@ from app.services.errors import ValidationError
 
 PASSWORD_HASH = generate_password_hash("StrongPassword123!")
 ADMIN, AUDITOR, OPERATIVO = RoleEnum.ADMINISTRADOR, RoleEnum.AUDITOR, RoleEnum.OPERATIVO
-SYSTEM = Actor(None, "seed", ADMIN, "system")  # linked to no person: it approves anything
+SYSTEM = Actor(None, "seed", ADMIN, "system", reason="Motivo de prueba")  # linked to no person: it approves anything
 BASE = "/documents"
 SEEDED = date(2026, 10, 5)
 TODAY = date(2026, 10, 30)

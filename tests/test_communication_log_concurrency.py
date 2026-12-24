@@ -26,7 +26,7 @@ from test_communication_log import LOG, PLAN
 
 URI = os.environ.get('TEST_POSTGRES_URI')
 DAY = date(2020, 1, 2)
-ADMIN = Actor(None, 'contention-test', RoleEnum.ADMINISTRADOR, 'cli')
+ADMIN = Actor(None, 'contention-test', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 
 
 @unittest.skipUnless(URI or os.environ.get('CI'), 'TEST_POSTGRES_URI is not set')

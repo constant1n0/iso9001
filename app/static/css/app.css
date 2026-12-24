@@ -324,6 +324,9 @@ ul, ol { padding-left: var(--space-5); }
 .btn--block { width: 100%; }
 
 .inline-form { display: inline; margin: 0; }
+/* The reason a permanent delete asks for sits beside its button (D8 of quality-hardening). */
+.delete-form__reason { display: inline-block; margin: 0 var(--space-2, 0.5rem) 0 0; }
+.delete-form__reason input { width: 14rem; max-width: 100%; }
 
 .card { border: 1px solid var(--ink-3); border-radius: var(--radius); background: var(--ink-1); }
 .card__header {

@@ -38,7 +38,7 @@ class ChangeCase(DesignCase):
         db.session.commit()
         self.approver_id = person.id
         self.admin = Actor(self.ids[RoleEnum.ADMINISTRADOR], 'Admin',
-                           RoleEnum.ADMINISTRADOR, 'web')
+                           RoleEnum.ADMINISTRADOR, 'web', reason="Motivo de prueba")
 
     def output(self, **values):
         row = design_io.outputs.create(db.session, self.who,

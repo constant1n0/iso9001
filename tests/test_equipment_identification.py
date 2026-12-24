@@ -20,7 +20,7 @@ from test_nonconformity_service import ServiceBase
 from app.services.actor import Actor
 
 TODAY = date(2026, 11, 2)
-ADMIN = Actor(None, 'test', RoleEnum.ADMINISTRADOR, 'cli')
+ADMIN = Actor(None, 'test', RoleEnum.ADMINISTRADOR, 'cli', reason="Motivo de prueba")
 ANSWERS = dict(etiqueta_actualizada=True, proteccion_intacta=True)
 MASTER = dict(codigo='EQ-1', nombre='Balanza', responsable_id='')
 FORM_CHECK = dict(fecha='2020-01-01', tipo='calibracion', resultado='apto',

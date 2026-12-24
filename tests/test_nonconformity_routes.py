@@ -87,7 +87,7 @@ class NonconformityRoutesTestCase(unittest.TestCase):
         from app.services.actor import Actor
 
         with self.app.app_context():
-            who = Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system")
+            who = Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system", reason="Motivo de prueba")
             nc = nonconformities.create(
                 db.session,
                 who,
@@ -110,7 +110,7 @@ class NonconformityRoutesTestCase(unittest.TestCase):
         authority = self.seed_person("Eva Authority")
         with self.app.app_context():
             process = process_operations.create(
-                db.session, Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system"),
+                db.session, Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system", reason="Motivo de prueba"),
                 {"proceso": "Production"})
             db.session.commit()
             process_id = process.id_proceso
@@ -454,7 +454,7 @@ class NonconformityRoutesTestCase(unittest.TestCase):
         from app.services.actor import Actor
 
         with self.app.app_context():
-            person = people.create(db.session, Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system"),
+            person = people.create(db.session, Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system", reason="Motivo de prueba"),
                                    {"nombre": nombre})
             db.session.commit()
             return person.id
@@ -466,7 +466,7 @@ class NonconformityRoutesTestCase(unittest.TestCase):
         from app.services import corrective_actions
         from app.services.actor import Actor
 
-        who = Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system")
+        who = Actor(1, "seed", RoleEnum.ADMINISTRADOR, "system", reason="Motivo de prueba")
         with self.app.app_context():
             action = corrective_actions.create(db.session, who, {
                 "no_conformidad_id": nc_id, "descripcion": descripcion,

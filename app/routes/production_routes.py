@@ -22,7 +22,7 @@ from ..services import (clientes, customer_orders, design_io, equipment, people,
                         production, production_records, production_changes, qms_scope,
                         production_property, production_post_delivery)
 from ..utils.permissions import require_permission
-from ..utils.web_actor import current_actor
+from ..utils.web_actor import REASON_FIELD, current_actor
 from .auditoria_routes import committed
 from .design_routes import _control_payload_refused
 from .people_routes import form_data, saved
@@ -435,7 +435,7 @@ def _refused(form: Any) -> bool:
             # A JSON or other body would be silently ignored by form handling: refuse it.
             flash('Envía los datos desde el formulario.', 'danger')
             return True
-        unknown = (set(request.form) | set(request.files)) - {field.name for field in form}
+        unknown = (set(request.form) | set(request.files)) - {field.name for field in form} - {REASON_FIELD}
         if unknown:
             flash(f'Campos no permitidos: {", ".join(sorted(unknown))}.', 'danger')
             return True

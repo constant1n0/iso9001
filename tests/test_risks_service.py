@@ -38,7 +38,7 @@ from app.services.actor import Actor
 ADMIN, AUDITOR, OPERATIVO = RoleEnum.ADMINISTRADOR, RoleEnum.AUDITOR, RoleEnum.OPERATIVO
 POSTGRES_URI = os.environ.get("TEST_POSTGRES_URI")
 # No user id: attribution and audit rows stay valid without a users row.
-CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli")
+CLI = Actor(user_id=None, label="cli", role=ADMIN, channel="cli", reason="Motivo de prueba")
 TODAY = date(2026, 10, 17)
 RISK = {"titulo": "Rotación de personal", "descripcion": "Salida de técnicos clave",
         "origen": "interno"}
