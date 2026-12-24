@@ -408,6 +408,22 @@ class ObjectiveActionsTestCase(Base):
             self.assertEqual((90, False), (state["ultimo_valor"], state["cumple"]))
 
 
+class ActionOwnerTestCase(Base):
+    def test_the_owner_of_an_objective_action_cannot_be_deleted(self) -> None:
+        from app.services import people
+        from app.services.errors import Conflict
+
+        objective = self.objective()
+        with self.app.app_context():
+            owner = people.create(db.session, SYSTEM, {"nombre": "Lola Ruiz"}).id
+            quality_objectives.actions.create(db.session, SYSTEM, {
+                "objetivo_id": objective, "descripcion": "Revisar el plan",
+                "responsable_id": owner, "fecha_limite": date(2026, 11, 30)}, today=TODAY)
+            db.session.commit()
+            with self.assertRaises(Conflict):
+                people.delete(db.session, SYSTEM, owner)
+
+
 class ObjectiveLinksTestCase(Base):
     def test_an_objective_cites_the_policy_revision_risks_and_opportunities(self) -> None:
         vigente, obsoleto, borrador = self.policy(("obsoleto", "vigente", "borrador"))
