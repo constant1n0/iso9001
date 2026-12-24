@@ -212,6 +212,12 @@ LINE_NOT_AN_OBJECT = (
     "Cada línea de «{key}» debe ser un objeto con «nombre» y, si quieres, «descripcion».")
 LINE_NAME_REQUIRED = "Cada línea de «{key}» necesita un nombre («nombre»)."
 LINE_TOO_LONG = "El nombre de una línea de «{key}» no puede pasar de {max} caracteres."
+LINE_NAME_SEPARATOR = (
+    "El nombre de una línea de «{key}» no puede contener «|»; separa nombre y descripción "
+    "con «descripcion».")
+LINE_BREAK = (
+    "El nombre y la descripción de una línea de «{key}» no pueden contener saltos de línea; "
+    "cada línea se guarda en una sola fila.")
 DUPLICATE_LINE = "La línea «{name}» está repetida en «{key}»."
 TOO_MANY_LINES = "«{key}» admite como máximo {max} líneas."
 BAD_FILTER = "El filtro «estado» no admite ese valor."
@@ -698,11 +704,16 @@ def _lines(data: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
             name = name.strip()
             if len(name) > LINE_NAME_MAX:
                 raise ValidationError(LINE_TOO_LONG.format(key=key, max=LINE_NAME_MAX))
+            if "|" in name:  # the web box reads ``nombre | descripción``
+                raise ValidationError(LINE_NAME_SEPARATOR.format(key=key))
             if name.casefold() in seen:
                 raise ValidationError(DUPLICATE_LINE.format(key=key, name=name))
             seen.add(name.casefold())
-            lines.append({"nombre": name, "descripcion": fields.text(
-                {"descripcion": item.get("descripcion")}, "descripcion", strip=False)})
+            description = fields.text(
+                {"descripcion": item.get("descripcion")}, "descripcion", strip=False)
+            if any(char in text for text in (name, description or "") for char in "\r\n"):
+                raise ValidationError(LINE_BREAK.format(key=key))  # the web box is one row a line
+            lines.append({"nombre": name, "descripcion": description})
         result[key] = lines
     return result
 
