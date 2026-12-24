@@ -64,8 +64,8 @@ Each gap is quoted from the row of `docs/analisis-brechas-iso-9001.md` named in 
 | ID | Specs | Route | Status | Evidence |
 |---|---|---|---|---|
 | T0 | — | parent inline | done | `b23f07c`: delivery entry L8 in `odd/tasks/audit-log-and-nc-links.md` |
-| T1 | S1 | delegated writer (parallel with T2; context backstop) | pending | |
-| T2 | S2 | parent inline (under 100 lines) | pending | |
+| T1 | S1 | delegated writer (parallel with T2; context backstop) | in progress | |
+| T2 | S2 | parent inline (under 100 lines) | committed `879768b` | RED: 4 grant tests (5 failures) + hidden-links test; GREEN: test_nonconformity_links* 39 OK, test_risk* 93 OK, test_nonconformit* 132 OK, test_change* 79 OK |
 | T3 | S3 | delegated writer, migration | pending | |
 | T4 | S4 | delegated writer, migration | pending | |
 | T5 | S5 | delegated writer, migration | pending | |
@@ -83,3 +83,4 @@ Migrations run one task at a time so the Alembic chain stays linear. Shared docu
 - L2 Mapping (read-only explorer): open gaps by class. CODE rows 4.1, 4.3, 4.4, 5.3, 6.2, 6.3, 7.1, 7.2, 7.5.3, 8.4, 8.7, 9.1.1, 9.2, 10.1, 10.2 and the domain model leftovers. UNE rows marked `[VERIFICAR]` at lines 141, 146, 149, 151, 156, 161, 167, 168, 169 and 179 of the gap analysis. OPS: external heartbeat, required 3.14 check, MCP shutdown traceback. DOC: stale lines 202, 206, 258, 331, 339, 347 and 365. Review advisories: audit log R3-001 to R3-003; 10.2 links R1-001, R1-002 / R3-001 and R3-002; ops R2-001, R2-002 and R2-004 still to recheck. The MCP registry has no read-only module concept (`Module`, `registry.py:75`; the write tools call the service directly, `operations.py:105-111`).
 - L3 Decisions taken by the assistant as defaults, to report to the user: D1 to D21 as written in the specs. D3 reverses D13 of the previous feature, because the user now asks to close every gap. D21 declines the generic `Action` entity in favour of per-domain actions, which the application already uses.
 - L4 Forecast: about 6,000 authored changed lines over ten tasks; eight migrations. Delivery: one PR per task, stacked to main.
+- L5 T2: implementing the picker guard showed a data loss: without the risk read grant the form posted empty pickers and cleared links the viewer could not see. `_form_data` now leaves those keys out, so the service keeps them (pinned by a test). The delete button of risks and opportunities follows `risks.deletion_blocked`, which also covers a citation by a QMS change.
