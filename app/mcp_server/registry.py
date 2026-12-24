@@ -13,6 +13,7 @@ from datetime import timezone
 from enum import Enum
 from typing import Any
 
+from mcp.server.mcpserver.exceptions import ToolError
 from sqlalchemy.orm import object_session
 
 from .context import current_actor
@@ -135,7 +136,10 @@ def _document_extras(document: Any) -> dict[str, Any]:
         "id": revision.id, "numero": revision.numero, "content": revision.content,
         "effective_from": revision.effective_from, "legacy_version": revision.legacy_version,
     }}
-    actor = current_actor()
+    try:
+        actor = current_actor()
+    except ToolError:  # serialised outside a tool call: the caller is not privileged
+        return extras
     if document_revisions.may_see_drafts(actor):
         obsolete = [r for r in document_revisions.list_(session, actor, document.id)
                     if r.estado is EstadoRevision.obsoleto]

@@ -349,8 +349,6 @@ class ListFiltersTestCase(ScreensBase):
         self.assertIn("PROCEDIMIENTO_OPERATIVO", filters["category"].allowed)
         self.assertEqual("integer", filters["owner_id"].type)
         mcp = Actor(None, "token", ADMIN, "mcp", scopes=frozenset({"read"}))
-        token = context.set_actor(mcp)  # the module's extras read the caller, as in a tool call
-        self.addCleanup(context.reset_actor, token)
         with self.app.app_context():
             for given, expected in (({"status": "vigente"}, ["A-1"]),
                                     ({"category": "PROCEDIMIENTO_OPERATIVO"}, ["B-2"]),

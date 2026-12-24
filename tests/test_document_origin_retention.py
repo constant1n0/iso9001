@@ -569,3 +569,40 @@ class McpDispositionTestCase(McpDbCase):
         plain = await self.call(mcp_actor(OPERATIVO), "qms_get", {"module": "documentos",
                                                                   "id": created.id})
         self.assertTrue(plain.is_error)  # no revision in force: not visible to this role
+
+    def seed_with_obsolete_and_in_force(self):
+        db.session.add(Person(nombre="Ana"))
+        db.session.commit()
+        system = Actor(None, "seed", ADMIN, "system")
+        created = documents.create(db.session, system, {
+            "title": "Norma", "code": "N-2", "category": "OTRO", "owner_id": 1, "author_id": 1,
+            "content": "v1", "conservacion_meses": 12})
+        rev1 = document_revisions.in_preparation(db.session, system, created.id)
+        # Seed by core inserts: the MCP output, not the workflow, is under test here.
+        db.session.execute(DocumentRevision.__table__.update().where(
+            DocumentRevision.__table__.c.id == rev1.id).values(
+            estado="obsoleto", effective_from=date(2023, 1, 31), obsolete_from=OBSOLETE_ON))
+        db.session.add(DocumentRevision(
+            document_id=created.id, numero=2, estado=EstadoRevision.vigente, content="v2",
+            author_id=1, effective_from=OBSOLETE_ON))
+        db.session.commit()
+        db.session.expire_all()
+        return created
+
+    async def test_obsolete_revisions_are_for_administrators_and_auditors_only(self) -> None:
+        created = self.seed_with_obsolete_and_in_force()
+        args = {"module": "documentos", "id": created.id}
+        plain = await self.call(mcp_actor(OPERATIVO), "qms_get", args)
+        self.assertFalse(plain.is_error)  # a revision is in force: the role reads the document
+        self.assertEqual(2, plain.structured_content["effective_revision"]["numero"])
+        self.assertNotIn("revisiones_obsoletas", plain.structured_content)
+        audit = await self.call(mcp_actor(AUDITOR), "qms_get", args)
+        self.assertEqual([1], [r["numero"] for r in audit.structured_content["revisiones_obsoletas"]])
+
+    def test_the_document_extras_need_no_actor_and_treat_the_caller_as_unprivileged(self) -> None:
+        from app.mcp_server.registry import MODULES
+
+        created = self.seed_with_obsolete_and_in_force()
+        extras = MODULES["documentos"].extras(db.session.get(Document, created.id))
+        self.assertEqual(2, extras["effective_revision"]["numero"])
+        self.assertNotIn("revisiones_obsoletas", extras)
