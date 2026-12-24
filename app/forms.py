@@ -35,6 +35,7 @@ from .models import (
     ConclusionAuditoria, FrecuenciaAuditoria, MetodoAuditoria,
     DesignInputType, DesignOutputType, DesignControlKind, DesignControlResult, ProductionKind,
     ProductionControlKind, PreservationAspect, ProductionResult, PropertyIncidentKind, PostDeliveryKind,
+    MetodoDisposicion,
 )
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField
@@ -703,6 +704,13 @@ class DocumentForm(BaseForm):
     owner_id = SelectField('Propietario', coerce=optional_id, choices=[CHOOSE_PERSON],
                            validators=[DataRequired()])
     next_review_date = DateField('Próxima revisión', validators=[Optional()])
+    # 7.5.3: external origin with its issuer, and how long obsolete revisions are kept.
+    origen_externo = BooleanField('Origen externo')
+    emisor_externo = StringField('Emisor externo (obligatorio si el origen es externo)',
+                                 validators=[Optional(), Length(max=200)])
+    conservacion_meses = IntegerField(
+        'Conservación de las revisiones obsoletas (meses; vacío = siempre)',
+        validators=[Optional(), NumberRange(min=1, max=1200)])
 
 
 # A new document also writes its draft revision 1.
@@ -775,6 +783,16 @@ class RejectRevisionForm(BaseForm):
 
 class WithdrawDocumentForm(BaseForm):
     withdrawn_reason = TextAreaField('Motivo de la baja', validators=[DataRequired()])
+
+
+class DisposeRevisionForm(BaseForm):
+    """The disposition of an obsolete revision once its retention has ended (7.5.3)."""
+
+    metodo = SelectField('Método', choices=[(m.name, m.value) for m in MetodoDisposicion],
+                         validators=[DataRequired()])
+    fecha = DateField('Fecha de la disposición', validators=[DataRequired()])
+    persona_id = required_person_field('Persona que la realizó')
+    nota = TextAreaField('Nota (opcional)')
 
 # Formulario para solicitar recuperación de contraseña
 class PasswordResetRequestForm(BaseForm):

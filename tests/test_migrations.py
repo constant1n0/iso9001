@@ -46,7 +46,7 @@ LATER_AUDITED_TABLES = frozenset(
      'production_control_records', 'production_preservation_records', 'production_changes',
      'customer_property', 'property_incidents', 'post_delivery_activities',
      'product_releases', 'release_verifications', 'customer_orders', 'customer_order_revisions',
-     'stakeholder_requirements', 'programa_procesos'}
+     'stakeholder_requirements', 'programa_procesos', 'disposiciones_revision'}
 )
 
 
@@ -2369,7 +2369,7 @@ class MigrationsTestCase(unittest.TestCase):
     def test_audit_report_and_programme_processes_upgrade_keeps_data_guards_them_and_downgrade_drops_them(self):
         from alembic.script import ScriptDirectory
         scripts = ScriptDirectory(MIGRATIONS_DIR)
-        self.assertEqual(['e6a8c0d2f4b7'], scripts.get_heads())
+        self.assertEqual(1, len(scripts.get_heads()))  # later revisions move the head on
         self.assertEqual('d4f6a8c0e2b5', scripts.get_revision('e6a8c0d2f4b7').down_revision)
         columns = {'conclusion', 'fecha_informe', 'informado_a_id'}
         tables = {'auditoria_procesos', 'programa_procesos'}
@@ -2466,6 +2466,90 @@ class MigrationsTestCase(unittest.TestCase):
             downgrade(directory=MIGRATIONS_DIR, revision='d4f6a8c0e2b5')
             self.assertFalse(columns & {c['name'] for c in inspect(db.engine).get_columns('auditorias')})
             self.assertFalse(tables & set(inspect(db.engine).get_table_names()))
+            for name, rows in before.items():  # the records themselves are kept
+                with self.subTest(table=name):
+                    self._assert_rows_kept(rows, f'SELECT * FROM {name}')
+            upgrade(directory=MIGRATIONS_DIR)
+            self.assertEqual([], self._schema_differences())
+
+    def test_document_origin_retention_and_disposition_upgrade_keeps_data_guards_it_and_downgrade_drops_it(self):
+        from alembic.script import ScriptDirectory
+        scripts = ScriptDirectory(MIGRATIONS_DIR)
+        self.assertEqual(['f1a3c5e7b9d2'], scripts.get_heads())
+        self.assertEqual('e6a8c0d2f4b7', scripts.get_revision('f1a3c5e7b9d2').down_revision)
+        columns = {'origen_externo', 'emisor_externo', 'conservacion_meses'}
+        with self.app.app_context():
+            upgrade(directory=MIGRATIONS_DIR, revision='e6a8c0d2f4b7')
+            self.assertFalse(columns & {c['name'] for c in inspect(db.engine).get_columns('documents')})
+            self.assertNotIn('disposiciones_revision', inspect(db.engine).get_table_names())
+            with db.engine.begin() as connection:
+                for statement in (
+                    "INSERT INTO personas (nombre) VALUES ('Ana')",
+                    "INSERT INTO documents (title, code, category) VALUES ('Manual', 'MC-1', 'OTRO')",
+                    "INSERT INTO document_revisions (document_id, numero, estado, content, "
+                    "effective_from, obsolete_from) VALUES (1, 1, 'obsoleto', 'v1', "
+                    "'2024-01-01', '2024-06-30')",
+                ):
+                    connection.execute(text(statement))
+            before = {name: self._named_rows(f'SELECT * FROM {name}')
+                      for name in ('personas', 'documents', 'document_revisions')}
+            upgrade(directory=MIGRATIONS_DIR)
+            for name, rows in before.items():  # nothing is touched or backfilled
+                with self.subTest(table=name):
+                    self._assert_rows_kept(rows, f'SELECT * FROM {name}')
+            self.assertEqual([(False, None, None)], self._rows(
+                'SELECT origen_externo, emisor_externo, conservacion_meses FROM documents'))
+            inspector = inspect(db.engine)
+            found = {c['name']: c for c in inspector.get_columns('documents')}
+            self.assertLessEqual(columns, found.keys())
+            self.assertEqual(200, found['emisor_externo']['type'].length)
+            self.assertEqual((False, True, True), tuple(
+                found[name]['nullable'] for name in ('origen_externo', 'emisor_externo',
+                                                     'conservacion_meses')))
+            self.assertLessEqual(
+                {'ck_documents_origen_externo', 'ck_documents_conservacion_meses'},
+                {c['name'] for c in inspector.get_check_constraints('documents')})
+            self.assertEqual(
+                {'fk_disposiciones_revision_revision_id_document_revisions':
+                     ('document_revisions', 'RESTRICT'),
+                 'fk_disposiciones_revision_persona_id_personas': ('personas', 'RESTRICT'),
+                 'fk_disposiciones_revision_created_by_id_users': ('users', 'SET NULL'),
+                 'fk_disposiciones_revision_updated_by_id_users': ('users', 'SET NULL')},
+                {f['name']: (f['referred_table'], f['options'].get('ondelete'))
+                 for f in inspector.get_foreign_keys('disposiciones_revision')})
+            self.assertIn('ck_disposiciones_revision_metodo', {
+                c['name'] for c in inspector.get_check_constraints('disposiciones_revision')})
+            self.assertIn('uq_disposiciones_revision_revision_id', {
+                u['name'] for u in inspector.get_unique_constraints('disposiciones_revision')})
+            self.assertIn('ix_disposiciones_revision_persona_id',
+                          {i['name'] for i in inspector.get_indexes('disposiciones_revision')})
+            self.assertEqual([], self._schema_differences())
+            line = ("INSERT INTO disposiciones_revision (revision_id, metodo, fecha, persona_id) "
+                    "VALUES (1, 'destruida', '2025-01-01', 1)")
+            with db.engine.begin() as connection:
+                connection.execute(text(line))
+                connection.execute(text("UPDATE documents SET origen_externo = true, "
+                                        "emisor_externo = 'AENOR', conservacion_meses = 12"))
+            for refused in (
+                line,  # one disposition per revision
+                line.replace("'destruida'", "'quemada'"),
+                line.replace("(1, 'destruida', '2025-01-01', 1)", "(99, 'archivada', '2025-01-01', 1)"),
+                line.replace("'2025-01-01', 1)", "'2025-01-01', 99)"),  # unknown person
+                line.replace("'2025-01-01'", "NULL"),
+                "UPDATE documents SET emisor_externo = NULL",  # external without an issuer
+                "UPDATE documents SET emisor_externo = '  '",
+                "UPDATE documents SET origen_externo = false",  # internal with an issuer
+                "UPDATE documents SET conservacion_meses = 0",
+                "UPDATE documents SET origen_externo = NULL",
+                "DELETE FROM document_revisions",  # disposed of
+                "DELETE FROM personas",  # did it
+            ):
+                with self.subTest(refused=refused), self.assertRaises(IntegrityError):
+                    with db.engine.begin() as connection:
+                        connection.execute(text(refused))
+            downgrade(directory=MIGRATIONS_DIR, revision='e6a8c0d2f4b7')
+            self.assertFalse(columns & {c['name'] for c in inspect(db.engine).get_columns('documents')})
+            self.assertNotIn('disposiciones_revision', inspect(db.engine).get_table_names())
             for name, rows in before.items():  # the records themselves are kept
                 with self.subTest(table=name):
                     self._assert_rows_kept(rows, f'SELECT * FROM {name}')

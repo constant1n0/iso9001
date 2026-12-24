@@ -23,7 +23,7 @@ from ..models import (
     DecisionOportunidad, DocumentCategory, EfectoCuestion, EficaciaAccion, EstadoAccionCorrectiva,
     EstadoAccionRevision, EstadoAccionRiesgo, EstadoAlcance, EstadoAuditoriaEnum, EstadoCambio,
     EstadoCuestion, EstadoMejora, OrigenMejora, EstadoNoConformidad, EstadoObjetivo, EstadoOportunidad,
-    EstadoProgramaAuditoria, EstadoProveedor, EstadoRevisionDireccion, EstadoRiesgo,
+    EstadoProgramaAuditoria, EstadoProveedor, EstadoRevision, EstadoRevisionDireccion, EstadoRiesgo,
     EstadoTareaCambio, FrecuenciaMedicion, GravedadNoConformidad, NivelRiesgo, OrigenCambio,
     OrigenNoConformidad, OrigenRiesgo, PrioridadOportunidad, ResultadoEvaluacion, SentidoObjetivo,
     TipoAccionRevision, TipoContexto, TipoHallazgo, TipoProceso, TipoSuministro, TratamientoRiesgo,
@@ -124,12 +124,30 @@ def _action_extras(action: Any) -> dict[str, Any]:
 
 
 def _document_extras(document: Any) -> dict[str, Any]:
-    """The revision in force, which every role reads; drafts never leave the web."""
-    revision = document_revisions.in_force(object_session(document), document.id)
-    return {"effective_revision": None if revision is None else {
+    """The revision in force, which every role reads; drafts never leave the web.
+
+    Administrators and auditors, who read obsolete revisions, also get them with the
+    end of their retention and their disposition (7.5.3).
+    """
+    session = object_session(document)
+    revision = document_revisions.in_force(session, document.id)
+    extras: dict[str, Any] = {"effective_revision": None if revision is None else {
         "id": revision.id, "numero": revision.numero, "content": revision.content,
         "effective_from": revision.effective_from, "legacy_version": revision.legacy_version,
     }}
+    actor = current_actor()
+    if document_revisions.may_see_drafts(actor):
+        obsolete = [r for r in document_revisions.list_(session, actor, document.id)
+                    if r.estado is EstadoRevision.obsoleto]
+        disposals = document_revisions.dispositions_of(session, actor, (r.id for r in obsolete))
+        extras["revisiones_obsoletas"] = [{
+            "id": r.id, "numero": r.numero, "obsolete_from": r.obsolete_from,
+            "conservacion_hasta": document_revisions.retention_end(session, r),
+            "disposicion": None if r.id not in disposals else {
+                "metodo": disposals[r.id].metodo.name, "fecha": disposals[r.id].fecha,
+                "persona_id": disposals[r.id].persona_id, "nota": disposals[r.id].nota},
+        } for r in obsolete]
+    return extras
 
 
 def _objective_extras(objective: Any) -> dict[str, Any]:
@@ -1000,6 +1018,7 @@ _MODULES = (
         _f("status", "enum", allowed=documents.STATUSES, note=(
             "vigente: in force; sin_publicar: in use with no revision in force; "
             "de_baja: withdrawn.")),
+        _f("origen_externo", "boolean", note="true: documents of external origin; false: internal."),
     ), extras=_document_extras),
     # The audit log is read only through MCP: it lists and gets through the screen's
     # service, which owns the filters, the token-row rule and the display-time scrub.

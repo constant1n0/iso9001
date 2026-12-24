@@ -55,8 +55,8 @@ from flask_login import login_required
 
 from ..audit_notifications import local_today
 from ..extensions import db
-from ..forms import (CHOOSE_PERSON, ApproveRevisionForm, DocumentForm, DraftRevisionForm,
-                     NewDocumentForm, NewRevisionForm, RejectRevisionForm,
+from ..forms import (CHOOSE_PERSON, ApproveRevisionForm, DisposeRevisionForm, DocumentForm,
+                     DraftRevisionForm, NewDocumentForm, NewRevisionForm, RejectRevisionForm,
                      WithdrawDocumentForm, person_choices)
 from ..models import Document, DocumentCategory, DocumentRevision, EstadoRevision
 from ..services import communication_log, document_files, document_revisions, documents, people, read_confirmations
@@ -70,12 +70,16 @@ from .people_routes import form_data, saved
 bp = Blueprint('document', __name__, url_prefix='/documents')
 logger = logging.getLogger(__name__)
 
-FORM_FIELDS = ('title', 'code', 'category', 'owner_id', 'next_review_date')
+FORM_FIELDS = ('title', 'code', 'category', 'owner_id', 'next_review_date', 'origen_externo',
+               'emisor_externo', 'conservacion_meses')
+DISPOSITION_FIELDS = ('metodo', 'fecha', 'persona_id', 'nota')
 FIRST_REVISION_FIELDS = ('author_id', 'content')
 NEW_REVISION_FIELDS = ('author_id', 'change_summary')
 DRAFT_FIELDS = ('content', 'change_summary', 'author_id')
 # The list's «Estado» filter and badges, keyed by ``documents.STATUSES``.
 STATUSES = dict(zip(documents.STATUSES, ('Vigente', 'Sin publicar', 'De baja'), strict=True))
+# The list's «Origen» filter (7.5.3): the value in the query, its label and the service filter.
+ORIGINS = {'interno': ('Interno', False), 'externo': ('Externo', True)}
 
 
 def may_approve() -> bool:
@@ -88,6 +92,11 @@ def may_withdraw() -> bool:
     """Whether the logged-in user may withdraw documents (administrators, DC6)."""
     return (can('update', 'documents')
             and current_actor().role in document_revisions.WITHDRAW_ROLES)
+
+
+def may_dispose() -> bool:
+    """Whether the logged-in user may dispose of obsolete revisions (administrators, 7.5.3)."""
+    return may_withdraw()
 
 
 def _back_to(document_id: int) -> ResponseReturnValue:
@@ -146,11 +155,13 @@ def _list_filters(owners: dict[int, str]) -> dict:
     """
     categoria = request.args.get('categoria', '')
     estado = request.args.get('estado', '')
+    origen = request.args.get('origen', '')
     propietario = request.args.get('propietario', type=int)
     return {
         'categoria': categoria if categoria in DocumentCategory.__members__ else '',
         'propietario': propietario if propietario in owners else None,
         'estado': estado if estado in STATUSES else '',
+        'origen': origen if origen in ORIGINS else '',
         'vencida': request.args.get('vencida') == '1',
     }
 
@@ -159,7 +170,10 @@ def _list_filters(owners: dict[int, str]) -> dict:
 @login_required
 @require_permission('read', 'documents')
 def list_documents() -> ResponseReturnValue:
-    """The documents the user may read, narrowed by category, owner, status and overdue review."""
+    """The documents the user may read, narrowed by category, owner, status, origin and overdue review.
+
+    Administrators and auditors also see the obsolete revisions whose retention has ended.
+    """
     actor = current_actor()
     owners = people.names(db.session, actor, documents.owner_ids(db.session, actor))
     today = local_today()
@@ -167,7 +181,8 @@ def list_documents() -> ResponseReturnValue:
     listed = documents.list_(
         db.session, actor, category=filters['categoria'] or None,
         owner_id=filters['propietario'], status=filters['estado'] or None,
-        overdue_on=today if filters['vencida'] else None)
+        overdue_on=today if filters['vencida'] else None,
+        origen_externo=ORIGINS[filters['origen']][1] if filters['origen'] else None)
     vigentes = document_revisions.effective(db.session, actor, (d.id for d in listed))
     rows = []
     for document in listed:
@@ -176,7 +191,11 @@ def list_documents() -> ResponseReturnValue:
     return render_template(
         'documents/list.html', rows=rows, owners=owners, filters=filters,
         applied=sum(1 for value in filters.values() if value), statuses=STATUSES,
-        categories=DocumentCategory, may_see_drafts=document_revisions.may_see_drafts(actor))
+        categories=DocumentCategory, may_see_drafts=document_revisions.may_see_drafts(actor),
+        origins={key: label for key, (label, _) in ORIGINS.items()},
+        retention_due=(document_revisions.retention_due(db.session, actor, today=today)
+                       if document_revisions.may_see_drafts(actor) else []),
+        may_dispose=may_dispose())
 
 
 @bp.route('/<int:document_id>', methods=['GET'])
@@ -188,14 +207,21 @@ def view_document(document_id: int) -> ResponseReturnValue:
     document = documents.get(db.session, actor, document_id)
     history = document_revisions.list_(db.session, actor, document.id)
     readings = read_confirmations.current_readers(db.session, actor, document.id)
+    dispositions = document_revisions.dispositions_of(db.session, actor, (r.id for r in history))
+    today = local_today()
+    retention = {r.id: ends_on for r in history
+                 if (ends_on := document_revisions.retention_end(db.session, r)) is not None}
     cited = (*(r.persona_id for r in readings), document.owner_id, document.withdrawn_by_id,
-             *(r.author_id for r in history), *(r.approver_id for r in history))
+             *(r.author_id for r in history), *(r.approver_id for r in history),
+             *(d.persona_id for d in dispositions.values()))
     return render_template(
         'documents/view.html', document=document, history=history, readings=readings,
+        dispositions=dispositions, retention=retention, today=today,
+        may_dispose=may_dispose(), may_see_drafts=document_revisions.may_see_drafts(actor),
         vigente=document_revisions.effective(db.session, actor, [document.id]).get(document.id),
         pendiente=document_revisions.in_preparation(db.session, actor, document.id),
         personas=people.names(db.session, actor, cited),
-        overdue=_overdue(document, local_today()), may_approve=may_approve(),
+        overdue=_overdue(document, today), may_approve=may_approve(),
         may_withdraw=may_withdraw(), is_policy=document.category is DocumentCategory.POLITICA_CALIDAD,
         disseminations=communication_log.disseminations(db.session, actor, document_id=document.id)
             if document.category is DocumentCategory.POLITICA_CALIDAD else [],
@@ -423,6 +449,42 @@ def withdraw_document(document_id: int) -> ResponseReturnValue:
                                'en solo lectura.')
 
 
+@bp.route('/<int:document_id>/revisions/<int:revision_id>/disposition', methods=['GET', 'POST'])
+@login_required
+@require_permission('update', 'documents')
+def dispose_revision(document_id: int, revision_id: int) -> ResponseReturnValue:
+    """Record the disposition of an obsolete revision whose retention has ended (7.5.3).
+
+    Administrators only. The record is written once and never edited or deleted, so
+    there is no screen to change it; the service has the last word on every rule.
+    """
+    if not may_dispose():
+        raise PermissionDenied()
+    actor = current_actor()
+    document = documents.get(db.session, actor, document_id)
+    revision = _revision_of(actor, document_id, revision_id)
+    if revision.estado is not EstadoRevision.obsoleto:
+        flash(document_revisions.NOT_OBSOLETE, 'danger')
+        return _back_to(document_id)
+    form = DisposeRevisionForm()
+    form.persona_id.choices = _person_choices(actor)
+    if request.method == 'GET':
+        form.fecha.data = local_today()
+        form.persona_id.data = _own_person(actor)
+    if form.validate_on_submit() and saved(lambda: document_revisions.dispose(
+            db.session, actor, revision_id, form_data(form, DISPOSITION_FIELDS),
+            today=local_today())):
+        flash('Disposición registrada.', 'success')
+        return _back_to(document_id)
+    ends_on = document_revisions.retention_end(db.session, revision)
+    note = ('La disposición queda registrada y no se puede modificar ni eliminar. '
+            + (f'La conservación de la revisión termina el {ends_on:%d/%m/%Y}.' if ends_on else
+               'La revisión no está en condiciones de recibir una disposición.')
+            + ' Una revisión destruida deja de poder descargarse.')
+    return _revision_page(form, document, f'Registrar la disposición de la revisión {revision.numero}',
+                          'Registrar disposición', revision, note)
+
+
 def _revision_of(actor, document_id, revision_id):
     """Revision ``revision_id`` of document ``document_id`` if the actor reads it, else 404."""
     revision = document_revisions.get(db.session, actor, revision_id)
@@ -561,6 +623,8 @@ def send_revision_attachment(revision, *, public=False):
     """
     if revision.attachment_path is None:
         abort(404)
+    if document_revisions.is_destroyed(db.session, revision.id):
+        abort(410, 'El fichero de esta revisión se destruyó y ya no está disponible.')
     try:
         handle = document_files.open_stored(_storage(), revision.attachment_path)
     except ValueError:

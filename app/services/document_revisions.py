@@ -52,6 +52,16 @@ only the effective one. Writing follows the policy (``DOCUMENTS``:
 administrators and auditors), narrowed to administrators for approving and
 withdrawing.
 
+Retention and disposition (7.5.3): a document may keep its obsolete revisions
+for ``conservacion_meses``; the period runs from the date the revision became
+obsolete (``obsolete_from``, or the effective date of the next revision when an
+old row has none), see ``retention_end``. Once it has ended an administrator
+records the disposition (``dispose``: destroyed or archived, with date, person
+and note), an immutable record, one per revision; ``retention_due`` lists the
+obsolete revisions waiting for it. A disposed revision stays listed; the file
+of a ``destruida`` one is no longer served (``is_destroyed``) but its attachment
+row and checksum remain as evidence.
+
 Every write locks the document row first (``lock_document``), so concurrent
 transitions of one document serialize on PostgreSQL. Each changed row gets its
 own audit row; dates come from the adapter, never from the server clock.
@@ -60,17 +70,19 @@ Workflow dates are ``date`` values: a ``datetime`` is refused (``ValueError``).
 
 from __future__ import annotations
 
+import calendar
 import re
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime
-from typing import Any
+from typing import Any, NamedTuple
 
 from sqlalchemy import exists, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..models import (ATTACHMENT_COLUMNS, CommunicationLog, Document, DocumentCategory, DocumentRevision, EstadoRevision, RoleEnum,
-                      awareness_revisions)
+from ..models import (ATTACHMENT_COLUMNS, CommunicationLog, DisposicionRevision, Document,
+                      DocumentCategory, DocumentRevision, EstadoRevision, MetodoDisposicion,
+                      RoleEnum, awareness_revisions)
 from . import audit, fields, people, policy
 from .actor import Actor
 from .attribution import stamp_created, stamp_updated
@@ -108,6 +120,15 @@ REASON_REQUIRED = "El motivo de la baja es obligatorio."
 CONFLICT = "Otra revisión del documento ha cambiado a la vez; vuelve a intentarlo."
 FIRST_DRAFT = ("La primera revisión de un documento que nunca ha estado vigente no se puede "
                "descartar; da de baja el documento si ya no se necesita.")
+NOT_OBSOLETE = "Solo se puede disponer de una revisión obsoleta."
+NO_RETENTION = ("El documento no tiene periodo de conservación: sus revisiones obsoletas se "
+                "conservan siempre.")
+RETENTION_UNKNOWN = ("No se puede determinar desde cuándo es obsoleta la revisión, así que no se "
+                     "puede calcular el fin de su conservación.")
+ALREADY_DISPOSED = "La revisión ya tiene una disposición registrada; no se puede modificar."
+FUTURE_DISPOSITION = "La fecha de la disposición no puede ser futura."
+DISPOSITION_FIELDS = frozenset({"metodo", "fecha", "persona_id", "nota"})
+DISPOSITION_IMMUTABLE = "Las disposiciones de revisión no se modifican ni se eliminan."
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
@@ -310,6 +331,148 @@ def publish(session: Session, actor: Actor, revision_id: int, *, today: date) ->
         _change(session, actor, previous, estado=R.obsoleto, obsolete_from=today)
     _change(session, actor, revision, estado=R.vigente, effective_from=today)
     return revision
+
+
+class RetentionDue(NamedTuple):
+    """An obsolete revision whose retention has ended and has no disposition yet."""
+
+    revision: DocumentRevision
+    document: Document
+    ends_on: date
+
+
+def add_months(base: date, months: int) -> date:
+    """``base`` plus ``months``, on the month's last day when ``base.day`` does not exist."""
+    index = base.month - 1 + months
+    year, month = base.year + index // 12, index % 12 + 1
+    return date(year, month, min(base.day, calendar.monthrange(year, month)[1]))
+
+
+def _obsolete_since(session: Session, revision: DocumentRevision) -> date | None:
+    """When the revision became obsolete: its date, else the next revision's effective date."""
+    if revision.obsolete_from is not None:
+        return revision.obsolete_from
+    return session.scalar(
+        select(func.min(DocumentRevision.effective_from))
+        .where(DocumentRevision.document_id == revision.document_id,
+               DocumentRevision.numero > revision.numero))
+
+
+def retention_end(session: Session, revision: DocumentRevision) -> date | None:
+    """The day an obsolete revision's retention ends, or ``None`` when it has no end.
+
+    ``None`` when the revision is not obsolete, its document keeps obsolete
+    revisions for ever, or the date it became obsolete cannot be known.
+    """
+    if revision.estado is not R.obsoleto:
+        return None
+    months = session.scalar(select(Document.conservacion_meses)
+                            .where(Document.id == revision.document_id))
+    since = _obsolete_since(session, revision) if months is not None else None
+    return None if since is None else add_months(since, months)
+
+
+def retention_due(session: Session, actor: Actor, *, today: date) -> list[RetentionDue]:
+    """The obsolete revisions whose retention has ended and that await their disposition.
+
+    For administrators and auditors (who read obsolete revisions), oldest end first.
+    """
+    policy.require(actor, Action.READ, Resource.DOCUMENTS)
+    if not may_see_drafts(actor):
+        raise PermissionDenied()
+    today = _date(today)
+    rows = session.execute(
+        select(DocumentRevision, Document).join(Document, Document.id == DocumentRevision.document_id)
+        .where(DocumentRevision.estado == R.obsoleto, Document.conservacion_meses.is_not(None),
+               ~exists().where(DisposicionRevision.revision_id == DocumentRevision.id)))
+    due = []
+    for revision, document in rows:
+        ends_on = retention_end(session, revision)
+        if ends_on is not None and ends_on <= today:
+            due.append(RetentionDue(revision, document, ends_on))
+    return sorted(due, key=lambda d: (d.ends_on, d.document.code, d.revision.numero))
+
+
+def dispositions_of(
+    session: Session, actor: Actor, revision_ids: Iterable[int]
+) -> dict[int, DisposicionRevision]:
+    """The dispositions of the given revisions that have one, for those who read obsolete ones."""
+    policy.require(actor, Action.READ, Resource.DOCUMENTS)
+    wanted = {value for value in revision_ids if people.is_db_id(value)}
+    if not wanted or not may_see_drafts(actor):
+        return {}
+    rows = session.scalars(select(DisposicionRevision)
+                           .where(DisposicionRevision.revision_id.in_(wanted)))
+    return {row.revision_id: row for row in rows}
+
+
+def is_destroyed(session: Session, revision_id: int) -> bool:
+    """Whether the revision was disposed of as ``destruida``: its file is no longer served."""
+    return bool(session.scalar(select(exists().where(
+        DisposicionRevision.revision_id == revision_id,
+        DisposicionRevision.metodo == MetodoDisposicion.destruida))))
+
+
+def dispose(
+    session: Session, actor: Actor, revision_id: int, data: Mapping[str, Any], *, today: date
+) -> DisposicionRevision:
+    """Record the disposition of an obsolete revision whose retention has ended.
+
+    Administrators only, on the web. ``data`` names ``metodo`` (``destruida`` or
+    ``archivada``), ``fecha`` (not after ``today`` and not before the retention
+    ended), ``persona_id`` (an active person who did it) and an optional
+    ``nota``. A revision gets one disposition, which never changes; the revision
+    itself is untouched, and so is a withdrawn document's.
+    """
+    _require_role(actor, APPROVE_ROLES)
+    if actor.channel != 'web':
+        raise PermissionDenied()
+    today = _date(today)
+    document = lock_document(session, _load(session, revision_id).document_id)
+    revision = session.scalars(
+        select(DocumentRevision).where(DocumentRevision.id == revision_id)
+        .execution_options(populate_existing=True)).one()
+    if revision.estado is not R.obsoleto:
+        raise ValidationError(NOT_OBSOLETE)
+    if document.conservacion_meses is None:
+        raise ValidationError(NO_RETENTION)
+    ends_on = retention_end(session, revision)
+    if ends_on is None:
+        raise ValidationError(RETENTION_UNKNOWN)
+    if session.scalar(select(exists().where(DisposicionRevision.revision_id == revision.id))):
+        raise ValidationError(ALREADY_DISPOSED)
+    if today < ends_on:
+        raise ValidationError(f"La conservación de la revisión termina el {ends_on:%d/%m/%Y}; "
+                              "hasta entonces no se puede disponer de ella.")
+    values = _clean_disposition(session, data, today=today, ends_on=ends_on)
+    created = DisposicionRevision(revision_id=revision.id, **values)
+    stamp_created(created, actor)
+    session.add(created)
+    try:
+        audit.record(session, actor, "create", created)  # flushes to obtain the id
+    except IntegrityError as exc:  # a concurrent disposition of the same revision
+        raise Conflict(ALREADY_DISPOSED) from exc
+    return created
+
+
+def _clean_disposition(session: Session, data: Any, *, today: date,
+                       ends_on: date) -> dict[str, Any]:
+    """Validated disposition values; the date lies between the end of retention and today."""
+    fields.reject_unknown(_mapping(data), DISPOSITION_FIELDS)
+    fields.require_keys(data, DISPOSITION_FIELDS - {"nota"})
+    clean = {"metodo": fields.enum_member(data, "metodo", MetodoDisposicion),
+             "fecha": fields.required_date(data, "fecha"),
+             "nota": fields.text(data, "nota") if "nota" in data else None}
+    if clean["fecha"] > today:
+        raise ValidationError(FUTURE_DISPOSITION)
+    if clean["fecha"] < ends_on:
+        raise ValidationError(
+            f"La fecha de la disposición no puede ser anterior al fin de la conservación "
+            f"({ends_on:%d/%m/%Y}).")
+    if data["persona_id"] is None:
+        raise ValidationError("El campo «persona_id» es obligatorio.")
+    clean["persona_id"] = people.reference(session, data, "persona_id")
+    return clean
 
 
 def set_public_policy(

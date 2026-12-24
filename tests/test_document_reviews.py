@@ -338,16 +338,19 @@ class ListFiltersTestCase(ScreensBase):
             self.assertIn(f">{name}</option>", html)
 
     def test_the_mcp_module_offers_category_owner_and_status_filters(self) -> None:
-        from app.mcp_server import operations
+        from app.mcp_server import context, operations
         from app.mcp_server.registry import MODULES
 
         module = MODULES["documentos"]
         filters = {f.name: f for f in module.filters}
-        self.assertEqual({"category", "owner_id", "status"}, set(filters))
+        self.assertEqual({"category", "owner_id", "status", "origen_externo"}, set(filters))
+        self.assertEqual("boolean", filters["origen_externo"].type)
         self.assertEqual(("vigente", "sin_publicar", "de_baja"), filters["status"].allowed)
         self.assertIn("PROCEDIMIENTO_OPERATIVO", filters["category"].allowed)
         self.assertEqual("integer", filters["owner_id"].type)
         mcp = Actor(None, "token", ADMIN, "mcp", scopes=frozenset({"read"}))
+        token = context.set_actor(mcp)  # the module's extras read the caller, as in a tool call
+        self.addCleanup(context.reset_actor, token)
         with self.app.app_context():
             for given, expected in (({"status": "vigente"}, ["A-1"]),
                                     ({"category": "PROCEDIMIENTO_OPERATIVO"}, ["B-2"]),

@@ -1567,6 +1567,21 @@ Cómo almacena el servidor los ficheros y cómo se hacen sus copias de
 seguridad se explica en la
 [guía de operaciones](operaciones.md#ficheros-adjuntos-de-los-documentos).
 
+### Origen, conservación y disposición (7.5.3)
+
+- **Origen externo**: al crear o editar un documento puede marcarse e
+  indicarse el **Emisor**, obligatorio si el origen es externo y vacío si es
+  interno. La lista filtra por **Origen** (interno o externo).
+- **Conservación (meses)**: cuánto tiempo se conservan las revisiones
+  obsoletas desde que dejan de estar vigentes; vacío significa siempre.
+- Cuando termina la conservación, la revisión aparece en **Revisiones con la
+  conservación cumplida**, que ven los administradores y los auditores.
+- Un administrador registra su **disposición**: **Destruida** o **Archivada
+  fuera del sistema**, con fecha (no futura ni anterior al fin de la
+  conservación), persona y nota. La disposición no se puede modificar ni
+  eliminar. El fichero de una revisión destruida ya no se puede descargar,
+  pero se conservan su nombre y su huella SHA-256 como evidencia.
+
 ### Baja
 
 Los documentos nunca se eliminan. Un administrador pulsa **Dar de baja** y

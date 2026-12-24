@@ -24,7 +24,7 @@ from datetime import date, datetime
 from flask import current_app
 from flask_login import UserMixin
 from itsdangerous import BadData, URLSafeTimedSerializer as Serializer
-from sqlalchemy import BigInteger, Integer
+from sqlalchemy import BigInteger, Integer, event
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import declared_attr, object_session
@@ -2939,7 +2939,19 @@ class Document(RecordMetadataMixin, db.Model):
     __table_args__ = (
         db.CheckConstraint("NOT public_policy OR CAST(category AS TEXT) = 'POLITICA_CALIDAD'",
                            name='ck_documents_public_policy_category'),
+        # 7.5.3: an external document names its issuer; an internal one has none.
+        db.CheckConstraint(
+            '(origen_externo AND emisor_externo IS NOT NULL AND length(trim(emisor_externo)) > 0) '
+            'OR (NOT origen_externo AND emisor_externo IS NULL)',
+            name='ck_documents_origen_externo'),
+        db.CheckConstraint('conservacion_meses IS NULL OR conservacion_meses > 0',
+                           name='ck_documents_conservacion_meses'),
     )
+    origen_externo = db.Column(db.Boolean, nullable=False, default=False,
+                               server_default=db.false())
+    emisor_externo = db.Column(db.String(200))
+    # Months an obsolete revision is kept after it became obsolete; NULL keeps it for ever.
+    conservacion_meses = db.Column(db.Integer)
     public_policy = db.Column(db.Boolean, nullable=False, default=False,
                               server_default=db.false())
     requires_read_confirmation = db.Column(db.Boolean, nullable=False, default=False,
@@ -2956,6 +2968,13 @@ class Document(RecordMetadataMixin, db.Model):
 
     def __repr__(self):
         return f'<Document {self.code}>'
+
+
+class MetodoDisposicion(enum.Enum):
+    """How an obsolete revision was disposed of once its retention ended (7.5.3 d)."""
+
+    destruida = 'Destruida'
+    archivada = 'Archivada fuera del sistema'
 
 
 class EstadoRevision(enum.Enum):
@@ -3051,6 +3070,45 @@ class DocumentRevision(RecordMetadataMixin, db.Model):
 
     def __repr__(self):
         return f'<DocumentRevision {self.document_id}#{self.numero}>'
+
+
+class DisposicionRevision(RecordMetadataMixin, db.Model):
+    """The disposition of an obsolete revision: one immutable record per revision.
+
+    Written by ``document_revisions.dispose`` after the retention period of the
+    document has ended; never changed or deleted. A ``destruida`` revision keeps
+    its attachment row and checksum as evidence, but its file is no longer served.
+    """
+
+    __tablename__ = 'disposiciones_revision'
+    __table_args__ = (
+        db.ForeignKeyConstraint(
+            ['revision_id'], ['document_revisions.id'],
+            name='fk_disposiciones_revision_revision_id_document_revisions',
+            ondelete='RESTRICT', onupdate='RESTRICT'),
+        db.ForeignKeyConstraint(
+            ['persona_id'], ['personas.id'],
+            name='fk_disposiciones_revision_persona_id_personas', ondelete='RESTRICT'),
+        db.UniqueConstraint('revision_id', name='uq_disposiciones_revision_revision_id'),
+        db.Index('ix_disposiciones_revision_persona_id', 'persona_id'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    revision_id = db.Column(db.Integer, nullable=False)
+    metodo = db.Column(text_enum(MetodoDisposicion, 'ck_disposiciones_revision_metodo'),
+                       nullable=False)
+    fecha = db.Column(db.Date, nullable=False)
+    persona_id = db.Column(db.Integer, nullable=False)
+    nota = db.Column(db.Text)
+
+    def __repr__(self):
+        return f'<DisposicionRevision {self.revision_id}>'
+
+
+@event.listens_for(DisposicionRevision, 'before_update')
+@event.listens_for(DisposicionRevision, 'before_delete')
+def _disposition_is_immutable(mapper, connection, target):
+    raise ValueError('Las disposiciones de revisión no se modifican ni se eliminan.')
 
 
 class AwarenessState(enum.Enum):

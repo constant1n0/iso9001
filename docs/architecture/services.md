@@ -56,7 +56,7 @@ bounded: the page is clamped to `1..crud.MAX_PAGE` and the size to
 | `corrective_actions.py` | Corrective actions of a nonconformity and their verification (see below) |
 | `audits.py`, `documents.py` | Audits, documents (bespoke) |
 | `audit_programmes.py`, `audit_findings.py` | Yearly audit programmes and their approval; audit findings and their nonconformities (see below) |
-| `document_revisions.py`, `document_files.py` | Document revisions and their workflow; attachment storage (see below) |
+| `document_revisions.py`, `document_files.py` | Document revisions and their workflow; retention of obsolete revisions (`retention_end`, `retention_due`) and the immutable disposition record (`dispose`, `dispositions_of`, `is_destroyed`); attachment storage (see below) |
 | `risks.py` | Risks, opportunities and their actions: assessment bands, residual assessment, overdue reviews and actions, effectiveness, the heat map and the dashboard's flags (see below) |
 | `quality_objectives.py` | Quality objectives and their measurements, target checks and overdue measurements (see below) |
 | `management_reviews.py` | Management reviews, their inputs drawn from the registers, holding and closing, and their actions (see below) |
