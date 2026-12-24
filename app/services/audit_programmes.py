@@ -436,8 +436,12 @@ def _wanted_lines(data: Mapping[str, Any]) -> dict[int, dict[str, Any]] | None:
         text_key = key if isinstance(key, str) else str(key) if isinstance(key, int) else ""
         if not text_key.isascii() or not text_key.isdigit() or not isinstance(value, Mapping):
             raise ValidationError(LINES_SHAPE)
+        process_id = int(text_key)
+        # "01" and "1", or 1 and "1", would name one process twice and one value would be lost.
+        if str(process_id) != text_key or process_id in wanted:
+            raise ValidationError(LINES_SHAPE)
         fields.reject_unknown(value, LINE_FIELDS - {"proceso_id"})
-        wanted[int(text_key)] = dict(value)
+        wanted[process_id] = dict(value)
     return wanted
 
 

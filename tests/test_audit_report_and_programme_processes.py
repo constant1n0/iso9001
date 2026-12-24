@@ -380,7 +380,8 @@ class LinesTestCase(Base):
         db.session.commit()
         self.assertEqual([], audit_programmes.lines_of(db.session, plan.id))
         for bad in ([], "x", {"abc": LINE}, {str(buys): "x"}, {str(buys): LINE | {"x": 1}},
-                    {str(buys): {"frecuencia": "anual"}}, {"999": LINE}):
+                    {str(buys): {"frecuencia": "anual"}}, {"999": LINE},
+                    {f"0{buys}": LINE}, {str(buys): LINE, f"0{buys}": LINE}, {"0": LINE}):
             with self.subTest(value=bad):
                 self.refused(ERRORS().ValidationError, audit_programmes.update, CLI, plan.id,
                              {"lineas": bad})
