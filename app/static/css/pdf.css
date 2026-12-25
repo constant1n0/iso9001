@@ -41,7 +41,8 @@ body { margin: 0; }
 .doc-brand small { display: block; margin-top: 1mm; color: #b9b3a6; font: 400 7pt/1 "IBM Plex Mono"; letter-spacing: 0.12em; text-transform: uppercase; }
 .doc-meta { margin-left: auto; text-align: right; color: #b9b3a6; font: 400 7.5pt/1.5 "IBM Plex Mono"; }
 .doc-meta strong { color: #fff000; font-weight: 500; }
-.hazard { height: 2.2mm; background: repeating-linear-gradient(-45deg, #fff000, #fff000 2.4mm, #0a0a0a 2.4mm, #0a0a0a 4.8mm); }
+/* A single canary rule under the header; the class keeps its old name (S1 of ui-refresh). */
+.hazard { height: 0.8mm; background: #fff000; }
 
 h1 {
   margin: 7mm 0 1mm; font: 700 24pt/1.05 "Barlow Condensed";
