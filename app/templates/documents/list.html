@@ -17,9 +17,12 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% from "documents/_macros.html" import fecha %}
-{% block title %}Documentos{% endblock %}
+{#- Narrowed to the quality policy, the list is what the sidebar's «Política de la calidad» opens. -#}
+{% set policy_only = filters.categoria == 'POLITICA_CALIDAD' %}
+{% block title %}{{ 'Política de la calidad' if policy_only else 'Documentos' }}{% endblock %}
 {% block content %}
-{% call page_header('Cláusula 7.5 · Información documentada', 'Documentos') %}
+{% call page_header('Cláusula 5.2 · Política' if policy_only else 'Cláusula 7.5 · Información documentada',
+                    'Política de la calidad' if policy_only else 'Documentos') %}
     {% if can('create', 'documents') %}
     <a class="btn btn--primary" href="{{ url_for('document.new_document') }}">+ Nuevo documento</a>
     {% endif %}
