@@ -120,7 +120,7 @@ entries your role can read.
 
 | Chapter | Entries |
 |---|---|
-| (top) | **Panel** (dashboard) |
+| (top) | **Panel** (dashboard), **Guía ISO 9001** (ISO 9001 guide) |
 | **4 Contexto** (context) | **Cuestiones del contexto** 4.1, **Partes interesadas** 4.2, **Alcance del SGC** 4.3, **Procesos** 4.4 |
 | **5 Liderazgo** (leadership) | **Liderazgo** 5.1, **Política de la calidad** 5.2, **Roles y responsabilidades** 5.3 |
 | **6 Planificación** (planning) | **Riesgos** 6.1, **Oportunidades** 6.1, **Objetivos de calidad** 6.2, **Cambios** 6.3 |
@@ -129,6 +129,14 @@ entries your role can read.
 | **9 Evaluación del desempeño** (performance evaluation) | **Indicadores de auditoría** 9.1, **Reclamaciones** 9.1.2, **Satisfacción** 9.1.2, **Metas de satisfacción** 9.1.2, **Análisis de satisfacción** 9.1.2, **Auditorías** 9.2, **Programas de auditoría** 9.2.2, **Revisión por la dirección** 9.3 |
 | **10 Mejora** (improvement) | **Mejoras** 10.1, **No conformidades** 10.2 |
 | **Administración** | **Usuarios** 5.3, **Registro de auditoría** 7.5.3 |
+
+**Guía ISO 9001** (`/guia-iso-9001/`) explains in the application's own words
+chapters 0 to 3 of the standard, which hold no requirements (introduction,
+principles and the PDCA cycle; scope; normative references; a glossary of
+terms), and maps chapters 4 to 10 with a link to the screen of each clause;
+the ones your role cannot open appear without a link. The sidebar footer
+**Cláusulas ISO 9001:2026** also leads there. It does not reproduce the text of
+the standard, which is sold by UNE.
 
 **Política de la calidad** opens the documents list filtered to the category
 «Política de Calidad». The top bar names the chapter and the page you are on,

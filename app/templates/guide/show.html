@@ -1,0 +1,133 @@
+{#
+# Este archivo es parte de "ISO9001 QMS" (GPL-3.0-or-later).
+#
+# The «Guía ISO 9001» (S6 of ui-refresh). Everything here is written in the application's own
+# words: the text of the standard is copyrighted by ISO and UNE and is not reproduced. Chapter
+# titles follow the UNE-EN ISO 9001:2026 index. The map is built from the sidebar's own lists, so
+# both always name the same screens and link only those the user may open.
+#}
+{% extends "base.html" %}
+{% from "_partials/ui.html" import page_header %}
+{% import "_partials/nav.html" as nav with context %}
+{% block title %}Guía ISO 9001{% endblock %}
+{% block crumb %}Guía ISO 9001{% endblock %}
+{% set principles = [
+  ('Enfoque al cliente', 'el fin último es dar al cliente lo que necesita y, si es posible, superar lo que espera.'),
+  ('Liderazgo', 'la dirección marca el rumbo y crea las condiciones para que todos trabajen hacia los mismos objetivos.'),
+  ('Compromiso de las personas', 'personas competentes, implicadas y reconocidas en todos los niveles de la organización.'),
+  ('Enfoque a procesos', 'los resultados son más previsibles cuando las actividades se gestionan como procesos relacionados entre sí.'),
+  ('Mejora', 'mejorar es una tarea permanente, no un proyecto puntual.'),
+  ('Toma de decisiones basada en la evidencia', 'decidir a partir de datos y de información analizados, no de impresiones.'),
+  ('Gestión de las relaciones', 'cuidar la relación con proveedores, clientes y demás partes interesadas, porque de ellos depende el resultado.'),
+] %}
+{% set terms = [
+  ('Acción correctiva', 'Lo que se hace para eliminar la causa de una no conformidad, de modo que no vuelva a ocurrir. Se diferencia de la corrección en que actúa sobre la causa, no sobre el efecto.'),
+  ('Alta dirección', 'La persona o el grupo que dirige y controla la organización al nivel más alto.'),
+  ('Auditoría', 'Examen planificado e independiente para comprobar, con evidencias, si se cumplen los criterios fijados (la norma, los procedimientos propios, los requisitos del cliente).'),
+  ('Competencia', 'Capacidad de una persona para aplicar lo que sabe y sabe hacer y lograr el resultado que se espera de su puesto.'),
+  ('Corrección', 'Acción inmediata sobre una no conformidad ya detectada: separar, reparar, reprocesar o retirar lo afectado.'),
+  ('Eficacia', 'Medida en que se hace lo planificado y se consiguen los resultados previstos.'),
+  ('Información documentada', 'La información que la organización debe mantener y controlar: documentos que dicen cómo se trabaja y registros que demuestran lo que se ha hecho.'),
+  ('Mejora continua', 'Actividad que se repite para mejorar el desempeño: no se termina nunca.'),
+  ('No conformidad', 'Cuando no se cumple un requisito, sea del cliente, de la ley, de la norma o de la propia organización.'),
+  ('Objetivo de la calidad', 'Resultado concreto y medible que la organización se propone alcanzar en un plazo, coherente con su política de la calidad.'),
+  ('Oportunidad', 'Situación favorable que conviene aprovechar: un cliente nuevo, una técnica mejor, un cambio en el mercado.'),
+  ('Parte interesada', 'Quien puede influir en la organización o verse afectado por lo que hace: clientes, personal, proveedores, administraciones, vecinos.'),
+  ('Proceso', 'Conjunto de actividades relacionadas que transforman unas entradas en unos resultados.'),
+  ('Proveedor externo', 'Organización ajena que suministra un producto o un servicio que interviene en lo que la organización entrega.'),
+  ('Requisito', 'Lo que se exige o se espera de un producto, un servicio o un proceso: lo pide el cliente, la ley, la norma o la propia organización, por escrito o porque se da por supuesto.'),
+  ('Riesgo', 'Algo que podría ocurrir y afectar a los resultados. La norma pide pensar antes en lo que puede salir mal, para prevenirlo, y en lo que puede salir bien, para aprovecharlo.'),
+  ('Salida no conforme', 'Producto o servicio que no cumple sus requisitos y que hay que identificar y controlar para que no se use ni se entregue por error.'),
+  ('Toma de conciencia', 'Que cada persona conozca la política y los objetivos de la calidad, cómo contribuye su trabajo y qué pasa si no se cumplen los requisitos.'),
+] %}
+{% set summaries = {
+  '4': 'Entender la organización y su entorno, quién se ve afectado, qué abarca el sistema y qué procesos lo forman.',
+  '5': 'La implicación de la dirección, la política de la calidad y quién es responsable de qué.',
+  '6': 'Los riesgos y las oportunidades, los objetivos de la calidad y cómo se planifican los cambios.',
+  '7': 'Los recursos, las personas y su competencia, la comunicación y la información documentada.',
+  '8': 'Cómo se planifican, producen, controlan y entregan los productos y servicios, incluidos los proveedores.',
+  '9': 'El seguimiento y la medición, la satisfacción del cliente, las auditorías internas y la revisión por la dirección.',
+  '10': 'Las no conformidades, las acciones correctivas y la mejora continua.',
+} %}
+{% block content %}
+{{ page_header('UNE-EN ISO 9001:2026 · Norma de referencia', 'Guía ISO 9001') }}
+
+<div class="guide">
+    <p class="guide__lead">Los capítulos 0 a 3 de la norma no contienen requisitos: explican su propósito, a quién se aplica, en qué se apoya y qué significan sus términos. Los requisitos van del capítulo 4 al 10, y cada uno tiene su pantalla en el menú. Esta guía lo resume con palabras propias; no sustituye al texto oficial, que se adquiere en UNE.</p>
+
+    <nav class="guide-toc" aria-label="Apartados de la guía">
+        <a href="#introduccion">0 Introducción</a>
+        <a href="#objeto">1 Objeto y campo de aplicación</a>
+        <a href="#normas">2 Normas para consulta</a>
+        <a href="#terminos">3 Términos y definiciones</a>
+        <a href="#mapa">Mapa de la norma</a>
+    </nav>
+
+    <section class="guide__section" id="introduccion">
+        <h2>0 Introducción</h2>
+        <p>Un sistema de gestión de la calidad es la forma organizada en que una organización planifica su trabajo, lo hace, comprueba el resultado y lo mejora, para entregar productos y servicios que cumplan lo que piden sus clientes y la ley, y para que esos clientes queden cada vez más satisfechos.</p>
+        <h3>Principios de la gestión de la calidad</h3>
+        <p>La norma se apoya en siete principios, que ISO 9000 describe:</p>
+        <ul class="guide__list">
+            {% for name, text in principles %}<li><strong>{{ name }}</strong>: {{ text }}</li>
+            {% endfor %}
+        </ul>
+        <h3>Enfoque a procesos y ciclo PHVA</h3>
+        <p>La organización se entiende como un conjunto de procesos que se encadenan: lo que sale de uno entra en otro. Cada proceso, y el sistema completo, se gestiona con el ciclo <strong>Planificar, hacer, verificar y actuar</strong> (PHVA):</p>
+        <ul class="guide__list">
+            <li><strong>Planificar</strong>: fijar objetivos y procesos, y prever riesgos y oportunidades (capítulo 6).</li>
+            <li><strong>Hacer</strong>: poner en marcha lo planificado, con los recursos necesarios (capítulos 7 y 8).</li>
+            <li><strong>Verificar</strong>: medir y revisar si se logran los resultados (capítulo 9).</li>
+            <li><strong>Actuar</strong>: corregir lo que falla y mejorar (capítulo 10).</li>
+        </ul>
+        <p>El liderazgo (capítulo 5) sostiene el ciclo, y el contexto de la organización y sus partes interesadas (capítulo 4) son su punto de partida.</p>
+        <h3>Pensamiento basado en riesgos</h3>
+        <p>En lugar de esperar a que algo falle, la norma pide anticipar lo que podría salir mal, para prevenirlo, y lo que podría salir bien, para aprovecharlo. Por eso hay riesgos y oportunidades en la planificación y no un apartado de «acciones preventivas».</p>
+        <h3>Relación con otras normas</h3>
+        <p>ISO 9001 comparte estructura y buena parte del vocabulario con otras normas de sistemas de gestión, como ISO 14001 (medio ambiente), ISO 45001 (seguridad y salud en el trabajo) o ISO/IEC 27001 (seguridad de la información). Eso facilita gestionarlas como un sistema integrado.</p>
+    </section>
+
+    <section class="guide__section" id="objeto">
+        <h2>1 Objeto y campo de aplicación</h2>
+        <p>La norma sirve a la organización que quiere demostrar que entrega, de forma constante, productos y servicios que cumplen los requisitos del cliente y los legales y reglamentarios, y que quiere aumentar la satisfacción de sus clientes mejorando su sistema.</p>
+        <p>Sus requisitos son genéricos: valen para cualquier organización, sea cual sea su tipo, su tamaño o lo que produzca. Cada organización decide cómo cumplirlos y fija su propio alcance: qué productos, servicios y centros cubre su sistema y qué requisito no le aplica, con su justificación.</p>
+        <p>{% if can('read', 'organization_context') %}La organización registra ese alcance en <a href="{{ url_for('alcance.show_current') }}">Alcance del SGC</a> (apartado 4.3).{% else %}La organización registra ese alcance en «Alcance del SGC» (apartado 4.3).{% endif %} Esta aplicación da soporte a los registros de los capítulos 4 a 10; no sustituye al criterio de la organización ni a la norma.</p>
+    </section>
+
+    <section class="guide__section" id="normas">
+        <h2>2 Normas para consulta</h2>
+        <p>La norma remite a <strong>ISO 9000, Gestión de la calidad. Fundamentos y vocabulario</strong>, sin fecha, es decir, a su última edición. ISO 9000 explica los conceptos y los principios en que se apoya la familia ISO 9000 y define los términos; cuando hay dudas sobre el significado de un término, la referencia es ISO 9000.</p>
+    </section>
+
+    <section class="guide__section" id="terminos">
+        <h2>3 Términos y definiciones</h2>
+        <p>La norma usa los términos definidos en ISO 9000. Este glosario explica, con palabras propias, los que aparecen en las pantallas de la aplicación.</p>
+        <dl class="glossary">
+            {% for term, text in terms %}<dt>{{ term }}</dt>
+            <dd>{{ text }}</dd>
+            {% endfor %}
+        </dl>
+    </section>
+
+    <section class="guide__section" id="mapa">
+        <h2>Mapa de la norma</h2>
+        <p>Los requisitos, capítulo a capítulo, con la pantalla que da soporte a cada apartado. Los apartados que tu rol no puede abrir aparecen sin enlace.</p>
+        <div class="clause-map">
+            {% for chapter, title, items in nav.nav_sections if chapter %}
+            <article class="card">
+                <header class="card__header"><h3>{{ chapter }} {{ nav.chapter_titles[chapter] }}</h3></header>
+                <p class="clause-map__summary">{{ summaries[chapter] }}</p>
+                <ul class="list">
+                    {% for item in items %}
+                    <li class="list__item">
+                        <span class="list__primary">{% if item[4] %}<a href="{{ url_for(item[1], **({item[5][0]: item[5][1]} if item[5] else {})) }}">{{ item[2] }}</a>{% else %}{{ item[2] }} <span class="muted">· sin acceso con tu rol</span>{% endif %}</span>
+                        <span class="list__secondary">{{ item[3] }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}

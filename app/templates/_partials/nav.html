@@ -1,0 +1,74 @@
+{#- The sidebar's links, shared by ``base.html`` and the map of the «Guía ISO 9001», so both
+    always list the same screens. Import it ``with context``: an import without context is
+    cached across requests, and these lists depend on the signed-in user's permissions.
+-#}
+{#- The sidebar: the Panel, one folding section per chapter of ISO 9001:2026 (4 to 10), then
+    administration. Each link is (key, endpoint, label, clause, visible, query); ``query`` narrows
+    a list to one category, as the quality policy among the documents. -#}
+{%- set nav_home = ('dashboard', 'dashboard.dashboard', 'Panel', None, True, None) -%}
+{#- Chapters 0 to 3 hold no requirements: the guide explains them (S6 of ui-refresh). -#}
+{%- set nav_guide = ('guide', 'guide.show', 'Guía ISO 9001', None, True, None) -%}
+{%- set nav_sections = [
+  ('4', 'Contexto', [
+    ('contexto', 'contexto.list_issues', 'Cuestiones del contexto', '4.1', can('read', 'organization_context'), None),
+    ('parte_interesada', 'parte_interesada.listar_partes_interesadas', 'Partes interesadas', '4.2', can('read', 'interested_parties'), None),
+    ('alcance', 'alcance.show_current', 'Alcance del SGC', '4.3', can('read', 'organization_context'), None),
+    ('proceso', 'proceso.list_processes', 'Procesos', '4.4', can('read', 'process_operations'), None),
+  ]),
+  ('5', 'Liderazgo', [
+    ('leadership', 'leadership.list_evidence', 'Liderazgo', '5.1', can('read', 'leadership'), None),
+    ('document', 'document.list_documents', 'Política de la calidad', '5.2', can('read', 'documents'), ('categoria', 'POLITICA_CALIDAD')),
+    ('rol', 'rol.list_roles', 'Roles y responsabilidades', '5.3', can('read', 'roles_responsibilities'), None),
+  ]),
+  ('6', 'Planificación', [
+    ('riesgo', 'riesgo.list_records', 'Riesgos', '6.1', can('read', 'risks_opportunities'), None),
+    ('oportunidad', 'oportunidad.list_records', 'Oportunidades', '6.1', can('read', 'risks_opportunities'), None),
+    ('objetivo_calidad', 'objetivo_calidad.list_objectives', 'Objetivos de calidad', '6.2', can('read', 'quality_objectives'), None),
+    ('changes', 'changes.list_changes', 'Cambios', '6.3', can('read', 'qms_changes'), None),
+  ]),
+  ('7', 'Apoyo', [
+    ('recurso_formacion', 'recurso_formacion.list_resources', 'Recursos de capacitación', '7.1', can('read', 'training_resources'), None),
+    ('infrastructure', 'infrastructure.list_items', 'Infraestructura', '7.1.3', can('read', 'infrastructure'), None),
+    ('process_environment', 'process_environment.list_items', 'Ambiente de los procesos', '7.1.4', can('read', 'process_environment'), None),
+    ('equipment', 'equipment.list_equipment', 'Equipos y calibraciones', '7.1.5', can('read', 'measuring_equipment'), None),
+    ('knowledge', 'knowledge.list_items', 'Conocimientos y lecciones', '7.1.6', can('read', 'knowledge'), None),
+    ('people', 'people.list_people', 'Personas', '7.2', can('read', 'people'), None),
+    ('competence', 'competence.list_requirements', 'Competencias requeridas', '7.2', can('read', 'competence'), None),
+    ('competence.matrix', 'competence.matrix', 'Matriz de competencias', '7.2', can('read', 'competence'), None),
+    ('capacitacion', 'capacitacion.listar_capacitaciones', 'Capacitaciones', '7.2', True, None),
+    ('awareness', 'awareness.list_sessions', 'Sensibilización', '7.3', can('read', 'awareness'), None),
+    ('confirmacion_lectura', 'confirmacion_lectura.list_confirmaciones', 'Confirmaciones de lectura', '7.3', can('read', 'read_confirmations'), None),
+    ('communication', 'communication.list_items', 'Plan de comunicación', '7.4', can('read', 'communication'), None),
+    ('document', 'document.list_documents', 'Documentos', '7.5', can('read', 'documents'), None),
+  ]),
+  ('8', 'Operación', [
+    ('operational_controls', 'operational_controls.list_items', 'Controles operacionales', '8.1', can('read', 'operational_controls'), None),
+    ('cliente', 'cliente.list_clientes', 'Clientes', '8.2', can('read', 'customers'), None),
+    ('customer_orders', 'customer_orders.list_orders', 'Pedidos y contratos', '8.2', can('read', 'customer_order'), None),
+    ('design', 'design.list_projects', 'Diseño y desarrollo', '8.3', can('read', 'design'), None),
+    ('proveedor', 'proveedor.list_providers', 'Proveedores', '8.4', can('read', 'external_providers'), None),
+    ('production', 'production.list_orders', 'Producción y servicio', '8.5', can('read', 'production'), None),
+    ('release', 'release.list_releases', 'Liberación', '8.6', can('read', 'release'), None),
+  ]),
+  ('9', 'Evaluación del desempeño', [
+    ('indicador_auditoria', 'indicador_auditoria.list_indicators', 'Indicadores de auditoría', '9.1', can('read', 'audit_indicators'), None),
+    ('reclamacion', 'reclamacion.listar_reclamaciones', 'Reclamaciones', '9.1.2', can('read', 'complaints'), None),
+    ('satisfaccion_cliente', 'satisfaccion_cliente.listar_encuestas', 'Satisfacción', '9.1.2', True, None),
+    ('satisfaction_targets', 'satisfaction_targets.list_targets', 'Metas de satisfacción', '9.1.2', can('read', 'satisfaction_targets'), None),
+    ('satisfaction_analysis', 'satisfaction_analysis.show_analysis', 'Análisis de satisfacción', '9.1.2', can('read', 'customer_satisfaction'), None),
+    ('auditoria', 'auditoria.listar_auditorias', 'Auditorías', '9.2', can('read', 'audits'), None),
+    ('programa_auditoria', 'programa_auditoria.listar_programas', 'Programas de auditoría', '9.2.2', can('read', 'audits'), None),
+    ('revision_direccion', 'revision_direccion.list_reviews', 'Revisión por la dirección', '9.3', can('read', 'management_review'), None),
+  ]),
+  ('10', 'Mejora', [
+    ('mejora', 'mejora.listar_mejoras', 'Mejoras', '10.1', True, None),
+    ('no_conformidad', 'no_conformidad.listar_no_conformidades', 'No conformidades', '10.2', True, None),
+  ]),
+  (None, 'Administración', [
+    ('users', 'users.list_users', 'Usuarios', '5.3', can('read', 'users'), None),
+    ('audit_log', 'audit_log.list_entries', 'Registro de auditoría', '7.5.3', can('read', 'audit_log'), None),
+  ]),
+] -%}
+{#- The chapter titles of the UNE-EN ISO 9001:2026 index, for the guide's map. -#}
+{%- set chapter_titles = {'4': 'Contexto de la organización', '5': 'Liderazgo', '6': 'Planificación',
+                          '7': 'Apoyo', '8': 'Operación', '9': 'Evaluación del desempeño', '10': 'Mejora'} -%}
