@@ -25,8 +25,8 @@ from ..models import (
     TareaCambio,
 )
 from ..services import (
-    audits, context_issues, documents, management_reviews, people, providers, qms_changes,
-    quality_objectives, risks,
+    audits, context_issues, documents, improvements, management_reviews, operational_controls,
+    people, providers, qms_changes, quality_objectives, reclamaciones, risks,
 )
 from ..services.nonconformities import OPEN_STATES
 from ..utils.permissions import can
@@ -82,6 +82,27 @@ CHANGE_ALERTS = (
     ('eficacia_pendiente', 'Cambios implantados sin revisar su eficacia',
      {'estado': 'implantado'}),
 )
+
+# Complaints and improvements waiting on someone (S5 of ui-refresh), in the card's order:
+# its label and the list query; each counts what its list shows under the same query.
+COMPLAINT_ALERTS = (
+    ('Reclamaciones sin responder', {'estado': 'recibida'}),
+    ('Reclamaciones respondidas sin cerrar', {'estado': 'respondida'}),
+)
+IMPROVEMENT_ALERTS = (
+    ('Mejoras propuestas pendientes de aprobación', {'estado': 'propuesta'}),
+    ('Mejoras implantadas sin revisar su eficacia', {'estado': 'implantada'}),
+)
+
+
+def _counted_alerts(list_page, endpoint: str, alerts) -> list[tuple[str, str, int]]:
+    """(label, filtered list, count) for each alert whose list query matches something."""
+    found = []
+    for label, query in alerts:
+        total = list_page(db.session, current_actor(), per_page=1, **query)[1]
+        if total:
+            found.append((label, url_for(endpoint, **query), total))
+    return found
 
 
 def _change_id(found: CambioSGC | TareaCambio) -> int:
@@ -178,6 +199,24 @@ def dashboard():
                            len({_change_id(found) for found in flagged[key]}))
                           for key, label, query in CHANGE_ALERTS if flagged[key]]
 
+    # Operational controls whose next run has passed, complaints and improvements waiting on
+    # someone (S5 of ui-refresh); each counts its list under the same filter. None hides the
+    # card, and nothing pending leaves it empty.
+    avisos_controles = None
+    if can('read', 'operational_controls'):
+        late = operational_controls.items.list_page(db.session, current_actor(), per_page=1,
+                                                    vencida=True, today=hoy)[1]
+        avisos_controles = [('Controles operacionales vencidos',
+                             url_for('operational_controls.list_items', vencida=1), late)] if late else []
+    avisos_reclamaciones = None
+    if can('read', 'complaints'):
+        avisos_reclamaciones = _counted_alerts(reclamaciones.list_page,
+                                               'reclamacion.listar_reclamaciones', COMPLAINT_ALERTS)
+    avisos_mejoras = None
+    if can('read', 'improvements'):
+        avisos_mejoras = _counted_alerts(improvements.list_page, 'mejora.listar_mejoras',
+                                         IMPROVEMENT_ALERTS)
+
     # Puntuación media de satisfacción por mes
     # (year, month) grouping, last 12 calendar months including the current one
     indice_actual = hoy.year * 12 + hoy.month - 1
@@ -224,6 +263,9 @@ def dashboard():
         avisos_proveedores=avisos_proveedores,
         avisos_contexto=avisos_contexto,
         avisos_cambios=avisos_cambios,
+        avisos_controles=avisos_controles,
+        avisos_reclamaciones=avisos_reclamaciones,
+        avisos_mejoras=avisos_mejoras,
         review_window_days=REVIEW_WINDOW_DAYS,
         upcoming_audit_days=UPCOMING_AUDIT_DAYS,
         chart_data=chart_data,

@@ -874,7 +874,11 @@ ninguna cifra, área ni fecha de auditoría.
 | **Satisfacción media** | La puntuación media de todas las encuestas de satisfacción, sobre 10 |
 | **Capacitaciones** | Todas las sesiones de capacitación registradas; debajo, cuántas tienen fecha en los próximos 30 días |
 
-**Tarjetas de aviso:**
+**Tarjetas de aviso.** Las tarjetas que tienen algo pendiente aparecen
+primero, en **Requiere atención**; las demás se agrupan, más compactas, en
+**Al día**, con el texto que indica que no hay nada pendiente. Dentro de cada
+bloque siguen el orden de los apartados de la norma. Cada rol solo ve las
+tarjetas de lo que puede consultar.
 
 - **Auditorías próximas**, para administradores y auditores: las auditorías
   que quedan por celebrar (ni completadas ni canceladas) con fecha de hoy o de
@@ -923,8 +927,20 @@ ninguna cifra, área ni fecha de auditoría.
   vez, aunque tenga varias tareas vencidas) y **Cambios implantados sin
   revisar su eficacia**. Solo aparecen las cifras que no son cero; sin
   ninguna, la tarjeta muestra **Ningún cambio requiere atención.**
+- **Controles operacionales**: cuántos controles operacionales tienen la
+  próxima ejecución vencida, con un enlace a la lista filtrada por ellos
+  (**Controles operacionales vencidos**); sin ninguno, la tarjeta muestra
+  **Ningún control operacional está vencido.**
+- **Reclamaciones**: **Reclamaciones sin responder** (recibidas) y
+  **Reclamaciones respondidas sin cerrar**, cada cifra con un enlace a la lista
+  filtrada por ese estado; sin ninguna, la tarjeta muestra **Ninguna
+  reclamación está pendiente de respuesta ni de cierre.**
+- **Mejoras**: **Mejoras propuestas pendientes de aprobación** y **Mejoras
+  implantadas sin revisar su eficacia**, cada cifra con un enlace a la lista
+  filtrada por ese estado; sin ninguna, la tarjeta muestra **Ninguna mejora
+  está pendiente de aprobación ni de revisar su eficacia.**
 
-**Gráficos:**
+**Gráficos**, en **Tendencias**:
 
 - **No conformidades**: no conformidades abiertas frente a cerradas.
 - **Satisfacción del cliente**: la puntuación media de las encuestas de cada

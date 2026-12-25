@@ -247,7 +247,11 @@ and auditors), **+ No conformidad**, **+ Capacitación** (training) and
 | **Satisfacción media** | The average score of every customer survey, out of 10 |
 | **Capacitaciones** | Every training session recorded; below, how many are dated in the next 30 days |
 
-**Alert cards:**
+**Alert cards.** The cards with something pending come first, under
+**Requiere atención** (needs attention); the others gather, more compact,
+under **Al día** (up to date), with the text saying nothing is pending. Inside
+each block they follow the clause order of the standard. Each role only sees
+the cards of what it can read.
 
 - **Auditorías próximas** (upcoming audits), for administrators and auditors:
   audits still to be held (neither completed nor cancelled) dated today or in
@@ -297,8 +301,22 @@ and auditors), **+ No conformidad**, **+ Capacitación** (training) and
   eficacia** (implemented, effectiveness not reviewed yet). Only non-zero
   counts appear; without any, the card shows **Ningún cambio requiere
   atención.**
+- **Controles operacionales** (operational controls): how many controls have
+  their next run overdue, linking to the list filtered on them (**Controles
+  operacionales vencidos**); without any, the card shows **Ningún control
+  operacional está vencido.**
+- **Reclamaciones** (complaints): **Reclamaciones sin responder** (received,
+  not answered) and **Reclamaciones respondidas sin cerrar** (answered, not
+  closed), each count linking to the list filtered on that state; without any,
+  the card shows **Ninguna reclamación está pendiente de respuesta ni de
+  cierre.**
+- **Mejoras** (improvements): **Mejoras propuestas pendientes de aprobación**
+  (proposed, awaiting approval) and **Mejoras implantadas sin revisar su
+  eficacia** (implemented, effectiveness not reviewed yet), each count linking
+  to the list filtered on that state; without any, the card shows **Ninguna
+  mejora está pendiente de aprobación ni de revisar su eficacia.**
 
-**Charts:**
+**Charts**, under **Tendencias** (trends):
 
 - **No conformidades**: open against closed nonconformities.
 - **Satisfacción del cliente**: the average survey score of each month, over
