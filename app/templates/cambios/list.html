@@ -20,7 +20,7 @@
 {% block title %}Cambios en el SGC{% endblock %}
 {% block crumb %}Calidad · Cambios{% endblock %}
 {% block content %}
-{% call page_header('Cláusula 6.3 · Planificación de los cambios', 'Cambios en el SGC') %}
+{% call page_header('Cláusula 6.3 · Planificación de cambios', 'Cambios en el SGC') %}
     <a class="btn" href="{{ url_for('changes.export_pdf') }}" target="_blank" rel="noopener">PDF</a>
     {% if can('create', 'qms_changes') %}
     <a class="btn btn--primary" href="{{ url_for('changes.new_change') }}">+ Nuevo cambio</a>

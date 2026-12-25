@@ -69,6 +69,25 @@ class CatalogueTestCase(unittest.TestCase):
         self.assertNotIn("6.1", titles)
         self.assertNotIn("10.3", titles)
 
+    def test_the_titles_follow_the_official_une_2026_index(self) -> None:
+        titles = dict(qms_scope.catalogue())
+        self.assertEqual("Sistema de gestión de la calidad", titles["4.4"])
+        self.assertEqual("Política de la calidad", titles["5.2"])
+        self.assertEqual("Roles, responsabilidades y autoridades", titles["5.3"])
+        self.assertEqual("Planificación de cambios", titles["6.3"])
+        self.assertEqual("Control de la producción y de la prestación del servicio",
+                         titles["8.5.1"])
+
+    def test_old_versions_keep_the_2015_titles_of_the_renamed_clauses(self) -> None:
+        legacy = dict(qms_scope.LEGACY_CATALOGUE)
+        self.assertEqual("Sistema de gestión de la calidad y sus procesos", legacy["4.4"])
+        self.assertEqual("Política", legacy["5.2"])
+        self.assertEqual("Roles, responsabilidades y autoridades en la organización",
+                         legacy["5.3"])
+        self.assertEqual("Planificación de los cambios", legacy["6.3"])
+        self.assertEqual("Control de la producción y de la provisión del servicio",
+                         legacy["8.5.1"])
+
     def test_the_retired_codes_keep_their_titles_for_old_versions(self) -> None:
         legacy = dict(qms_scope.LEGACY_CATALOGUE)
         self.assertEqual(38, len(legacy))
