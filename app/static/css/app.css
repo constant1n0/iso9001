@@ -513,6 +513,30 @@ td.date--overdue, .date--overdue { color: var(--danger); }
 .heatmap__legend li { display: flex; align-items: center; gap: var(--space-2); }
 .heatmap__swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid; border-radius: 3px; }
 
+/* «Guía ISO 9001» (S6 of ui-refresh): reading text kept to a comfortable line length. */
+.guide { max-width: 960px; }
+.guide__lead { max-width: 72ch; color: var(--bone-dim); }
+.guide-toc { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-4) 0 var(--space-6); }
+.guide-toc a {
+  padding: 6px 12px; border: 1px solid var(--ink-3); border-radius: var(--radius-sm);
+  color: var(--bone-dim); font-size: 14px; text-decoration: none;
+}
+.guide-toc a:hover { border-color: var(--bone-mute); color: var(--bone); }
+.guide__section { margin-bottom: var(--space-7); scroll-margin-top: 72px; }
+.guide__section p, .guide__list { max-width: 72ch; }
+.guide__section h3 { margin-top: var(--space-5); }
+.guide__list li { margin-bottom: var(--space-2); }
+.glossary { display: grid; grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr); gap: var(--space-3) var(--space-5); margin: var(--space-4) 0 0; }
+.glossary dt { font-weight: 600; }
+.glossary dd { margin: 0; color: var(--bone-dim); max-width: 64ch; }
+.clause-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: var(--space-4); margin-top: var(--space-4); }
+.clause-map h3 { margin: 0; font-size: 16px; }
+.clause-map__summary { margin: 0; padding: var(--space-3) var(--space-4) 0; color: var(--bone-dim); font-size: 14px; }
+@media (max-width: 600px) {
+  .glossary { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .glossary dd { margin-bottom: var(--space-3); }
+}
+
 /* ---------- Auth pages ---------- */
 
 .auth {
