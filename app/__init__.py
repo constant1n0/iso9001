@@ -36,6 +36,7 @@ from .routes import (
     auditoria_indicador_routes,
     mejora_routes,
     dashboard_routes,
+    guide_routes,
     auditoria_routes,
     audit_programme_routes,
     no_conformidad_routes,
@@ -163,6 +164,7 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
     app.register_blueprint(auditoria_indicador_routes.bp)
     app.register_blueprint(mejora_routes.bp)
     app.register_blueprint(dashboard_routes.bp)
+    app.register_blueprint(guide_routes.bp)
     app.register_blueprint(auditoria_routes.bp)
     app.register_blueprint(audit_programme_routes.bp)
     app.register_blueprint(no_conformidad_routes.bp)

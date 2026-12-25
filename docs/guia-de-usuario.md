@@ -737,7 +737,7 @@ soporte. Solo aparecen las opciones que su rol puede consultar.
 
 | Capítulo | Opciones |
 |---|---|
-| (arriba) | **Panel** |
+| (arriba) | **Panel**, **Guía ISO 9001** |
 | **4 Contexto** | **Cuestiones del contexto** 4.1, **Partes interesadas** 4.2, **Alcance del SGC** 4.3, **Procesos** 4.4 |
 | **5 Liderazgo** | **Liderazgo** 5.1, **Política de la calidad** 5.2, **Roles y responsabilidades** 5.3 |
 | **6 Planificación** | **Riesgos** 6.1, **Oportunidades** 6.1, **Objetivos de calidad** 6.2, **Cambios** 6.3 |
@@ -746,6 +746,14 @@ soporte. Solo aparecen las opciones que su rol puede consultar.
 | **9 Evaluación del desempeño** | **Indicadores de auditoría** 9.1, **Reclamaciones** 9.1.2, **Satisfacción** 9.1.2, **Metas de satisfacción** 9.1.2, **Análisis de satisfacción** 9.1.2, **Auditorías** 9.2, **Programas de auditoría** 9.2.2, **Revisión por la dirección** 9.3 |
 | **10 Mejora** | **Mejoras** 10.1, **No conformidades** 10.2 |
 | **Administración** | **Usuarios** 5.3, **Registro de auditoría** 7.5.3 |
+
+**Guía ISO 9001** (`/guia-iso-9001/`) explica con palabras propias los
+capítulos 0 a 3 de la norma, que no contienen requisitos (introducción,
+principios y ciclo PHVA; objeto y campo de aplicación; normas para consulta;
+glosario de términos), y ofrece un mapa de los capítulos 4 a 10 con un enlace a
+la pantalla de cada apartado; los que su rol no puede abrir aparecen sin
+enlace. También se llega desde **Cláusulas ISO 9001:2026**, al pie del menú.
+No reproduce el texto de la norma, que se adquiere en UNE.
 
 **Política de la calidad** abre la lista de documentos filtrada por la
 categoría «Política de Calidad». La barra superior indica el capítulo y la
