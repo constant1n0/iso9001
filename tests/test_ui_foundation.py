@@ -56,6 +56,16 @@ class StaticAssetsTrackedTestCase(unittest.TestCase):
         self.assertEqual(set(), referenced - tracked)
 
 
+class ThemeTestCase(unittest.TestCase):
+    def test_no_striped_band_remains_in_the_stylesheets(self) -> None:
+        # S1 of ui-refresh: the yellow and black stripes read as a building site.
+        sheets = sorted(STATIC_DIR.glob("css/*.css"))
+        self.assertGreater(len(sheets), 1)
+        for css in sheets:
+            with self.subTest(css=css.name):
+                self.assertNotIn("repeating-linear-gradient", css.read_text())
+
+
 class UiFoundationTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.app = bootstrap.build_app()

@@ -17,7 +17,7 @@
 
   Chart.defaults.color = boneMute;
   Chart.defaults.borderColor = ink3;
-  Chart.defaults.font.family = token("--font-mono");
+  Chart.defaults.font.family = token("--font-body");
   Chart.defaults.font.size = 12;
   Chart.defaults.maintainAspectRatio = false;
   Chart.defaults.animation = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? false : Chart.defaults.animation;
