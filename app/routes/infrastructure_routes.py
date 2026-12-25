@@ -34,16 +34,18 @@ def list_items():
     tipo = tipo if tipo in TipoInfraestructura.__members__ else ''
     retirado = request.args.get('retirado', '')
     retirado = retirado if retirado in ('0', '1') else ''
+    vencida = request.args.get('vencida', '')
+    vencida = vencida if vencida in ('0', '1') else ''
     proceso_id = request.args.get('proceso_id', type=int)
     processes = process_operations.list_(db.session, current_actor())
     if proceso_id not in {p.id_proceso for p in processes}:
         proceso_id = None
     items, total = infrastructure.items.list_page(db.session, current_actor(), codigo=codigo,
         tipo=tipo or None, retirado={'0': False, '1': True}.get(retirado), proceso_id=proceso_id,
-        page=page, per_page=per_page)
+        vencida={'0': False, '1': True}.get(vencida), today=local_today(), page=page, per_page=per_page)
     late = {item.id: infrastructure.is_overdue(item, today=local_today()) for item in items}
     return render_template('infrastructure/list.html', items=items, late=late, codigo=codigo,
-        tipo=tipo, retirado=retirado, proceso_id=proceso_id, processes=processes,
+        tipo=tipo, retirado=retirado, vencida=vencida, proceso_id=proceso_id, processes=processes,
         types=TipoInfraestructura, page=page, per_page=per_page, total=total)
 
 

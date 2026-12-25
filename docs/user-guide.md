@@ -121,7 +121,7 @@ entries your role can read.
 | Chapter | Entries |
 |---|---|
 | (top) | **Panel** (dashboard) |
-| **4 Contexto** (context) | **Contexto** 4.1, **Partes interesadas** 4.2, **Alcance del SGC** 4.3, **Procesos** 4.4 |
+| **4 Contexto** (context) | **Cuestiones del contexto** 4.1, **Partes interesadas** 4.2, **Alcance del SGC** 4.3, **Procesos** 4.4 |
 | **5 Liderazgo** (leadership) | **Liderazgo** 5.1, **Política de la calidad** 5.2, **Roles y responsabilidades** 5.3 |
 | **6 Planificación** (planning) | **Riesgos** 6.1, **Oportunidades** 6.1, **Objetivos de calidad** 6.2, **Cambios** 6.3 |
 | **7 Apoyo** (support) | **Recursos de capacitación** 7.1, **Infraestructura** 7.1.3, **Ambiente de los procesos** 7.1.4, **Equipos y calibraciones** 7.1.5, **Conocimientos y lecciones** 7.1.6, **Personas** 7.2, **Competencias requeridas** 7.2, **Matriz de competencias** 7.2, **Capacitaciones** 7.2, **Sensibilización** 7.3, **Confirmaciones de lectura** 7.3, **Plan de comunicación** 7.4, **Documentos** 7.5 |
@@ -301,6 +301,15 @@ the cards of what it can read.
   eficacia** (implemented, effectiveness not reviewed yet). Only non-zero
   counts appear; without any, the card shows **Ningún cambio requiere
   atención.**
+- **Infraestructura** (infrastructure): how many elements in use have their
+  maintenance overdue, linking to the list filtered on them (**Elementos con el
+  mantenimiento vencido**); without any, the card shows **Ningún elemento tiene
+  el mantenimiento vencido.**
+- **Equipos de seguimiento y medición** (measuring equipment): **Equipos con la
+  comprobación vencida** (overdue), **Equipos no aptos** (unfit) and **Equipos
+  sin comprobar** (never checked), all in use, each count linking to the
+  equipment list filtered on that state; without any, the card shows **Todos
+  los equipos en uso están comprobados y aptos.**
 - **Controles operacionales** (operational controls): how many controls have
   their next run overdue, linking to the list filtered on them (**Controles
   operacionales vencidos**); without any, the card shows **Ningún control
@@ -2074,6 +2083,11 @@ decision:
 **Apoyo** menu, supports clause 7.1.5. Every role reads it; administrators and
 auditors create and edit equipment and record checks; only administrators delete
 equipment that has no checks yet.
+
+The list shows each equipment's state (**Apto**, **No apto · fuera de
+servicio**, **Vencido**, **Sin comprobar** or **Retirado**) and filters by code
+and by state. The dashboard card **Equipos de seguimiento y medición** counts the
+equipment in use that is overdue, unfit or never checked.
 
 Each equipment record has a unique **Código**, **Nombre**, **Número de serie**,
 **Ubicación**, **Uso previsto** and **Responsable**, plus two optional texts:

@@ -37,11 +37,15 @@ def _paging():
 def list_equipment():
     page, per_page = _paging()
     code = request.args.get('codigo', '')
+    estado = request.args.get('estado', '')
+    estado = estado if estado in LABELS else ''  # an unknown state is ignored
+    today = local_today()
     items, total = equipment.equipment.list_page(
-        db.session, current_actor(), codigo=code, page=page, per_page=per_page)
-    states = {item.id: LABELS[equipment.status(db.session, item, today=local_today())] for item in items}
-    return render_template('equipment/list.html', items=items, states=states,
-                           codigo=code, page=page, per_page=per_page, total=total)
+        db.session, current_actor(), codigo=code, estado=estado or None, today=today,
+        page=page, per_page=per_page)
+    states = {item.id: LABELS[equipment.status(db.session, item, today=today)] for item in items}
+    return render_template('equipment/list.html', items=items, states=states, labels=LABELS,
+                           codigo=code, estado=estado, page=page, per_page=per_page, total=total)
 
 
 def _master_form(item=None):

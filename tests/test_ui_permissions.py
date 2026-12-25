@@ -795,6 +795,16 @@ class UiPermissionsTestCase(unittest.TestCase):
         self.assertRegex(html, r'href="/documents/"\s+aria-current="page"')
         self.assertNotRegex(html, r'POLITICA_CALIDAD"\s+aria-current="page"')
 
+    def test_the_policy_list_is_titled_as_the_policy(self) -> None:
+        # The sidebar's «Política de la calidad» opens a list headed as such (S4 of ui-refresh).
+        html = self._page(ADMIN, "/documents/?categoria=POLITICA_CALIDAD").get_data(as_text=True)
+        self.assertIn("<h1>Política de la calidad</h1>", html)
+        self.assertIn('<span class="page-header__eyebrow">Cláusula 5.2 · Política</span>', html)
+        self.assertIn("<title>Política de la calidad · ISO 9001 QMS</title>", html)
+        html = self._page(ADMIN, "/documents/").get_data(as_text=True)
+        self.assertIn("<h1>Documentos</h1>", html)
+        self.assertIn("Cláusula 7.5 · Información documentada", html)
+
     def test_the_top_bar_names_the_chapter_and_the_page(self) -> None:
         # The breadcrumb follows the sidebar, also on pages that had none (S2 of ui-refresh).
         crumb = re.compile(r'<span class="topbar__crumb">([^<]*)</span>')

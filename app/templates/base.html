@@ -21,7 +21,7 @@
 {%- set nav_home = ('dashboard', 'dashboard.dashboard', 'Panel', None, True, None) -%}
 {%- set nav_sections = [
   ('4', 'Contexto', [
-    ('contexto', 'contexto.list_issues', 'Contexto', '4.1', can('read', 'organization_context'), None),
+    ('contexto', 'contexto.list_issues', 'Cuestiones del contexto', '4.1', can('read', 'organization_context'), None),
     ('parte_interesada', 'parte_interesada.listar_partes_interesadas', 'Partes interesadas', '4.2', can('read', 'interested_parties'), None),
     ('alcance', 'alcance.show_current', 'Alcance del SGC', '4.3', can('read', 'organization_context'), None),
     ('proceso', 'proceso.list_processes', 'Procesos', '4.4', can('read', 'process_operations'), None),

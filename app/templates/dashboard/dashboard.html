@@ -163,6 +163,12 @@
 {% endset %}
 {% set _ = (cards.pending if revisiones_documentales else cards.clear).append(card) %}
 {% endif %}
+{% if avisos_infraestructura is not none %}
+{% set _ = (cards.pending if avisos_infraestructura else cards.clear).append(avisos_card('infraestructura', 'Infraestructura', '7.1.3', avisos_infraestructura, 'Ningún elemento tiene el mantenimiento vencido.')) %}
+{% endif %}
+{% if avisos_equipos is not none %}
+{% set _ = (cards.pending if avisos_equipos else cards.clear).append(avisos_card('equipos', 'Equipos de seguimiento y medición', '7.1.5', avisos_equipos, 'Todos los equipos en uso están comprobados y aptos.')) %}
+{% endif %}
 {% if avisos_controles is not none %}
 {% set _ = (cards.pending if avisos_controles else cards.clear).append(avisos_card('controles-operacionales', 'Controles operacionales', '8.1', avisos_controles, 'Ningún control operacional está vencido.')) %}
 {% endif %}

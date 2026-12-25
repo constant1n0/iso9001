@@ -13,7 +13,8 @@ from typing import Any
 from sqlalchemy.orm import Session
 from .actor import Actor
 
-from sqlalchemy import false, select
+from sqlalchemy import exists, false, select
+from sqlalchemy.orm import aliased
 
 from ..models import (EquipoMedicion, ComprobacionEquipo, TipoComprobacionEquipo,
                       ResultadoComprobacionEquipo)
@@ -243,8 +244,44 @@ def _immutable_delete(session: Session, actor: Actor, record_id: int) -> None:
     raise ValidationError(IMMUTABLE)
 
 
+# The suitability states ``status_from_check`` derives, which the list can also filter on.
+STATES = ('apto', 'no_apto', 'vencido', 'sin_comprobar', 'retirado')
+
+
+def _latest_check_id():
+    """The id of each equipment's most recent check, in ``latest`` order, for the outer query."""
+    return (select(ComprobacionEquipo.id)
+            .where(ComprobacionEquipo.equipo_id == EquipoMedicion.id)
+            .order_by(*CHECK_SPEC.order_by).limit(1)
+            .correlate(EquipoMedicion).scalar_subquery())
+
+
+def _state_conditions(estado: str, today: date | None) -> list[Any]:
+    """The equipment ``status_from_check`` puts in ``estado`` on ``today``, as SQL."""
+    if estado not in STATES:
+        raise ValidationError('El filtro «estado» no es válido.')
+    if estado == 'retirado':
+        return [EquipoMedicion.retirado.is_(True)]
+    where = [EquipoMedicion.retirado.is_(False)]
+    if estado == 'sin_comprobar':
+        return where + [~exists().where(ComprobacionEquipo.equipo_id == EquipoMedicion.id)]
+    check = aliased(ComprobacionEquipo)
+    if estado == 'no_apto':
+        latest_is = check.resultado == ResultadoComprobacionEquipo.no_apto
+    else:
+        if today is None:
+            raise ValueError('today is required for the apto and vencido states')
+        # An «apto» check always has a next date; it is valid through that whole day.
+        due = check.fecha_proxima < today if estado == 'vencido' else check.fecha_proxima >= today
+        latest_is = (check.resultado == ResultadoComprobacionEquipo.apto) & due
+    return where + [exists().where(check.id == _latest_check_id(), latest_is)]
+
+
 def _equipment_conditions(codigo: str | None = None,
-                          retirado: bool | None = None) -> list[Any]:
+                          retirado: bool | None = None, estado: str | None = None, *,
+                          today: date | None = None) -> list[Any]:
+    """``estado`` narrows to one suitability state (``STATES``); «apto» and «vencido» need
+    ``today``."""
     where = []
     if codigo:
         where.append(EquipoMedicion.codigo.ilike(f'%{codigo}%'))
@@ -252,6 +289,8 @@ def _equipment_conditions(codigo: str | None = None,
         if not isinstance(retirado, bool):
             raise ValidationError('El filtro «retirado» debe ser verdadero o falso.')
         where.append(EquipoMedicion.retirado.is_(retirado))
+    if estado is not None:
+        where.extend(_state_conditions(estado, today))
     return where
 
 
