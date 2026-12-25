@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, form_card %}
 {% block title %}Nuevo documento{% endblock %}
-{% block crumb %}Documentación · Documentos{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 7.5 · Información documentada', 'Nuevo documento') }}
 {{ form_card(form, url_for('document.list_documents'), 'Registrar documento') }}

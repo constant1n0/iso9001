@@ -19,7 +19,6 @@
 {% from "objetivos_calidad/_macros.html" import meta %}
 {% set titulo = 'Editar la medición' if medicion else 'Nueva medición' %}
 {% block title %}{{ titulo }} · {{ objetivo.titulo }}{% endblock %}
-{% block crumb %}Calidad · Objetivos de calidad{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 6.2 · ' ~ objetivo.titulo, titulo) }}
 <article class="card">

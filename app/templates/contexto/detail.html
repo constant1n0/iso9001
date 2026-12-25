@@ -21,7 +21,6 @@
 {% macro item(titulo) %}<li class="list__item"><span class="list__primary">{{ titulo }}</span><span class="list__secondary">{{ caller() }}</span></li>{% endmacro %}
 {% set c = cuestion %}
 {% block title %}{{ c.titulo }}{% endblock %}
-{% block crumb %}Contexto · Cuestiones del contexto{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 4.1 · Cuestión ' ~ c.tipo.value | lower, c.titulo) %}
     {% if can('update', 'organization_context') %}

@@ -540,7 +540,7 @@ citas entrantes elimina sus vínculos propios, no los registros a los que apunta
 
 ## Plan de comunicación
 
-En **Personas y competencia → Plan de comunicación** (`/comunicaciones/`),
+En **Apoyo → Plan de comunicación** (`/comunicaciones/`),
 planifica las comunicaciones del apartado 7.4. **El plan no acredita que la
 comunicación se haya realizado. La aplicación no envía nada.** Registra cada
 comunicación realizada por separado, con su fecha y evidencia.
@@ -697,9 +697,8 @@ Un administrador también puede enviarle el enlace desde la lista de usuarios
 
 ### Su perfil
 
-**Mi perfil** (`/perfil/`) está abierto a todos los usuarios. Se llega desde
-la última opción del menú o haciendo clic en el nombre de usuario de la barra
-superior.
+**Mi perfil** (`/perfil/`) está abierto a todos los usuarios. Se llega
+haciendo clic en el nombre de usuario de la barra superior.
 
 - **Datos de la cuenta**: el nombre de usuario, la dirección de correo
   electrónico, el rol y el estado de la cuenta. Solo un administrador cambia
@@ -724,21 +723,26 @@ superior.
 
 ### Navegación
 
-El menú de la izquierda agrupa los módulos. Cada opción muestra el apartado
-de ISO 9001:2026 al que da soporte. Solo aparecen las opciones que su rol
-puede consultar.
+El menú de la izquierda agrupa los módulos por capítulos de ISO 9001:2026.
+Cada capítulo se despliega al pulsarlo; al abrir una página, su capítulo queda
+desplegado y los demás plegados. Cada opción muestra el apartado al que da
+soporte. Solo aparecen las opciones que su rol puede consultar.
 
-| Grupo | Opciones |
+| Capítulo | Opciones |
 |---|---|
 | (arriba) | **Panel** |
-| **Contexto** | **Contexto** 4.1, **Partes interesadas** 4.2, **Alcance del SGC** 4.3 |
-| **Calidad** | **Procesos** 4.4, **Riesgos** 6.1, **Oportunidades** 6.1, **Objetivos de calidad** 6.2, **Diseño y desarrollo** 8.3, **Indicadores de auditoría** 9.1, **Auditorías** 9.2, **Programas de auditoría** 9.2.2, **Revisión por la dirección** 9.3, **No conformidades** 10.2, **Mejoras** 10.1 |
-| **Clientes** | **Pedidos y contratos** 8.2, **Cliente** 8.2, **Reclamaciones** 9.1.2, **Satisfacción** 9.1.2, **Metas de satisfacción** 9.1.2, **Análisis de satisfacción** 9.1.2 |
-| **Infraestructura** | **Infraestructura** 7.1.3, **Ambiente de los procesos** 7.1.4 |
-| **Personas y competencia** | **Roles y responsabilidades** 5.3, **Personas** 7.2, **Competencias requeridas** 7.2, **Matriz de competencias** 7.2, **Capacitaciones** 7.2, **Confirmaciones de lectura** 7.3, **Sensibilización** 7.3, **Plan de comunicación** 7.4, **Recursos de capacitación** 7.1 |
-| **Documentación** | **Documentos** 7.5 |
-| **Administración** | **Usuarios** 5.3 |
-| **Cuenta** | **Mi perfil** |
+| **4 Contexto** | **Contexto** 4.1, **Partes interesadas** 4.2, **Alcance del SGC** 4.3, **Procesos** 4.4 |
+| **5 Liderazgo** | **Liderazgo** 5.1, **Política de la calidad** 5.2, **Roles y responsabilidades** 5.3 |
+| **6 Planificación** | **Riesgos** 6.1, **Oportunidades** 6.1, **Objetivos de calidad** 6.2, **Cambios** 6.3 |
+| **7 Apoyo** | **Recursos de capacitación** 7.1, **Infraestructura** 7.1.3, **Ambiente de los procesos** 7.1.4, **Equipos y calibraciones** 7.1.5, **Conocimientos y lecciones** 7.1.6, **Personas** 7.2, **Competencias requeridas** 7.2, **Matriz de competencias** 7.2, **Capacitaciones** 7.2, **Sensibilización** 7.3, **Confirmaciones de lectura** 7.3, **Plan de comunicación** 7.4, **Documentos** 7.5 |
+| **8 Operación** | **Controles operacionales** 8.1, **Clientes** 8.2, **Pedidos y contratos** 8.2, **Diseño y desarrollo** 8.3, **Proveedores** 8.4, **Producción y servicio** 8.5, **Liberación** 8.6 |
+| **9 Evaluación del desempeño** | **Indicadores de auditoría** 9.1, **Reclamaciones** 9.1.2, **Satisfacción** 9.1.2, **Metas de satisfacción** 9.1.2, **Análisis de satisfacción** 9.1.2, **Auditorías** 9.2, **Programas de auditoría** 9.2.2, **Revisión por la dirección** 9.3 |
+| **10 Mejora** | **Mejoras** 10.1, **No conformidades** 10.2 |
+| **Administración** | **Usuarios** 5.3, **Registro de auditoría** 7.5.3 |
+
+**Política de la calidad** abre la lista de documentos filtrada por la
+categoría «Política de Calidad». La barra superior indica el capítulo y la
+página en la que está, y su nombre de usuario lleva a **Mi perfil**.
 
 En una pantalla estrecha, el menú se abre con el botón situado a la izquierda
 de la barra superior.
@@ -1007,12 +1011,14 @@ de solo consulta: nadie puede cambiar ni borrar una entrada.
 
 ## Personas y competencia
 
-El grupo **Personas y competencia** registra quién trabaja bajo el SGC, qué
-roles desempeña, la competencia que exige cada rol y la competencia que cada
-persona ha acreditado (apartados 5.3 y 7.2 de ISO 9001:2026). Todos los roles
-consultan las personas y la competencia; los administradores y los auditores
-crean y editan; solo los administradores eliminan. **Capacitaciones** y
-**Recursos de capacitación**, en el mismo grupo del menú, se describen en
+Estos módulos registran quién trabaja bajo el SGC, qué roles desempeña, la
+competencia que exige cada rol y la competencia que cada persona ha acreditado
+(apartados 5.3 y 7.2 de ISO 9001:2026). **Roles y responsabilidades** está en
+el capítulo **5 Liderazgo** del menú; **Personas**, **Competencias requeridas**
+y **Matriz de competencias**, en **7 Apoyo**. Todos los roles consultan las
+personas y la competencia; los administradores y los auditores crean y editan;
+solo los administradores eliminan. **Capacitaciones** y **Recursos de
+capacitación**, también en **7 Apoyo**, se describen en
 [Otros registros](#otros-registros).
 
 ### Roles y responsabilidades
@@ -1321,7 +1327,7 @@ del SGC que nacen de ella.
 
 ## Confirmaciones de lectura
 
-**Confirmaciones de lectura** (`/confirmaciones/`), en **Personas y competencia**,
+**Confirmaciones de lectura** (`/confirmaciones/`), en **Apoyo**,
 conserva evidencia de lectura para los apartados 5.1, 5.2 y 7.3. Todos los roles
 consultan y crean, para sí mismos o para otra persona. Las de **Documento** son
 inmutables, también las antiguas: no se editan ni eliminan. Las de **Objetivos de
@@ -1377,7 +1383,7 @@ añadidos al enumerado nativo para no arriesgar los documentos existentes.
 
 ## Sesiones de sensibilización
 
-**Sensibilización** (`/sensibilizacion/`), en **Personas y competencia**, registra
+**Sensibilización** (`/sensibilizacion/`), en **Apoyo**, registra
 las sesiones del apartado 7.3. Todos los roles consultan, crean, editan y cierran
 sesiones en la web; solo los administradores eliminan borradores. Cada cambio
 conserva autoría y auditoría, también los resultados de los asistentes.
@@ -2869,7 +2875,7 @@ proveedores externos: se registra como un **plan de comunicación** (apartado
 [Plan de comunicación](#plan-de-comunicación)) que tiene al proveedor como
 destinatario. La aplicación no envía nada.
 
-1. En **Personas y competencia → Plan de comunicación**, pulsa **Nueva
+1. En **Apoyo → Plan de comunicación**, pulsa **Nueva
    comunicación planificada**. En **Asunto** y **Contenido o propósito**
    escribe los requisitos que se le comunican (por ejemplo, los criterios de
    aprobación del producto o servicio, los controles, las competencias que
@@ -3153,7 +3159,7 @@ En **Resultados: acciones**, **+ Nueva acción** registra una decisión:
 
 ### Clientes (8.2)
 
-**Cliente** (`/clientes/`), en el grupo **Clientes**, abre el registro por nombre,
+**Clientes** (`/clientes/`), en **Operación**, abre el registro por nombre,
 con búsqueda y páginas. Un administrador o un auditor registra **Nombre**,
 **NIF**, **Persona de contacto**, **Correo electrónico**, **Teléfono** y **Notas**.
 El nombre es obligatorio y único. El NIF es opcional y único cuando se indica:
@@ -3173,7 +3179,7 @@ cuando ocurre una contingencia: se registra como un **plan de comunicación**
 contingencia** y con los clientes afectados como destinatarios. La aplicación no
 envía nada.
 
-1. En **Personas y competencia → Plan de comunicación**, pulsa **Nueva
+1. En **Apoyo → Plan de comunicación**, pulsa **Nueva
    comunicación planificada**. En **Asunto** y **Contenido o propósito** escribe
    qué se comunica a los clientes y con qué propósito (por ejemplo, la
    interrupción del servicio, el plazo previsto o las medidas que se toman).

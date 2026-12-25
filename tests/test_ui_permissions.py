@@ -735,7 +735,8 @@ class UiPermissionsTestCase(unittest.TestCase):
     def test_navigation_links_follow_the_read_permission(self) -> None:
         expected = {"/auditorias/": {ADMIN, AUDITOR}, "/programas-auditoria/": {ADMIN, AUDITOR},
                     "/documents/": set(RoleEnum), "/no_conformidades/": set(RoleEnum),
-                    "/usuarios/": {ADMIN, AUDITOR}, "/perfil/": set(RoleEnum),
+                    "/usuarios/": {ADMIN, AUDITOR},
+                    "/documents/?categoria=POLITICA_CALIDAD": set(RoleEnum),
                     "/personas/": set(RoleEnum), "/competencias/requisitos/": set(RoleEnum),
                     "/competencias/matriz": set(RoleEnum),
                     "/objetivos-calidad/": set(RoleEnum),
@@ -749,15 +750,64 @@ class UiPermissionsTestCase(unittest.TestCase):
                     "/cambios/": set(RoleEnum)}
         for role in RoleEnum:
             html = self._page(role, "/dashboard/").get_data(as_text=True)
-            self.assertIn('class="nav__group">Personas y competencia<', html)
-            # Clauses 4.1 to 4.3 share one group, in clause order (OC-3).
+            # Clauses 4.1 to 4.4 share the section of chapter 4, in clause order (OC-3).
             group = html[html.index('class="nav__group">Contexto<'):
-                         html.index('class="nav__group">Calidad<')]
-            self.assertEqual(["/contexto/", "/partes_interesadas/", "/alcance/"],
+                         html.index('class="nav__group">Liderazgo<')]
+            self.assertEqual(["/contexto/", "/partes_interesadas/", "/alcance/", "/procesos/"],
                              re.findall(r'class="nav__link" href="([^"]+)"', group))
             for link, roles in expected.items():
                 with self.subTest(role=role.name, link=link):
                     self.assertEqual(role in roles, f'class="nav__link" href="{link}"' in html)
+
+    CHAPTERS = ["Contexto", "Liderazgo", "Planificación", "Apoyo", "Operación",
+                "Evaluación del desempeño", "Mejora"]
+
+    def test_the_sidebar_folds_the_links_into_the_chapters_of_the_standard(self) -> None:
+        # S2 of ui-refresh: one folding section per chapter, then administration.
+        for role in RoleEnum:
+            html = self._page(role, "/dashboard/").get_data(as_text=True)
+            titles = re.findall(r'class="nav__group">([^<]+)<', html)
+            with self.subTest(role=role.name):
+                self.assertEqual(self.CHAPTERS, titles[:7])
+                self.assertEqual(["4", "5", "6", "7", "8", "9", "10"],
+                                 re.findall(r'class="nav__chapter">(\d+)<', html))
+                self.assertEqual(role in {ADMIN, AUDITOR}, titles[7:] == ["Administración"])
+                # On the Panel every section stays folded.
+                self.assertEqual([], re.findall(r'<details class="nav__section[^"]*" open>', html))
+                # The profile lives in the top bar, not in the sidebar.
+                self.assertNotIn('class="nav__link" href="/perfil/"', html)
+
+    def test_only_the_section_of_the_current_page_opens(self) -> None:
+        for url, chapter in (("/riesgos/", "Planificación"), ("/documents/", "Apoyo"),
+                             ("/documents/?categoria=POLITICA_CALIDAD", "Liderazgo"),
+                             ("/no_conformidades/", "Mejora"), ("/usuarios/", "Administración")):
+            with self.subTest(url=url):
+                html = self._page(ADMIN, url).get_data(as_text=True)
+                self.assertEqual(1, len(re.findall(r'<details class="nav__section[^"]*" open>', html)))
+                self.assertRegex(html, r'<details class="nav__section nav__section--current" open>\s*'
+                                       r'<summary class="nav__summary"><span class="nav__chapter">[^<]*</span>'
+                                       rf'<span class="nav__group">{chapter}<')
+        # The quality policy is the documents list narrowed to its category: only one is current.
+        html = self._page(ADMIN, "/documents/?categoria=POLITICA_CALIDAD").get_data(as_text=True)
+        self.assertRegex(html, r'href="/documents/\?categoria=POLITICA_CALIDAD"\s+aria-current="page"')
+        self.assertNotRegex(html, r'href="/documents/"\s+aria-current="page"')
+        html = self._page(ADMIN, "/documents/").get_data(as_text=True)
+        self.assertRegex(html, r'href="/documents/"\s+aria-current="page"')
+        self.assertNotRegex(html, r'POLITICA_CALIDAD"\s+aria-current="page"')
+
+    def test_the_top_bar_names_the_chapter_and_the_page(self) -> None:
+        # The breadcrumb follows the sidebar, also on pages that had none (S2 of ui-refresh).
+        crumb = re.compile(r'<span class="topbar__crumb">([^<]*)</span>')
+        for url, text in (("/riesgos/", "Planificación · Riesgos"),
+                          ("/equipos/", "Apoyo · Equipos y calibraciones"),
+                          ("/documents/?categoria=POLITICA_CALIDAD", "Liderazgo · Política de la calidad"),
+                          ("/usuarios/", "Administración · Usuarios"),
+                          ("/perfil/", "Mi perfil")):
+            with self.subTest(url=url):
+                html = self._page(ADMIN, url).get_data(as_text=True)
+                self.assertEqual([text], crumb.findall(html))
+        html = self._page(ADMIN, "/dashboard/").get_data(as_text=True)
+        self.assertRegex(crumb.search(html).group(1), r"^Panel · \d{2}/\d{2}/\d{4}$")
 
     def test_dashboard_shortcuts_follow_the_create_permission(self) -> None:
         shortcuts = {"/auditorias/nueva": {ADMIN, AUDITOR}, "/no_conformidades/nueva": set(RoleEnum),

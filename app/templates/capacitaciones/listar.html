@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, delete_form, empty_state %}
 {% block title %}Capacitaciones{% endblock %}
-{% block crumb %}Personas · Capacitaciones{% endblock %}
 {% set filtrando = request.args.items() | selectattr(1) | map(attribute=0) | select('in', ['tema', 'fecha', 'personal']) | list %}
 {% block content %}
 {% call page_header('Cláusula 7.2 · Competencia', 'Capacitaciones') %}

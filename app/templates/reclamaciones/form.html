@@ -2,7 +2,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set titulo = 'Editar la reclamación' if reclamacion else 'Nueva reclamación' %}
 {% block title %}{{ titulo }}{% endblock %}
-{% block crumb %}Clientes · Reclamaciones{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 9.1.2 · Reclamaciones', titulo) }}
 <p class="muted">La respuesta, el cierre y la cancelación se registran en la página de la reclamación.</p>

@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% block title %}Indicadores de auditoría{% endblock %}
-{% block crumb %}Calidad · Indicadores de auditoría{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 9.1 · Seguimiento y medición', 'Indicadores de auditoría') }}
 <p class="muted" id="heredado">Histórico de solo lectura: ya no se registran ni se editan indicadores aquí. Los indicadores nuevos se registran como <a href="{{ url_for('objetivo_calidad.list_objectives') }}">objetivos de calidad</a>, con sus mediciones.</p>

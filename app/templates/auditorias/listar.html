@@ -18,7 +18,6 @@
 {% from "auditorias/_macros.html" import estado_badge %}
 {% from "_partials/ui.html" import delete_form %}
 {% block title %}Auditorías{% endblock %}
-{% block crumb %}Calidad · Auditorías{% endblock %}
 {% set filtros = ['area', 'auditor', 'estado', 'fecha_inicio', 'fecha_fin'] %}
 {% set filtrando = request.args.items() | selectattr(1) | map(attribute=0) | select('in', filtros) | list %}
 {% block content %}

@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set titulo = 'Editar la verificación' if verificacion else 'Nueva verificación' %}
 {% block title %}{{ titulo }} · {{ proveedor.nombre }}{% endblock %}
-{% block crumb %}Calidad · Proveedores{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 8.4.2 d · ' ~ proveedor.nombre, titulo) }}
 <p class="muted">Anota qué producto o servicio suministrado se ha verificado, con qué método y con qué resultado. Si la verificación dio lugar a una no conformidad, cítala. La verificación no cambia el estado del proveedor, que decide un administrador.</p>

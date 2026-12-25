@@ -20,7 +20,6 @@
 {% from "objetivos_calidad/_macros.html" import estado_badge, meta, valor, cumple_badge, vencida_badge %}
 {% set tendencias = {'sube': 'Sube', 'baja': 'Baja', 'estable': 'Estable'} %}
 {% block title %}{{ objetivo.titulo }}{% endblock %}
-{% block crumb %}Calidad · Objetivos de calidad{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 6.2 · Objetivo de calidad ' ~ objetivo.anio, objetivo.titulo) %}
     {% if can('update', 'quality_objectives') %}

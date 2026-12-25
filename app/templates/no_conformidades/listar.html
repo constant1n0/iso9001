@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, delete_form, empty_state %}
 {% from "no_conformidades/_macros.html" import estado_badge %}
 {% block title %}No conformidades{% endblock %}
-{% block crumb %}Calidad · No conformidades{% endblock %}
 {% set filtros = ['descripcion', 'estado', 'origen', 'gravedad', 'fecha_detectada', 'proveedor_id', 'producto_lote'] %}
 {% set filtrando = request.args.items() | selectattr(1) | map(attribute=0) | select('in', filtros) | list %}
 {# A select of enum options by member name; an unknown value in the URL selects nothing. #}

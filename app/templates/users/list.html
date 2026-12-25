@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header %}
 {% from "users/_account_actions.html" import account_actions with context %}
 {% block title %}Usuarios{% endblock %}
-{% block crumb %}Administración · Usuarios{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 5.3 · Roles, responsabilidades y autoridades', 'Usuarios') %}
     {% if can('create', 'users') %}

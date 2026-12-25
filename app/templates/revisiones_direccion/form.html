@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, form_card %}
 {% block title %}{{ titulo }}{% endblock %}
-{% block crumb %}Calidad · Revisión por la dirección{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 9.3 · Revisión por la dirección', titulo) }}
 {% if form.asistente_ids %}<p class="muted">Selecciona varios asistentes con Ctrl (o Cmd) pulsado. Los datos de entrada se calculan del periodo revisado.</p>{% endif %}

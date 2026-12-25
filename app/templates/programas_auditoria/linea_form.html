@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set titulo = 'Editar el proceso «' ~ proceso.proceso ~ '» del programa ' ~ programa.anio if linea else 'Añadir un proceso al programa ' ~ programa.anio %}
 {% block title %}{{ titulo }}{% endblock %}
-{% block crumb %}Calidad · Programas de auditoría{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 9.2.2 · Programa de auditoría', titulo) }}
 {{ form_card(form, url_for('programa_auditoria.ver_programa', id=programa.id), 'Guardar cambios' if linea else 'Añadir proceso') }}

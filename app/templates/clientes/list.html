@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% block title %}Clientes{% endblock %}
-{% block crumb %}Clientes · Registro{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 8.2 · Clientes', 'Clientes') %}
     {% if can('create', 'customers') %}<a class="btn btn--primary" href="{{ url_for('cliente.new_cliente') }}">+ Nuevo cliente</a>{% endif %}

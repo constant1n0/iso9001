@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% block title %}Matriz de competencias{% endblock %}
-{% block crumb %}Personas y competencia · Matriz de competencias{% endblock %}
 {% set status_badge = {'cumplida': 'ok', 'pendiente_evaluacion': 'warn', 'no_eficaz': 'danger', 'caducada': 'danger', 'falta': 'solid'} %}
 {% block content %}
 {{ page_header('Cláusula 7.2 · Competencia requerida y acreditada', 'Matriz de competencias') }}

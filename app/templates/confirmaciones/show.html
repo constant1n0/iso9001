@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, delete_form %}
 {% block title %}Confirmación n.º {{ confirmation.id }}{% endblock %}
-{% block crumb %}Personas y competencia · Confirmaciones de lectura{% endblock %}
 {% block content %}
 {% call page_header('Cláusulas 5.2 y 7.3 · Toma de conciencia', 'Confirmación n.º ' ~ confirmation.id) %}
     {% if confirmation.tipo.name == 'objetivos' and can('update', 'read_confirmations') %}<a class="btn" href="{{ url_for('confirmacion_lectura.edit_confirmacion', confirmation_id=confirmation.id) }}">Editar</a>{% endif %}

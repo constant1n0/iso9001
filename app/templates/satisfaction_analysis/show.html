@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% block title %}Análisis de satisfacción{% endblock %}
-{% block crumb %}Clientes · Análisis de satisfacción{% endblock %}
 {% set labels = [('encuestas', 'Número de encuestas'), ('media_encuestas', 'Puntuación media de encuestas'), ('recibidas', 'Reclamaciones recibidas'), ('abiertas', 'Abiertas actualmente'), ('cerradas', 'Cerradas actualmente'), ('canceladas', 'Canceladas actualmente'), ('respuestas', 'Respuestas del periodo'), ('plazo_respuesta', 'Plazo medio de respuesta (días)')] %}
 {% macro value(v) %}{{ 'Sin datos' if v is none else v }}{% endmacro %}
 {% block content %}

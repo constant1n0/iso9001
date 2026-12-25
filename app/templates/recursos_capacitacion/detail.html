@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, delete_form %}
 {% block title %}{{ recurso.recurso_necesario | truncate(60) }}{% endblock %}
-{% block crumb %}Personas y competencia · Recursos de capacitación{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 7.1 · Recurso de capacitación', recurso.recurso_necesario | truncate(80)) %}
     {% if can('update', 'training_resources') %}

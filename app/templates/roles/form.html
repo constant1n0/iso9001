@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set titulo = 'Editar el rol' if rol else 'Nuevo rol' %}
 {% block title %}{{ titulo }}{% endblock %}
-{% block crumb %}Personas y competencia · Roles y responsabilidades{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 5.3 · Roles y responsabilidades', titulo) }}
 <p class="muted">Un rol no puede reportar a sí mismo ni a un rol que ya le reporta, directa o indirectamente. Las personas que lo desempeñan se asignan desde su ficha.</p>

@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% block title %}Roles y responsabilidades{% endblock %}
-{% block crumb %}Personas y competencia · Roles y responsabilidades{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 5.3 · Roles, responsabilidades y autoridades', 'Roles y responsabilidades') %}
     {% if can('create', 'roles_responsibilities') %}

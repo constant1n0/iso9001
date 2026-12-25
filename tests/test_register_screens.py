@@ -205,8 +205,8 @@ class AccessTestCase(LegacyScreensBase):
             self.login(role)
             html = self.html("/dashboard/")
             groups = dict(zip(*[iter(re.split(r'class="nav__group">([^<]+)<', html)[1:])] * 2))
-            for link, clause, group in ((f"{RESOURCES}/", "7.1", "Personas y competencia"),
-                                        (f"{INDICATORS}/", "9.1", "Calidad")):
+            for link, clause, group in ((f"{RESOURCES}/", "7.1", "Apoyo"),
+                                        (f"{INDICATORS}/", "9.1", "Evaluación del desempeño")):
                 with self.subTest(role=role.name, link=link):
                     self.assertRegex(groups[group],
                                      rf'class="nav__link" href="{link}"\s*>\s*[^<]+'

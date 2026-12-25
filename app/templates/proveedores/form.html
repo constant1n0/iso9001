@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set titulo = 'Editar el proveedor' if proveedor else 'Nuevo proveedor' %}
 {% block title %}{{ titulo }}{% endblock %}
-{% block crumb %}Calidad · Proveedores{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 8.4 · Proveedores', titulo) }}
 <p class="muted">Un proveedor nuevo queda pendiente: aprobarlo, condicionarlo o bloquearlo lo decide un administrador en su página. Para elegir varios procesos, mantén pulsada la tecla Ctrl (⌘ en Mac).</p>

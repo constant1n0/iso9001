@@ -19,7 +19,6 @@
 {% from "revisiones_direccion/_macros.html" import estado_accion, vencida_badge, dia %}
 {% from "cambios/_citing.html" import planificar %}
 {% block title %}Acciones de la revisión por la dirección{% endblock %}
-{% block crumb %}Calidad · Revisión por la dirección{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 9.3.3 · Resultados de la revisión', 'Acciones de la revisión por la dirección') %}
     <a class="btn" href="{{ url_for('revision_direccion.list_reviews') }}">Revisiones</a>

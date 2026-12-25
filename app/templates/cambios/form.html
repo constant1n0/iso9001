@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set titulo = 'Editar el cambio' if cambio else 'Nuevo cambio en el SGC' %}
 {% block title %}{{ titulo }}{% endblock %}
-{% block crumb %}Calidad · Cambios{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 6.3 · Planificación de cambios', titulo) }}
 {% if cambio and cambio.estado.name == 'aprobado' %}

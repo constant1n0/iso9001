@@ -19,7 +19,6 @@
 {% from "_partials/forms.html" import field %}
 {% set titulo = 'Editar el objetivo de calidad' if objetivo else 'Nuevo objetivo de calidad' %}
 {% block title %}{{ titulo }}{% endblock %}
-{% block crumb %}Calidad · Objetivos de calidad{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 6.2 · Objetivos de la calidad', titulo) }}
 <form method="post" class="form-card" novalidate>

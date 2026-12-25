@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, delete_form %}
 {% from "people/_macros.html" import state_badge %}
 {% block title %}{{ rol.rol }}{% endblock %}
-{% block crumb %}Personas y competencia · Roles y responsabilidades{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 5.3 · Rol', rol.rol) %}
     {% if can('update', 'roles_responsibilities') %}

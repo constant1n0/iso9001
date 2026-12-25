@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set titulo = 'Editar la evaluación' if evaluacion else 'Nueva evaluación' %}
 {% block title %}{{ titulo }} · {{ proveedor.nombre }}{% endblock %}
-{% block crumb %}Calidad · Proveedores{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 8.4.1 · ' ~ proveedor.nombre, titulo) }}
 <p class="muted">Cada criterio se puntúa del 1 al 5 y su media da el resultado: apto desde 3,5, condicionado desde 2,5 y no apto por debajo. La evaluación no cambia el estado del proveedor, que decide un administrador.</p>

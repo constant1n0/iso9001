@@ -18,7 +18,7 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set titulo = 'Editar acción correctiva' if accion else 'Nueva acción correctiva' %}
 {% block title %}{{ titulo }}{% endblock %}
-{% block crumb %}Calidad · No conformidades{% endblock %}
+{% block crumb %}Mejora · No conformidades{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 10.2 · No conformidad n.º ' ~ nc.id, titulo) }}
 <article class="card">

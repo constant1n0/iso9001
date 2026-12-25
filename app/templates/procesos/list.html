@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% block title %}Procesos{% endblock %}
-{% block crumb %}Calidad · Procesos{% endblock %}
 {% block content %}
 {% call page_header('Cláusulas 4.4 y 8.1 · Mapa de procesos', 'Procesos') %}
     {% if can('create', 'process_operations') %}

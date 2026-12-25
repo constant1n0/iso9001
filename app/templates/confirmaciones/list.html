@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% block title %}Confirmaciones de lectura{% endblock %}
-{% block crumb %}Personas y competencia · Confirmaciones de lectura{% endblock %}
 {% block content %}
 {% call page_header('Cláusulas 5.2 y 7.3 · Toma de conciencia', 'Confirmaciones de lectura') %}
     {% if can('create', 'read_confirmations') %}<a class="btn btn--primary" href="{{ url_for('confirmacion_lectura.new_confirmacion') }}">+ Nueva confirmación</a>{% endif %}

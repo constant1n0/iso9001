@@ -19,7 +19,6 @@
 {% from "auditorias/_macros.html" import estado_badge as auditoria_badge %}
 {% from "programas_auditoria/_macros.html" import estado_badge, aprobacion %}
 {% block title %}Programa de auditoría {{ programa.anio }}{% endblock %}
-{% block crumb %}Calidad · Programas de auditoría{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 9.2.2 · Programa de auditoría', 'Programa de auditoría ' ~ programa.anio) %}
     {% if can('update', 'audits') %}

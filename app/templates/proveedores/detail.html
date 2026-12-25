@@ -20,7 +20,6 @@
 {% macro item(titulo) %}<li class="list__item"><span class="list__primary">{{ titulo }}</span><span class="list__secondary">{{ caller() }}</span></li>{% endmacro %}
 {% set p = proveedor %}
 {% block title %}{{ p.nombre }}{% endblock %}
-{% block crumb %}Calidad · Proveedores{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 8.4 · Proveedor externo', p.nombre) %}
     {% if can('update', 'external_providers') %}

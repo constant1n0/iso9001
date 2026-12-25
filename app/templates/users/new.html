@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, form_card %}
 {% block title %}Nuevo usuario{% endblock %}
-{% block crumb %}Administración · Usuarios{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 5.3 · Roles, responsabilidades y autoridades', 'Nuevo usuario') }}
 {{ form_card(form, url_for('users.list_users'), 'Crear usuario') }}

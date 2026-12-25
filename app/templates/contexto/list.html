@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% from "contexto/_macros.html" import pertinencia_badge, clima_badge, estado_badge, dia %}
 {% block title %}Contexto de la organización{% endblock %}
-{% block crumb %}Contexto · Cuestiones del contexto{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 4.1 · Contexto de la organización', 'Cuestiones internas y externas') %}
     {% if can('create', 'organization_context') %}

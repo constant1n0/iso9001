@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, form_card %}
 {% block title %}{{ 'Editar meta' if target else 'Nueva meta' }}{% endblock %}
-{% block crumb %}Clientes · Metas de satisfacción{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 9.1.2 · Satisfacción', 'Editar meta' if target else 'Nueva meta') }}
 <p class="muted">Mínimo: valor real ≥ objetivo. Máximo: valor real ≤ objetivo. Puntuación entre 1 y 10; número de reclamaciones entero no negativo; plazo en días no negativo.</p>

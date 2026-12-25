@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, delete_form, empty_state %}
 {% block title %}Competencias requeridas{% endblock %}
-{% block crumb %}Personas y competencia · Competencias requeridas{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 7.2 · Competencia', 'Competencias requeridas') %}
     {% if can('create', 'competence') %}

@@ -24,7 +24,6 @@
 {% set base = kind.bp.name %}
 {% macro item(titulo) %}<li class="list__item"><span class="list__primary">{{ titulo }}</span><span class="list__secondary">{{ caller() }}</span></li>{% endmacro %}
 {% block title %}{{ registro.titulo }}{% endblock %}
-{% block crumb %}Calidad · {{ kind.labels.plural }}{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 6.1 · ' ~ kind.labels.one, registro.titulo) %}
     {% if can('update', 'risks_opportunities') %}

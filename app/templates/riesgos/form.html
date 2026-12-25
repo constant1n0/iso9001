@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set titulo = kind.labels.edit if registro else kind.labels.new %}
 {% block title %}{{ titulo }}{% endblock %}
-{% block crumb %}Calidad · {{ kind.labels.plural }}{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 6.1 · ' ~ kind.labels.plural, titulo) }}
 {{ form_card(form, url_for(kind.bp.name ~ '.show_record', record_id=registro.id) if registro else url_for(kind.bp.name ~ '.list_records'), 'Guardar cambios' if registro else 'Crear') }}
