@@ -228,6 +228,14 @@ class ChangeListTestCase(ChangeScreensBase):
                 self.assertIn(f'href="/riesgos/{records["risk"]}"', html)
         self.assertIn('class="nav__link" href="/cambios/"', self.html("/dashboard/"))
 
+    def test_the_screens_title_clause_6_3_as_the_une_2026_index_does(self) -> None:
+        self.login(AUDITOR)
+        for url in (f"{BASE}/", f"{BASE}/nuevo"):
+            with self.subTest(url=url):
+                html = self.html(url)
+                self.assertIn("Cláusula 6.3 · Planificación de cambios", html)
+                self.assertNotIn("Planificación de los cambios", html)
+
     def test_the_list_filters_and_ignores_values_naming_nothing(self) -> None:
         compras = self.process("Compras")
         late = self.approved("ERP con retraso", fecha_prevista=TODAY - timedelta(days=1),

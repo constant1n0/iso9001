@@ -102,20 +102,20 @@ E = EstadoAlcance
 
 # Every requirement of clauses 4 to 10 an organization may declare applicable or
 # not, at the level of ``docs/analisis-brechas-iso-9001.md``, with the Spanish
-# titles of the standard (UNE-EN ISO 9001) as that analysis words them.
+# titles of the official index of UNE-EN ISO 9001:2026.
 CATALOGUE: tuple[tuple[str, str], ...] = (
     ("4.1", "Comprensión de la organización y de su contexto"),
     ("4.2", "Comprensión de las necesidades y expectativas de las partes interesadas"),
     ("4.3", "Determinación del alcance del sistema de gestión de la calidad"),
-    ("4.4", "Sistema de gestión de la calidad y sus procesos"),
+    ("4.4", "Sistema de gestión de la calidad"),
     ("5.1", "Liderazgo y compromiso"),
-    ("5.2", "Política"),
-    ("5.3", "Roles, responsabilidades y autoridades en la organización"),
+    ("5.2", "Política de la calidad"),
+    ("5.3", "Roles, responsabilidades y autoridades"),
     ("6.1.1", "Determinación de riesgos y oportunidades"),
     ("6.1.2", "Acciones para abordar los riesgos"),
     ("6.1.3", "Acciones para abordar las oportunidades"),
     ("6.2", "Objetivos de la calidad y planificación para lograrlos"),
-    ("6.3", "Planificación de los cambios"),
+    ("6.3", "Planificación de cambios"),
     ("7.1.1", "Recursos: generalidades"),
     ("7.1.2", "Personas"),
     ("7.1.3", "Infraestructura"),
@@ -130,7 +130,7 @@ CATALOGUE: tuple[tuple[str, str], ...] = (
     ("8.2", "Requisitos para los productos y servicios"),
     ("8.3", "Diseño y desarrollo de los productos y servicios"),
     ("8.4", "Control de los procesos, productos y servicios suministrados externamente"),
-    ("8.5.1", "Control de la producción y de la provisión del servicio"),
+    ("8.5.1", "Control de la producción y de la prestación del servicio"),
     ("8.5.2", "Identificación y trazabilidad"),
     ("8.5.3", "Propiedad perteneciente a los clientes o proveedores externos"),
     ("8.5.4", "Preservación"),
@@ -146,12 +146,20 @@ CATALOGUE: tuple[tuple[str, str], ...] = (
 )
 
 # The 2015 codes the 2026 catalogue retired, with the titles versions stored under them
-# still show (6.1 became 6.1.1 to 6.1.3; 10.3 was absorbed by 10.1), and 10.1's 2015 title.
+# still show (6.1 became 6.1.1 to 6.1.3; 10.3 was absorbed by 10.1).
 RETIRED_TITLES = {
     "6.1": "Acciones para abordar riesgos y oportunidades",
     "10.3": "Mejora continua",
 }
-_LEGACY_10_1 = "Mejora: generalidades"
+# The 2015 titles of the codes the 2026 edition kept but renamed.
+_LEGACY_TITLES = {
+    "4.4": "Sistema de gestión de la calidad y sus procesos",
+    "5.2": "Política",
+    "5.3": "Roles, responsabilidades y autoridades en la organización",
+    "6.3": "Planificación de los cambios",
+    "8.5.1": "Control de la producción y de la provisión del servicio",
+    "10.1": "Mejora: generalidades",
+}
 
 
 def _legacy_catalogue() -> tuple[tuple[str, str], ...]:
@@ -161,7 +169,7 @@ def _legacy_catalogue() -> tuple[tuple[str, str], ...]:
         if code == "6.1.1":
             rows.append(("6.1", RETIRED_TITLES["6.1"]))
         elif code not in ("6.1.2", "6.1.3"):
-            rows.append((code, _LEGACY_10_1 if code == "10.1" else title))
+            rows.append((code, _LEGACY_TITLES.get(code, title)))
     rows.append(("10.3", RETIRED_TITLES["10.3"]))
     return tuple(rows)
 

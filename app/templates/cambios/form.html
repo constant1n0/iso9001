@@ -20,7 +20,7 @@
 {% block title %}{{ titulo }}{% endblock %}
 {% block crumb %}Calidad · Cambios{% endblock %}
 {% block content %}
-{{ page_header('Cláusula 6.3 · Planificación de los cambios', titulo) }}
+{{ page_header('Cláusula 6.3 · Planificación de cambios', titulo) }}
 {% if cambio and cambio.estado.name == 'aprobado' %}
 <p class="muted">El cambio está aprobado: su plan (título, descripción, origen, propósito y consideraciones) ya no cambia. Siguen abiertos el responsable, la fecha prevista, la comunicación, los procesos, los documentos y los roles.</p>
 {% else %}
