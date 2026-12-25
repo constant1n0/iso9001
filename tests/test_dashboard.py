@@ -257,3 +257,151 @@ class ChangeCardTestCase(ChangeScreensBase):
         self.assertEqual({change, other}, set(self.rows(href)))
         self.assertEqual(count, len(self.rows(href)))
         self.assertIn('<span class="badge badge--danger">4</span>', self.card())  # 2 + 2
+
+
+# S5 of ui-refresh: operational controls, complaints and improvements on the dashboard, and
+# the split between the cards that need attention and the compact «Al día» band.
+from register_routes import RegisterRoutesBase  # noqa: E402
+
+from app.services import (  # noqa: E402
+    improvements, operational_controls, people, policy, process_operations, reclamaciones,
+)
+from app.services.actor import Actor  # noqa: E402
+from app.services.policy import Action, Resource  # noqa: E402
+from mcp_support import survey_values  # noqa: E402
+
+PANEL_TODAY = date(2026, 10, 18)
+NEW_CARDS = {"controles-operacionales": "operational_controls", "reclamaciones": "complaints",
+             "mejoras": "improvements"}
+
+
+def card_of(html: str, card_id: str) -> str | None:
+    match = re.search(rf'<article class="card" id="{card_id}">(.*?)</article>', html, re.S)
+    return match.group(1) if match else None
+
+
+def sections(html: str) -> tuple[str, str]:
+    """The «Requiere atención» and «Al día» parts of the dashboard, empty when absent."""
+    pending = clear = ""
+    if 'id="pendientes"' in html:
+        pending = html.split('id="pendientes"', 1)[1].split('id="al-dia"', 1)[0]
+    if 'id="al-dia"' in html:
+        clear = html.split('id="al-dia"', 1)[1].split('id="tendencias"', 1)[0]
+    return pending, clear
+
+
+class PendingCardsTestCase(RegisterRoutesBase):
+    def setUp(self) -> None:
+        super().setUp()
+        # The dashboard and the lists it links to judge «overdue» on the same day.
+        for module in ("dashboard_routes", "operational_control_routes"):
+            today = patch(f"app.routes.{module}.local_today", return_value=PANEL_TODAY)
+            today.start()
+            self.addCleanup(today.stop)
+        self.who = Actor(self.ids[RoleEnum.ADMINISTRADOR], "administrador", RoleEnum.ADMINISTRADOR,
+                         "cli", reason="Motivo de prueba")
+        with self.app.app_context():
+            process_operations.create(db.session, self.who, {"proceso": "Fabricación"})
+            people.create(db.session, self.who, {"nombre": "Ana Ruiz",
+                                                 "user_id": self.ids[RoleEnum.ADMINISTRADOR]})
+            self.customer = survey_values("Talleres Norte")["cliente_id"]
+            db.session.commit()
+
+    def control(self, fecha_proxima: date) -> int:
+        with self.app.app_context():
+            found = operational_controls.items.create(db.session, self.who, {
+                "proceso_id": 1, "descripcion": f"Inspección {fecha_proxima}", "criterio": "1 mm",
+                "frecuencia": "Cada lote", "registro_esperado": "Informe",
+                "fecha_proxima": fecha_proxima})
+            db.session.commit()
+            return found.id
+
+    def complaint(self, respond: bool = False) -> int:
+        with self.app.app_context():
+            found = reclamaciones.create(db.session, self.who, {
+                "cliente_id": self.customer, "descripcion": "Retraso"}, today=PANEL_TODAY)
+            if respond:
+                reclamaciones.respond(db.session, self.who, found.id, "Enviado", today=PANEL_TODAY)
+            db.session.commit()
+            return found.id
+
+    def improvement(self, implemented: bool = False) -> int:
+        with self.app.app_context():
+            found = improvements.create(db.session, self.who, {
+                "descripcion": "Etiqueta ilegible", "fecha_identificacion": PANEL_TODAY},
+                today=PANEL_TODAY)
+            key = found.id_mejora
+            if implemented:  # the lifecycle moves only through the web
+                web = Actor(self.ids[RoleEnum.ADMINISTRADOR], "administrador", RoleEnum.ADMINISTRADOR, "web")
+                improvements.approve(db.session, web, key, today=PANEL_TODAY)
+                improvements.implement(db.session, web, key, fecha=PANEL_TODAY,
+                                       today=PANEL_TODAY)
+            db.session.commit()
+            return key
+
+    def html(self, url: str) -> str:
+        return self.client.get(url).get_data(as_text=True)
+
+    def rows(self, href: str) -> set[int]:
+        base = href.split("?", 1)[0].rstrip("/")
+        body = self.html(href).split("<tbody>", 1)[1].split("</tbody>", 1)[0]
+        return {int(found) for found in re.findall(rf'href="{base}/(\d+)"', body)}
+
+    def test_each_new_card_links_what_is_pending_to_the_filtered_list(self) -> None:
+        late = self.control(PANEL_TODAY - timedelta(days=1))
+        self.control(PANEL_TODAY + timedelta(days=5))
+        received = self.complaint()
+        answered = self.complaint(respond=True)
+        proposed = self.improvement()
+        implemented = self.improvement(implemented=True)
+        expected = {
+            "controles-operacionales": [
+                ("/controles/?vencida=1", "Controles operacionales vencidos", {late})],
+            "reclamaciones": [
+                ("/reclamaciones/?estado=recibida", "Reclamaciones sin responder", {received}),
+                ("/reclamaciones/?estado=respondida", "Reclamaciones respondidas sin cerrar",
+                 {answered})],
+            "mejoras": [
+                ("/mejoras/?estado=propuesta", "Mejoras propuestas pendientes de aprobación",
+                 {proposed}),
+                ("/mejoras/?estado=implantada", "Mejoras implantadas sin revisar su eficacia",
+                 {implemented})],
+        }
+        for role in RoleEnum:
+            self.login(role)
+            html = self.html("/dashboard/")
+            pending, _ = sections(html)
+            reader = Actor(self.ids[role], role.name.lower(), role, "web")
+            for card_id, resource in NEW_CARDS.items():
+                with self.subTest(role=role.name, card=card_id):
+                    card = card_of(html, card_id)
+                    if not policy.can(reader, Action.READ, Resource(resource)):
+                        self.assertIsNone(card)
+                        continue
+                    items = [(unescape(href), label, int(count))
+                             for href, label, count in CARD_ITEM.findall(card)]
+                    self.assertEqual([(href, label, len(ids))
+                                      for href, label, ids in expected[card_id]], items)
+                    self.assertIsNotNone(card_of(pending, card_id))
+        self.login(RoleEnum.ADMINISTRADOR)
+        for links in expected.values():
+            for href, _, ids in links:
+                with self.subTest(link=href):
+                    self.assertEqual(ids, self.rows(href))
+
+    def test_cards_with_nothing_pending_sit_in_the_up_to_date_band(self) -> None:
+        self.login(RoleEnum.ADMINISTRADOR)
+        pending, clear = sections(self.html("/dashboard/"))
+        for card_id, text in (("controles-operacionales", "Ningún control operacional está vencido."),
+                              ("reclamaciones", "Ninguna reclamación está pendiente de respuesta ni de cierre."),
+                              ("mejoras", "Ninguna mejora está pendiente de aprobación ni de revisar su eficacia."),
+                              ("riesgos-oportunidades", "Ningún riesgo ni oportunidad requiere atención."),
+                              ("no-conformidades-abiertas", "Ninguna abierta.")):
+            with self.subTest(card=card_id):
+                self.assertIsNone(card_of(pending, card_id))
+                self.assertIn(text, card_of(clear, card_id))
+        self.complaint()
+        pending, clear = sections(self.html("/dashboard/"))
+        self.assertIsNotNone(card_of(pending, "reclamaciones"))
+        self.assertIsNone(card_of(clear, "reclamaciones"))
+        self.assertIsNotNone(card_of(clear, "mejoras"))
