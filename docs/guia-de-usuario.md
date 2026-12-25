@@ -61,7 +61,7 @@ Documentación técnica:
 
 ## Liderazgo y alta dirección
 
-En **Calidad → Liderazgo** (`/liderazgo/`), conserva evidencia del compromiso de
+En **Liderazgo → Liderazgo** (`/liderazgo/`), conserva evidencia del compromiso de
 la dirección y del enfoque al cliente (5.1). Todos los roles consultan;
 administradores y auditores registran evidencias, también mediante MCP.
 
@@ -99,7 +99,7 @@ permisos: un lector sin acceso ve su identificador, no su contenido.
 
 ## Pedidos y contratos
 
-En **Clientes → Pedidos y contratos** (`/pedidos/`), registra un pedido, contrato
+En **Operación → Pedidos y contratos** (`/pedidos/`), registra un pedido, contrato
 u oferta aceptada con código interno único (hasta 50 caracteres), cliente,
 fecha de recepción no futura y requisitos obligatorios. Referencia del cliente,
 requisitos de entrega y posventa son opcionales. Filtra por estado, tipo o cliente.
@@ -288,7 +288,7 @@ crea, consulta y lista, nunca edita, elimina ni decide.
 
 ## Infraestructura y mantenimiento
 
-En **Infraestructura → Infraestructura** (`/infraestructura/`), registra los
+En **Apoyo → Infraestructura** (`/infraestructura/`), registra los
 recursos que dan soporte a los procesos (7.1.3): código único, nombre y tipo
 (**Edificio**, **Equipo de proceso**, **Hardware/software**, **Transporte** o
 **TIC**), ubicación, responsable y procesos soportados. La persona responsable
@@ -297,9 +297,11 @@ si después se desactiva. La selección de procesos sustituye el conjunto anteri
 no modifica el texto de recursos del proceso.
 
 Indica una frecuencia de mantenimiento en texto libre y una próxima fecha
-explícita. La lista permite filtrar por código, tipo, estado y proceso; ignora
-valores de selector desconocidos. Un elemento no retirado figura **Vencido**
-desde el día siguiente a su próxima fecha, sin generar notificaciones.
+explícita. La lista permite filtrar por código, tipo, estado, mantenimiento
+(**Vencidos** o **No vencidos**) y proceso; ignora valores de selector
+desconocidos. Un elemento no retirado figura **Vencido** desde el día siguiente
+a su próxima fecha, sin generar notificaciones; el panel de control los cuenta
+en la tarjeta **Infraestructura**.
 
 En la ficha, pulsa **Registrar mantenimiento**:
 1. Indica fecha (no futura ni anterior al último mantenimiento), tipo
@@ -325,7 +327,7 @@ procesos se registra por separado en el apartado siguiente (7.1.4).
 
 ## Ambiente de los procesos
 
-En **Infraestructura → Ambiente de los procesos** (`/ambiente/`), conserva las
+En **Apoyo → Ambiente de los procesos** (`/ambiente/`), conserva las
 condiciones necesarias para operar cada proceso (7.1.4). Todos consultan;
 Administrador y Auditor crean, editan, retiran y registran comprobaciones.
 
@@ -358,7 +360,7 @@ y custodia la evidencia; registrar condiciones no prueba que se hayan comprobado
 
 ## Controles operacionales
 
-En **Calidad → Controles operacionales** (`/controles/`), conserva el plan de
+En **Operación → Controles operacionales** (`/controles/`), conserva el plan de
 control de cada proceso (8.1). Todos consultan; Administrador y Auditor crean,
 editan, retiran y registran ejecuciones. También puedes abrir los controles desde
 la ficha del proceso o pulsar allí **Nuevo control**.
@@ -394,7 +396,7 @@ controles y custodia la evidencia; un plan sin ejecuciones no demuestra su cumpl
 
 ## Equipos y calibraciones
 
-En **Medición → Equipos y calibraciones** (`/equipos/`), registra el código
+En **Apoyo → Equipos y calibraciones** (`/equipos/`), registra el código
 único del equipo, nombre, número de serie, ubicación, uso previsto y responsable.
 Para cumplir 7.1.5, la ficha también describe **Identificación del estado de
 calibración** (qué etiqueta lleva el equipo y dónde se coloca) y **Medidas de
@@ -403,6 +405,11 @@ o deterioro). Ambos campos son opcionales y se editan donde el resto de la ficha
 si están vacíos, la ficha muestra «Sin registrar».
 Todos los roles consultan; Administrador y Auditor registran y modifican;
 solo Administrador elimina equipos que todavía no tengan comprobaciones.
+
+La lista muestra el estado de cada equipo (**Apto**, **No apto · fuera de
+servicio**, **Vencido**, **Sin comprobar** o **Retirado**) y permite filtrar por
+código y por estado. El panel de control cuenta en la tarjeta **Equipos de
+seguimiento y medición** los equipos en uso vencidos, no aptos o sin comprobar.
 
 En la ficha, pulsa **Registrar comprobación**:
 1. Indica la fecha (no futura), el tipo **Calibración** o **Verificación**,
@@ -476,7 +483,7 @@ certificados, identificación física, custodia y uso.
 
 ## Conocimientos y lecciones
 
-En **Conocimiento → Conocimientos y lecciones** (`/conocimientos/`), conserva el
+En **Apoyo → Conocimientos y lecciones** (`/conocimientos/`), conserva el
 saber hacer de la organización y las lecciones aprendidas en un único registro.
 Todos los roles consultan. Administrador y Auditor crean, editan y retiran;
 solo Administrador puede eliminar elementos que nadie cite. MCP nunca elimina.
@@ -927,6 +934,15 @@ tarjetas de lo que puede consultar.
   vez, aunque tenga varias tareas vencidas) y **Cambios implantados sin
   revisar su eficacia**. Solo aparecen las cifras que no son cero; sin
   ninguna, la tarjeta muestra **Ningún cambio requiere atención.**
+- **Infraestructura**: cuántos elementos en uso tienen el mantenimiento
+  vencido, con un enlace a la lista filtrada por ellos (**Elementos con el
+  mantenimiento vencido**); sin ninguno, la tarjeta muestra **Ningún elemento
+  tiene el mantenimiento vencido.**
+- **Equipos de seguimiento y medición**: **Equipos con la comprobación
+  vencida**, **Equipos no aptos** y **Equipos sin comprobar** (todos en uso),
+  cada cifra con un enlace a la lista de equipos filtrada por ese estado; sin
+  ninguno, la tarjeta muestra **Todos los equipos en uso están comprobados y
+  aptos.**
 - **Controles operacionales**: cuántos controles operacionales tienen la
   próxima ejecución vencida, con un enlace a la lista filtrada por ellos
   (**Controles operacionales vencidos**); sin ninguno, la tarjeta muestra
@@ -2074,7 +2090,7 @@ su estado. Sin versión vigente, el PDF del alcance vigente no se genera:
 
 ## Procesos
 
-**Procesos** (`/procesos/`), en el menú **Calidad**, es el mapa de procesos del
+**Procesos** (`/procesos/`), en el menú **Contexto**, es el mapa de procesos del
 SGC (apartados 4.4 y 8.1 de ISO 9001:2026): los procesos, su responsable, lo
 que reciben y lo que entregan, los recursos y los criterios con que funcionan
 y los procesos con los que interactúan. Los objetivos de la calidad y los
@@ -2162,7 +2178,7 @@ menos un proveedor cita el proceso.
 ## Riesgos y oportunidades
 
 **Riesgos** (`/riesgos/`) y **Oportunidades** (`/oportunidades/`), en el menú
-**Calidad**, son los dos registros del apartado 6.1 de ISO 9001:2026, que trata
+**Planificación**, son los dos registros del apartado 6.1 de ISO 9001:2026, que trata
 los riesgos y las oportunidades como conceptos separados. Un riesgo se valora
 por su probabilidad y su impacto; una oportunidad, por su beneficio y su
 viabilidad. Cada registro tiene sus acciones, con responsable, fecha límite y
@@ -2402,7 +2418,7 @@ o del año en curso:
 
 ## Cambios en el SGC
 
-**Cambios** (`/cambios/`, en el menú **Calidad**) registra los cambios en el
+**Cambios** (`/cambios/`, en el menú **Planificación**) registra los cambios en el
 sistema de gestión de la calidad que se planifican según el apartado 6.3 de
 ISO 9001:2026. Cada cambio guarda de dónde nace, su propósito y sus
 consecuencias potenciales, cómo se mantiene la integridad del SGC, los
@@ -2561,7 +2577,7 @@ dirección (véase [Entradas (9.3.2)](#entradas-932)).
 
 ## Diseño y desarrollo
 
-**Calidad → Diseño y desarrollo** (`/diseno/`) registra los proyectos de diseño
+**Operación → Diseño y desarrollo** (`/diseno/`) registra los proyectos de diseño
 de productos y servicios (8.3). Todos los roles consultan; Administrador y Auditor
 crean y mantienen proyectos, etapas, entradas, salidas y controles planificados,
 y registran evidencias inmutables de revisión, verificación y validación.
@@ -2753,7 +2769,7 @@ propuestas, aprobar salidas, autorizar, rechazar, aplicar ni completar.
 
 ## Proveedores externos
 
-**Proveedores** (`/proveedores/`), en el menú **Calidad**, es el registro de
+**Proveedores** (`/proveedores/`), en el menú **Operación**, es el registro de
 los proveedores externos de procesos, productos y servicios (apartado 8.4 de
 ISO 9001:2026): quiénes son, qué suministran, a qué procesos afectan, con qué
 criterios se seleccionaron, si pueden suministrar y cómo los evalúa la
@@ -3254,7 +3270,7 @@ antiguo, para evitar truncarlo. Haga una copia de seguridad antes de migrar.
 
 ### Metas de satisfacción (9.1.2)
 
-En **Clientes → Metas de satisfacción** (`/metas-satisfaccion/`), todos los roles
+En **Evaluación del desempeño → Metas de satisfacción** (`/metas-satisfaccion/`), todos los roles
 pueden consultar, crear, editar y retirar metas. Pulse **+ Nueva meta** e indique:
 
 - **Inicio del periodo** y **Fin del periodo**, ambas fechas incluidas. Se admite
@@ -3277,7 +3293,7 @@ de resultados. Guardar sin cambios no añade auditoría y un rechazo no modifica
 
 ### Análisis de satisfacción (9.1.2)
 
-**Clientes → Análisis de satisfacción** (`/analisis-satisfaccion/`), también
+**Evaluación del desempeño → Análisis de satisfacción** (`/analisis-satisfaccion/`), también
 accesible desde **Reclamaciones**, permite a todos los roles elegir inicio y fin
 y pulsar **Analizar**. Por defecto abarca el año natural hasta hoy. Un periodo
 invertido o una fecha inválida muestra un aviso sin calcular resultados.
@@ -3312,7 +3328,7 @@ para sus respectivos periodos.
 
 ## Mejoras
 
-**Mejoras**, en el menú **Calidad** (`/mejoras/`), registra las mejoras del
+**Mejoras**, en el menú **Mejora** (`/mejoras/`), registra las mejoras del
 apartado 10.1 (mejora continua). Todos los roles las consultan, crean y editan; solo los
 administradores las eliminan. La lista conserva el orden de alta, muestra diez
 registros por página y permite filtrar por estado, origen y responsable.
@@ -3365,8 +3381,8 @@ consulta y los escribe con las mismas reglas de rol.
 
 | Registro | Apartado | Dónde | Campos |
 |---|---|---|---|
-| **Capacitaciones** | 7.2 | Menú **Personas y competencia** | **Tema**, **Fecha**, **Personal** y **Persona**, **Duración en Horas**, **Evaluación Final** |
-| **Satisfacción** | 9.1.2 | Menú **Clientes** | **Cliente** (selector), **Tipo de encuesta**, **Canal**, **Fecha de Encuesta**, **Puntuación (1-10)**, **Comentarios** |
+| **Capacitaciones** | 7.2 | Menú **Apoyo** | **Tema**, **Fecha**, **Personal** y **Persona**, **Duración en Horas**, **Evaluación Final** |
+| **Satisfacción** | 9.1.2 | Menú **Evaluación del desempeño** | **Cliente** (selector), **Tipo de encuesta**, **Canal**, **Fecha de Encuesta**, **Puntuación (1-10)**, **Comentarios** |
 
 Notas:
 
@@ -3388,8 +3404,8 @@ Notas:
 
 ### Recursos de capacitación
 
-**Recursos de capacitación** (`/recursos-formacion/`), en el menú **Personas y
-competencia**, registra los recursos necesarios (apartado 7.1). Cada recurso
+**Recursos de capacitación** (`/recursos-formacion/`), en el menú **Apoyo**,
+registra los recursos necesarios (apartado 7.1). Cada recurso
 tiene **Recurso necesario** (obligatorio), **Requiere capacitación del
 personal** y **Descripción y documentación**. La lista los ordena por recurso,
 y la página de cada uno muestra sus campos. Todos los roles los consultan; los
@@ -3404,7 +3420,7 @@ recursos anteriores quedan activos y sin tipo ni responsable.
 ### Indicadores de auditoría
 
 **Indicadores de auditoría** (`/indicadores-auditoria/`), en el menú
-**Calidad**, es un registro heredado de resultados de auditoría y de
+**Evaluación del desempeño**, es un registro heredado de resultados de auditoría y de
 indicadores de desempeño (apartado 9.1). Cada indicador tiene **Área
 auditada** (obligatoria, hasta 50 caracteres), **Fecha de la auditoría**
 (obligatoria; un indicador nuevo empieza con la fecha de hoy), **Resultado**,

@@ -5,14 +5,14 @@
 {% call page_header('7.1.5 · Seguimiento y medición', 'Equipos de medición') %}
 {% if can('create', 'measuring_equipment') %}<a class="btn btn--primary" href="{{ url_for('equipment.new_equipment') }}">Nuevo equipo</a>{% endif %}
 {% endcall %}
-<form method="get"><label for="codigo">Código</label><input name="codigo" id="codigo" value="{{ codigo }}"><button class="btn" type="submit">Buscar</button></form>
+<form method="get"><label for="codigo">Código</label><input name="codigo" id="codigo" value="{{ codigo }}"><label for="estado">Estado</label><select name="estado" id="estado"><option value="">Todos</option>{% for key, label in labels.items() %}<option value="{{ key }}" {% if estado == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="btn" type="submit">Buscar</button></form>
 {% if items %}
 <div class="table-wrap"><table><thead><tr><th>Código</th><th>Equipo</th><th>Ubicación</th><th>Estado</th></tr></thead>
 <tbody>{% for item in items %}<tr><td><a href="{{ url_for('equipment.show_equipment', equipment_id=item.id) }}">{{ item.codigo }}</a></td><td>{{ item.nombre }}</td><td>{{ item.ubicacion or '—' }}</td><td>{{ states[item.id] }}</td></tr>{% endfor %}</tbody></table></div>
 {% else %}{{ empty_state('No hay equipos que coincidan.') }}{% endif %}
 <nav class="pagination" aria-label="Páginas de equipos">
-{% if page > 1 %}<a href="{{ url_for('equipment.list_equipment', codigo=codigo, page=page-1, per_page=per_page) }}">Anterior</a>{% endif %}
+{% if page > 1 %}<a href="{{ url_for('equipment.list_equipment', codigo=codigo, estado=estado, page=page-1, per_page=per_page) }}">Anterior</a>{% endif %}
 <span>Página {{ page }} · {{ total }} equipos</span>
-{% if page * per_page < total %}<a href="{{ url_for('equipment.list_equipment', codigo=codigo, page=page+1, per_page=per_page) }}">Siguiente</a>{% endif %}
+{% if page * per_page < total %}<a href="{{ url_for('equipment.list_equipment', codigo=codigo, estado=estado, page=page+1, per_page=per_page) }}">Siguiente</a>{% endif %}
 </nav>
 {% endblock %}

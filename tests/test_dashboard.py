@@ -263,8 +263,10 @@ class ChangeCardTestCase(ChangeScreensBase):
 # the split between the cards that need attention and the compact «Al día» band.
 from register_routes import RegisterRoutesBase  # noqa: E402
 
+from app.models import EquipoMedicion  # noqa: E402
 from app.services import (  # noqa: E402
-    improvements, operational_controls, people, policy, process_operations, reclamaciones,
+    equipment, improvements, infrastructure, operational_controls, people, policy,
+    process_operations, reclamaciones,
 )
 from app.services.actor import Actor  # noqa: E402
 from app.services.policy import Action, Resource  # noqa: E402
@@ -405,3 +407,122 @@ class PendingCardsTestCase(RegisterRoutesBase):
         self.assertIsNotNone(card_of(pending, "reclamaciones"))
         self.assertIsNone(card_of(clear, "reclamaciones"))
         self.assertIsNotNone(card_of(clear, "mejoras"))
+
+
+class DueEquipmentAndInfrastructureTestCase(PendingCardsTestCase):
+    """Equipment and infrastructure cards, and the list filters they link to (S5 of ui-refresh)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        for module in ("equipment_routes", "infrastructure_routes"):
+            today = patch(f"app.routes.{module}.local_today", return_value=PANEL_TODAY)
+            today.start()
+            self.addCleanup(today.stop)
+
+    def equipment(self, code: str, *checks: dict, retirado: bool = False) -> int:
+        with self.app.app_context():
+            item = equipment.equipment.create(db.session, self.who, {
+                "codigo": code, "nombre": f"Balanza {code}", "retirado": retirado})
+            for values in checks:
+                equipment.checks.create(db.session, self.who, {
+                    "equipo_id": item.id, "tipo": "calibracion", "realizado_por": "Laboratorio",
+                    "referencia": "Patrón C-1", "certificado": "CERT-1",
+                    "etiqueta_actualizada": True, "proteccion_intacta": True} | values,
+                    today=PANEL_TODAY)
+            db.session.commit()
+            return item.id
+
+    def element(self, code: str, fecha_proxima: date, retirado: bool = False) -> int:
+        with self.app.app_context():
+            item = infrastructure.items.create(db.session, self.who, {
+                "codigo": code, "nombre": f"Prensa {code}", "tipo": "equipo_proceso",
+                "frecuencia": "Cada mes", "fecha_proxima": fecha_proxima, "retirado": retirado})
+            db.session.commit()
+            return item.id
+
+    def seed_equipment(self) -> dict[str, set[int]]:
+        def fit(fecha, proxima):
+            return {"fecha": fecha, "resultado": "apto", "fecha_proxima": proxima}
+        unfit = {"fecha": PANEL_TODAY - timedelta(days=3), "resultado": "no_apto",
+                 "evaluacion_impacto": "Lotes revisados", "acciones": "Reparar"}
+        old = PANEL_TODAY - timedelta(days=400)
+        apto = self.equipment("E-1", fit(PANEL_TODAY - timedelta(days=10), PANEL_TODAY))
+        renewed = self.equipment("E-2", fit(old, PANEL_TODAY - timedelta(days=30)),
+                                 fit(PANEL_TODAY - timedelta(days=5), PANEL_TODAY + timedelta(days=360)))
+        vencido = self.equipment("E-3", fit(old, PANEL_TODAY - timedelta(days=1)))
+        no_apto = self.equipment("E-4", unfit)
+        # Two checks on one day: the later one decides, as ``latest`` reads them.
+        same_day = self.equipment("E-5", fit(PANEL_TODAY - timedelta(days=3), PANEL_TODAY + timedelta(days=30)),
+                                  unfit)
+        sin_comprobar = self.equipment("E-6")
+        retirado = self.equipment("E-7", fit(old, PANEL_TODAY - timedelta(days=1)), retirado=True)
+        return {"apto": {apto, renewed}, "vencido": {vencido}, "no_apto": {no_apto, same_day},
+                "sin_comprobar": {sin_comprobar}, "retirado": {retirado}}
+
+    def test_the_equipment_list_filters_by_the_state_it_shows(self) -> None:
+        expected = self.seed_equipment()
+        self.login(RoleEnum.ADMINISTRADOR)
+        with self.app.app_context():
+            for state, ids in expected.items():
+                for item_id in ids:
+                    item = db.session.get(EquipoMedicion, item_id)
+                    self.assertEqual(state, equipment.status(db.session, item, today=PANEL_TODAY))
+        for state, ids in expected.items():
+            with self.subTest(state=state):
+                self.assertEqual(ids, self.rows(f"/equipos/?estado={state}"))
+        self.assertEqual(set().union(*expected.values()), self.rows("/equipos/?estado=otro"))
+
+    def test_the_infrastructure_list_filters_overdue_maintenance(self) -> None:
+        late = self.element("I-1", PANEL_TODAY - timedelta(days=1))
+        due_today = self.element("I-2", PANEL_TODAY)
+        retired = self.element("I-3", PANEL_TODAY - timedelta(days=9), retirado=True)
+        self.login(RoleEnum.ADMINISTRADOR)
+        self.assertEqual({late}, self.rows("/infraestructura/?vencida=1"))
+        self.assertEqual({due_today, retired}, self.rows("/infraestructura/?vencida=0"))
+        self.assertEqual({late, due_today, retired}, self.rows("/infraestructura/?vencida=x"))
+
+    def test_the_cards_link_what_is_due_to_the_filtered_lists(self) -> None:
+        states = self.seed_equipment()
+        late = self.element("I-1", PANEL_TODAY - timedelta(days=1))
+        self.element("I-2", PANEL_TODAY + timedelta(days=3))
+        expected = {
+            "equipos": [
+                ("/equipos/?estado=vencido", "Equipos con la comprobación vencida", states["vencido"]),
+                ("/equipos/?estado=no_apto", "Equipos no aptos", states["no_apto"]),
+                ("/equipos/?estado=sin_comprobar", "Equipos sin comprobar", states["sin_comprobar"])],
+            "infraestructura": [
+                ("/infraestructura/?vencida=1", "Elementos con el mantenimiento vencido", {late})],
+        }
+        resources = {"equipos": "measuring_equipment", "infraestructura": "infrastructure"}
+        for role in RoleEnum:
+            self.login(role)
+            html = self.html("/dashboard/")
+            reader = Actor(self.ids[role], role.name.lower(), role, "web")
+            for card_id, resource in resources.items():
+                with self.subTest(role=role.name, card=card_id):
+                    card = card_of(html, card_id)
+                    if not policy.can(reader, Action.READ, Resource(resource)):
+                        self.assertIsNone(card)
+                        continue
+                    items = [(unescape(href), label, int(count))
+                             for href, label, count in CARD_ITEM.findall(card)]
+                    self.assertEqual([(href, label, len(ids))
+                                      for href, label, ids in expected[card_id]], items)
+                    self.assertIsNotNone(card_of(sections(html)[0], card_id))
+        self.login(RoleEnum.ADMINISTRADOR)
+        for links in expected.values():
+            for href, _, ids in links:
+                with self.subTest(link=href):
+                    self.assertEqual(ids, self.rows(href))
+
+    def test_nothing_due_leaves_both_cards_in_the_up_to_date_band(self) -> None:
+        self.equipment("E-1", {"fecha": PANEL_TODAY, "resultado": "apto",
+                               "fecha_proxima": PANEL_TODAY + timedelta(days=30)})
+        self.element("I-1", PANEL_TODAY)
+        self.login(RoleEnum.ADMINISTRADOR)
+        pending, clear = sections(self.html("/dashboard/"))
+        for card_id, text in (("equipos", "Todos los equipos en uso están comprobados y aptos."),
+                              ("infraestructura", "Ningún elemento tiene el mantenimiento vencido.")):
+            with self.subTest(card=card_id):
+                self.assertIsNone(card_of(pending, card_id))
+                self.assertIn(text, card_of(clear, card_id))

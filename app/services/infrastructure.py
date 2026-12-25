@@ -213,8 +213,13 @@ def _immutable_delete(session, actor, record_id):
     raise ValidationError(IMMUTABLE)
 
 
-def _conditions(codigo=None, tipo=None, retirado=None, proceso_id=None):
-    """Unknown selector values are ignored, as on the register's web list."""
+def _conditions(codigo=None, tipo=None, retirado=None, proceso_id=None, vencida=None, *,
+                today=None):
+    """Unknown selector values are ignored, as on the register's web list.
+
+    ``vencida`` keeps the elements in use whose next maintenance has passed (``is_overdue``),
+    or the others; it needs ``today``.
+    """
     where = []
     if codigo:
         where.append(ElementoInfraestructura.codigo.ilike(f'%{codigo}%'))
@@ -229,6 +234,12 @@ def _conditions(codigo=None, tipo=None, retirado=None, proceso_id=None):
     if proceso_id is not None:
         where.append(ElementoInfraestructura.procesos.any(ProcesoOperacion.id_proceso == proceso_id)
                      if people.is_db_id(proceso_id) else false())
+    if isinstance(vencida, bool):
+        if today is None:
+            raise ValueError('today is required for vencida')
+        late = (ElementoInfraestructura.retirado.is_(False)
+                & (ElementoInfraestructura.fecha_proxima < today))
+        where.append(late if vencida else ~late)
     return where
 
 

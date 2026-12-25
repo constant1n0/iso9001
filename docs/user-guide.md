@@ -301,6 +301,15 @@ the cards of what it can read.
   eficacia** (implemented, effectiveness not reviewed yet). Only non-zero
   counts appear; without any, the card shows **Ningún cambio requiere
   atención.**
+- **Infraestructura** (infrastructure): how many elements in use have their
+  maintenance overdue, linking to the list filtered on them (**Elementos con el
+  mantenimiento vencido**); without any, the card shows **Ningún elemento tiene
+  el mantenimiento vencido.**
+- **Equipos de seguimiento y medición** (measuring equipment): **Equipos con la
+  comprobación vencida** (overdue), **Equipos no aptos** (unfit) and **Equipos
+  sin comprobar** (never checked), all in use, each count linking to the
+  equipment list filtered on that state; without any, the card shows **Todos
+  los equipos en uso están comprobados y aptos.**
 - **Controles operacionales** (operational controls): how many controls have
   their next run overdue, linking to the list filtered on them (**Controles
   operacionales vencidos**); without any, the card shows **Ningún control
@@ -2074,6 +2083,11 @@ decision:
 **Apoyo** menu, supports clause 7.1.5. Every role reads it; administrators and
 auditors create and edit equipment and record checks; only administrators delete
 equipment that has no checks yet.
+
+The list shows each equipment's state (**Apto**, **No apto · fuera de
+servicio**, **Vencido**, **Sin comprobar** or **Retirado**) and filters by code
+and by state. The dashboard card **Equipos de seguimiento y medición** counts the
+equipment in use that is overdue, unfit or never checked.
 
 Each equipment record has a unique **Código**, **Nombre**, **Número de serie**,
 **Ubicación**, **Uso previsto** and **Responsable**, plus two optional texts:
