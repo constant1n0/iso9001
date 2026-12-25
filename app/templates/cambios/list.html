@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% from "cambios/_macros.html" import estado_badge, origen_de, dia %}
 {% block title %}Cambios en el SGC{% endblock %}
-{% block crumb %}Calidad · Cambios{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 6.3 · Planificación de cambios', 'Cambios en el SGC') %}
     <a class="btn" href="{{ url_for('changes.export_pdf') }}" target="_blank" rel="noopener">PDF</a>

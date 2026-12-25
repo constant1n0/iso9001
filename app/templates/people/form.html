@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set heading = 'Editar persona' if person else 'Nueva persona' %}
 {% block title %}{{ heading }}{% endblock %}
-{% block crumb %}Personas y competencia · Personas{% endblock %}
 {% block content %}
 {{ page_header('Cláusulas 5.3 y 7.2 · Personas y roles', heading) }}
 <p class="muted">Una persona puede tener varios roles y, como mucho, una cuenta de usuario vinculada. Si otros registros la citan, desactívala en lugar de eliminarla.</p>

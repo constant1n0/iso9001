@@ -19,7 +19,6 @@
 {% from "people/_macros.html" import linked_user, state_badge %}
 {% set evaluation_badge = {'pendiente': 'warn', 'eficaz': 'ok', 'no_eficaz': 'danger'} %}
 {% block title %}{{ person.nombre }}{% endblock %}
-{% block crumb %}Personas y competencia · Personas{% endblock %}
 {% block content %}
 {% call page_header('Cláusulas 5.3 y 7.2 · Persona', person.nombre) %}
     {% if can('update', 'people') %}

@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% block title %}Reclamaciones{% endblock %}
-{% block crumb %}Clientes · Reclamaciones{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 9.1.2 · Reclamaciones', 'Reclamaciones') %}
     <a class="btn" href="{{ url_for('satisfaction_analysis.show_analysis') }}">Análisis de satisfacción</a>

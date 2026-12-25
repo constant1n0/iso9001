@@ -2,7 +2,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set title = 'Resultado del asistente' if result_person is defined else ('Editar sesión' if session else 'Nueva sesión') %}
 {% block title %}{{ title }}{% endblock %}
-{% block crumb %}Personas y competencia · Sensibilización{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 7.3 · Toma de conciencia', title) }}
 <p class="muted">Selecciona al menos un tema y un asistente. El cierre exige evidencia y un resultado por asistente y hace inmutable toda la sesión.</p>

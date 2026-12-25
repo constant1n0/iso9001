@@ -25,7 +25,6 @@
     {% set cancel_url = url_for('competence.list_requirements') %}
 {% endif %}
 {% block title %}{{ heading }}{% endblock %}
-{% block crumb %}Personas y competencia · {{ 'Personas' if person else 'Competencias requeridas' }}{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 7.2 · Competencia', heading) }}
 {% if person %}

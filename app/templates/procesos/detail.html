@@ -29,7 +29,6 @@
 </article>
 {% endmacro %}
 {% block title %}{{ proceso.proceso }}{% endblock %}
-{% block crumb %}Calidad · Procesos{% endblock %}
 {% block content %}
 {% call page_header('Cláusulas 4.4 y 8.1 · Proceso', proceso.proceso) %}
     {% if can('update', 'process_operations') %}

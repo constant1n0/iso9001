@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% block title %}Recursos de capacitación{% endblock %}
-{% block crumb %}Personas y competencia · Recursos de capacitación{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 7.1 · Recursos', 'Recursos de capacitación') %}
     {% if can('create', 'training_resources') %}

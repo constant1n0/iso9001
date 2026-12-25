@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% from "documents/_macros.html" import fecha %}
 {% block title %}Documentos{% endblock %}
-{% block crumb %}Documentación · Documentos{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 7.5 · Información documentada', 'Documentos') %}
     {% if can('create', 'documents') %}

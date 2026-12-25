@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, delete_form %}
 {% block title %}{{ customer.nombre }}{% endblock %}
-{% block crumb %}Clientes · Registro{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 8.2 · Cliente', customer.nombre) %}
     {% if can('update', 'customers') %}<a class="btn" href="{{ url_for('cliente.edit_cliente', customer_id=customer.id) }}">Editar</a>{% endif %}

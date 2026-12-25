@@ -2,7 +2,6 @@
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% from "audit_log/_labels.html" import action_labels with context %}
 {% block title %}Entrada del registro de auditoría{% endblock %}
-{% block crumb %}Administración · Registro de auditoría · Entrada {{ entry.id }}{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 7.5.3 · Registro de auditoría', 'Entrada ' ~ entry.id) %}
 <a class="btn" href="{{ url_for('audit_log.list_entries') }}">Volver al registro</a>

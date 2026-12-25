@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, form_card %}
 {% block title %}Nueva capacitación{% endblock %}
-{% block crumb %}Personas · Capacitaciones{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 7.2 · Competencia', 'Nueva capacitación') }}
 {{ form_card(form, url_for('capacitacion.listar_capacitaciones'), 'Registrar capacitación') }}

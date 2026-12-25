@@ -88,8 +88,8 @@ An administrator can also send you the link from the user list (see
 
 ### Your profile
 
-**Mi perfil** (my profile, `/perfil/`) is open to every user. Reach it from
-the last item of the menu, or by clicking your user name in the top bar.
+**Mi perfil** (my profile, `/perfil/`) is open to every user. Reach it by
+clicking your user name in the top bar.
 
 - **Datos de la cuenta** (account data): your user name, e-mail address, role
   and account state. Only an administrator changes your role.
@@ -113,19 +113,26 @@ the last item of the menu, or by clicking your user name in the top bar.
 
 ### Navigation
 
-The menu on the left groups the modules. Each entry shows the ISO 9001:2026
-clause it supports. You only see the entries your role can read.
+The menu on the left groups the modules by chapter of ISO 9001:2026. A chapter
+unfolds when you click it; when you open a page, its chapter stays unfolded and
+the others fold. Each entry shows the clause it supports. You only see the
+entries your role can read.
 
-| Group | Entries |
+| Chapter | Entries |
 |---|---|
 | (top) | **Panel** (dashboard) |
-| **Contexto** (context) | **Contexto** 4.1, **Partes interesadas** 4.2, **Alcance del SGC** 4.3 |
-| **Calidad** (quality) | **Procesos** 4.4, **Riesgos** 6.1, **Oportunidades** 6.1, **Objetivos de calidad** 6.2, **Indicadores de auditoría** 9.1, **Auditorías** 9.2, **Programas de auditoría** 9.2.2, **Revisión por la dirección** 9.3, **No conformidades** 10.2, **Mejoras** 10.1 |
-| **Clientes** (customers) | **Satisfacción** 9.1.2 |
-| **Personas y competencia** (people and competence) | **Roles y responsabilidades** 5.3, **Personas** 7.2, **Competencias requeridas** 7.2, **Matriz de competencias** 7.2, **Capacitaciones** 7.2, **Recursos de capacitación** 7.1 |
-| **Documentación** | **Documentos** 7.5 |
-| **Administración** | **Usuarios** 5.3 |
-| **Cuenta** (account) | **Mi perfil** |
+| **4 Contexto** (context) | **Contexto** 4.1, **Partes interesadas** 4.2, **Alcance del SGC** 4.3, **Procesos** 4.4 |
+| **5 Liderazgo** (leadership) | **Liderazgo** 5.1, **Política de la calidad** 5.2, **Roles y responsabilidades** 5.3 |
+| **6 Planificación** (planning) | **Riesgos** 6.1, **Oportunidades** 6.1, **Objetivos de calidad** 6.2, **Cambios** 6.3 |
+| **7 Apoyo** (support) | **Recursos de capacitación** 7.1, **Infraestructura** 7.1.3, **Ambiente de los procesos** 7.1.4, **Equipos y calibraciones** 7.1.5, **Conocimientos y lecciones** 7.1.6, **Personas** 7.2, **Competencias requeridas** 7.2, **Matriz de competencias** 7.2, **Capacitaciones** 7.2, **Sensibilización** 7.3, **Confirmaciones de lectura** 7.3, **Plan de comunicación** 7.4, **Documentos** 7.5 |
+| **8 Operación** (operation) | **Controles operacionales** 8.1, **Clientes** 8.2, **Pedidos y contratos** 8.2, **Diseño y desarrollo** 8.3, **Proveedores** 8.4, **Producción y servicio** 8.5, **Liberación** 8.6 |
+| **9 Evaluación del desempeño** (performance evaluation) | **Indicadores de auditoría** 9.1, **Reclamaciones** 9.1.2, **Satisfacción** 9.1.2, **Metas de satisfacción** 9.1.2, **Análisis de satisfacción** 9.1.2, **Auditorías** 9.2, **Programas de auditoría** 9.2.2, **Revisión por la dirección** 9.3 |
+| **10 Mejora** (improvement) | **Mejoras** 10.1, **No conformidades** 10.2 |
+| **Administración** | **Usuarios** 5.3, **Registro de auditoría** 7.5.3 |
+
+**Política de la calidad** opens the documents list filtered to the category
+«Política de Calidad». The top bar names the chapter and the page you are on,
+and your user name leads to **Mi perfil**.
 
 On a narrow screen, the menu opens from the button at the left of the top bar.
 
@@ -371,13 +378,15 @@ nobody can change or delete an entry.
 
 ## People and competence
 
-The **Personas y competencia** group records who works under the QMS, which
-roles they hold, the competence each role requires and the competence each
-person has demonstrated (ISO 9001:2026 clauses 5.3 and 7.2). Every role reads
-people and competence; administrators and auditors create and edit; only
-administrators delete. **Capacitaciones** (training) and **Recursos de
-capacitación** (training resources), in the same menu group, are described
-under [Other registers](#other-registers).
+These modules record who works under the QMS, which roles they hold, the
+competence each role requires and the competence each person has demonstrated
+(ISO 9001:2026 clauses 5.3 and 7.2). **Roles y responsabilidades** is in the
+menu chapter **5 Liderazgo**; **Personas**, **Competencias requeridas** and
+**Matriz de competencias** are in **7 Apoyo**. Every role reads people and
+competence; administrators and auditors create and edit; only administrators
+delete. **Capacitaciones** (training) and **Recursos de capacitación**
+(training resources), also in **7 Apoyo**, are described under
+[Other registers](#other-registers).
 
 ### Roles and responsibilities
 
@@ -1217,7 +1226,7 @@ rendered: **No hay ninguna versión vigente del alcance.**
 
 ## Processes
 
-**Procesos** (processes, `/procesos/`), in the **Calidad** menu, is the QMS
+**Procesos** (processes, `/procesos/`), in the **Contexto** menu, is the QMS
 process map (ISO 9001:2026 clauses 4.4 and 8.1): the processes, their owner,
 what they take in and deliver, the resources and criteria they run on and the
 processes they interact with. Quality objectives and risks and opportunities
@@ -1300,7 +1309,7 @@ ticked by hand: it is "Sí" (yes) when at least one provider cites the process.
 ## Risks and opportunities
 
 **Riesgos** (risks, `/riesgos/`) and **Oportunidades** (opportunities,
-`/oportunidades/`), in the **Calidad** menu, are the two registers of
+`/oportunidades/`), in the **Planificación** menu, are the two registers of
 ISO 9001:2026 clause 6.1, which treats risks and opportunities as separate
 concepts. A risk is assessed by its likelihood and impact; an opportunity by
 its benefit and feasibility. Each record has its actions, with an owner, a
@@ -1546,7 +1555,7 @@ addresses (a risk or opportunity cited by an objective is not deleted).
 
 ## Changes to the QMS
 
-**Cambios** (`/cambios/`, menu **Calidad**) records the changes to the quality
+**Cambios** (`/cambios/`, menu **Planificación**) records the changes to the quality
 management system planned under ISO 9001:2026 clause 6.3. Each change keeps
 where it comes from, its purpose and potential consequences, how the
 integrity of the QMS is kept, the resources, the responsibilities and
@@ -1708,7 +1717,7 @@ The changes of the period are also a management review input (see
 
 ## External providers
 
-**Proveedores** (`/proveedores/`, menu **Calidad**) is the register of external
+**Proveedores** (`/proveedores/`, menu **Operación**) is the register of external
 providers of processes, products and services (ISO 9001:2026 clause 8.4): who
 they are, what they supply, which processes they affect, the criteria they
 were selected on, whether they may supply and how the organization evaluates
@@ -1845,7 +1854,7 @@ providers: record it as a **communication plan** (the **Plan de comunicación**
 register, clause 7.4) addressed to the provider. The application sends
 nothing.
 
-1. Under **Personas y competencia → Plan de comunicación**, press **Nueva
+1. Under **Apoyo → Plan de comunicación**, press **Nueva
    comunicación planificada**. In **Asunto** (subject) and **Contenido o
    propósito** (content or purpose), write the requirements communicated (for
    example the acceptance criteria for the product or service, the controls,
@@ -2044,7 +2053,7 @@ decision:
 ## Measuring equipment and calibrations
 
 **Equipos y calibraciones** (measuring equipment, `/equipos/`), in the
-**Medición** menu, supports clause 7.1.5. Every role reads it; administrators and
+**Apoyo** menu, supports clause 7.1.5. Every role reads it; administrators and
 auditors create and edit equipment and record checks; only administrators delete
 equipment that has no checks yet.
 
@@ -2159,9 +2168,9 @@ rules.
 
 | Register | Clause | Where | Fields |
 |---|---|---|---|
-| **Capacitaciones** (training) | 7.2 | Menu **Personas y competencia** | **Tema** (topic), **Fecha**, **Personal** and **Persona**, **Duración en Horas**, **Evaluación Final** |
-| **Mejoras** (improvements) | 10.1 | Menu **Calidad** | **No conformidad** (required), **Acción correctiva**, **Acción preventiva**; the **Implantada** date is set when the improvement is recorded |
-| **Satisfacción** (customer satisfaction) | 9.1.2 | Menu **Clientes** | **Cliente**, **Fecha de Encuesta**, **Puntuación (1-10)**, **Comentarios** |
+| **Capacitaciones** (training) | 7.2 | Menu **Apoyo** | **Tema** (topic), **Fecha**, **Personal** and **Persona**, **Duración en Horas**, **Evaluación Final** |
+| **Mejoras** (improvements) | 10.1 | Menu **Mejora** | **No conformidad** (required), **Acción correctiva**, **Acción preventiva**; the **Implantada** date is set when the improvement is recorded |
+| **Satisfacción** (customer satisfaction) | 9.1.2 | Menu **Evaluación del desempeño** | **Cliente**, **Fecha de Encuesta**, **Puntuación (1-10)**, **Comentarios** |
 
 Notes:
 
@@ -2199,7 +2208,7 @@ when a contingency occurs: record it as a **communication plan** (the **Plan de
 comunicación** register, clause 7.4) marked **Plan de contingencia** and
 addressed to the customers concerned. The application sends nothing.
 
-1. Under **Personas y competencia → Plan de comunicación**, press **Nueva
+1. Under **Apoyo → Plan de comunicación**, press **Nueva
    comunicación planificada**. In **Asunto** (subject) and **Contenido o
    propósito** (content or purpose), write what is communicated to the
    customers and why (for example the service interruption, the expected
@@ -2220,7 +2229,7 @@ the `contingency` field and filter.
 ### Training resources
 
 **Recursos de capacitación** (training resources, `/recursos-formacion/`), in
-the **Personas y competencia** menu, records the resources needed (clause
+the **Apoyo** menu, records the resources needed (clause
 7.1). Each resource has **Recurso necesario** (resource needed; required),
 **Requiere capacitación del personal** (needs staff training) and
 **Descripción y documentación** (description and documentation). The list
@@ -2236,7 +2245,7 @@ with no type or owner.
 ### Audit indicators
 
 **Indicadores de auditoría** (audit indicators, `/indicadores-auditoria/`),
-in the **Calidad** menu, is a legacy register of audit results and
+in the **Evaluación del desempeño** menu, is a legacy register of audit results and
 performance indicators (clause 9.1). Each indicator has **Área auditada**
 (audited area; required, up to 50 characters), **Fecha de la auditoría**
 (audit date; required, and a new indicator starts at today's date),

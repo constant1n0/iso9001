@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% from "users/_account_actions.html" import account_actions with context %}
 {% block title %}Editar usuario{% endblock %}
-{% block crumb %}Administración · Usuarios{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 5.3 · Roles, responsabilidades y autoridades', 'Editar usuario') }}
 <p class="muted">Nombre de usuario: <strong>{{ user.username }}</strong> (no se puede cambiar).</p>

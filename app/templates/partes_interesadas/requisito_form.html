@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set titulo = 'Editar el requisito' if requisito else 'Nuevo requisito' %}
 {% block title %}{{ titulo }} · {{ parte.nombre }}{% endblock %}
-{% block crumb %}Contexto · Partes interesadas{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 4.2 · ' ~ parte.nombre, titulo) }}
 {{ form_card(form, url_for('parte_interesada.ver_parte_interesada', id=parte.id_interesado), 'Guardar cambios' if requisito else 'Registrar requisito') }}

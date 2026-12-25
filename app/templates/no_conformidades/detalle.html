@@ -22,7 +22,6 @@
 {% from "no_conformidades/_vinculos.html" import vinculos_card %}
 {% set nc = no_conformidad %}
 {% block title %}No conformidad n.º {{ nc.id }}{% endblock %}
-{% block crumb %}Calidad · No conformidades{% endblock %}
 {% block content %}
 {% call page_header('Cláusulas 8.7 y 10.2 · Salidas no conformes y acción correctiva', 'No conformidad n.º ' ~ nc.id) %}
     {% if abierta and can('update', 'nonconformities') %}

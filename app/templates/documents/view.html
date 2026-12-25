@@ -29,7 +29,6 @@
 {% set active = not document.withdrawn_at %}
 {% set writes = active and can('update', 'documents') %}
 {% block title %}Documento {{ document.code }}{% endblock %}
-{% block crumb %}Documentación · Documentos{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 7.5 · Información documentada', document.code ~ ' · ' ~ document.title) %}
     {% if writes %}

@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, form_card %}
 {% block title %}Editar capacitación{% endblock %}
-{% block crumb %}Personas · Capacitaciones{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 7.2 · Competencia', 'Editar capacitación') %}
     <a class="btn" href="{{ url_for('capacitacion.exportar_pdf', id=capacitacion.id) }}" target="_blank" rel="noopener">PDF</a>

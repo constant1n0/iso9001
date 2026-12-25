@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set titulo = 'Editar el programa ' ~ programa.anio if programa else 'Nuevo programa de auditoría' %}
 {% block title %}{{ titulo }}{% endblock %}
-{% block crumb %}Calidad · Programas de auditoría{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 9.2.2 · Programa de auditoría', titulo) }}
 {% if programa and programa.estado.name == 'aprobado' %}

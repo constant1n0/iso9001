@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% from "proveedores/_macros.html" import estado_badge, resultado_badge, nota, dia %}
 {% block title %}Proveedores{% endblock %}
-{% block crumb %}Calidad · Proveedores{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 8.4 · Procesos, productos y servicios externos', 'Proveedores') %}
     <a class="btn" href="{{ url_for('proveedor.export_pdf') }}" target="_blank" rel="noopener">PDF</a>

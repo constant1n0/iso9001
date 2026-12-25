@@ -2,7 +2,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set title = 'Editar confirmación' if confirmation else 'Nueva confirmación' %}
 {% block title %}{{ title }}{% endblock %}
-{% block crumb %}Personas y competencia · Confirmaciones de lectura{% endblock %}
 {% block content %}
 {{ page_header('Cláusulas 5.2 y 7.3 · Toma de conciencia', title) }}
 <p class="muted">Documento requiere la revisión vigente de un documento en uso y no admite duplicados por persona y revisión. Es inmutable: no se edita ni se elimina. Para Objetivos de calidad, deja la revisión vacía. La fecha no puede ser futura.</p>

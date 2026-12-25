@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% block title %}Estado de sensibilización{% endblock %}
-{% block crumb %}Personas y competencia · Sensibilización{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 7.3 · Personas activas', 'Estado de sensibilización') %}
     <a class="btn" href="{{ url_for('awareness.list_sessions') }}">Sesiones de sensibilización</a>

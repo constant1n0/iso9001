@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, delete_form, empty_state %}
 {% from "contexto/_macros.html" import pertinencia_badge, clima_badge, dia %}
 {% block title %}Partes interesadas{% endblock %}
-{% block crumb %}Contexto · Partes interesadas{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 4.2 · Partes interesadas', 'Partes interesadas') %}
     {% if can('create', 'interested_parties') %}

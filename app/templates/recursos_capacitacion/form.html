@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set titulo = 'Editar el recurso de capacitación' if recurso else 'Nuevo recurso de capacitación' %}
 {% block title %}{{ titulo }}{% endblock %}
-{% block crumb %}Personas y competencia · Recursos de capacitación{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 7.1 · Recursos de capacitación', titulo) }}
 {{ form_card(form, url_for('recurso_formacion.show_resource', resource_id=recurso.id_recurso) if recurso else url_for('recurso_formacion.list_resources'), 'Guardar cambios' if recurso else 'Crear') }}

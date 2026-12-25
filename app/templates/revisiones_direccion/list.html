@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, empty_state %}
 {% from "revisiones_direccion/_macros.html" import estado_revision, dia %}
 {% block title %}Revisión por la dirección{% endblock %}
-{% block crumb %}Calidad · Revisión por la dirección{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 9.3 · Revisión por la dirección', 'Revisiones por la dirección') %}
     <a class="btn" href="{{ url_for('revision_direccion.list_actions') }}">Registro de acciones</a>

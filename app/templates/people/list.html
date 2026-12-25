@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, delete_form, empty_state %}
 {% from "people/_macros.html" import linked_user, state_badge %}
 {% block title %}Personas{% endblock %}
-{% block crumb %}Personas y competencia · Personas{% endblock %}
 {% block content %}
 {% call page_header('Cláusulas 5.3 y 7.2 · Personas y roles', 'Personas') %}
     {% if can('create', 'people') %}

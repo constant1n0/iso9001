@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, form_card %}
 {% block title %}Nueva auditoría{% endblock %}
-{% block crumb %}Calidad · Auditorías{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 9.2 · Auditoría interna', 'Nueva auditoría') }}
 {{ form_card(form, url_for('auditoria.listar_auditorias'), 'Registrar auditoría') }}

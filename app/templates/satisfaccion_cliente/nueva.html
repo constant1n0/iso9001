@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, form_card %}
 {% block title %}Nueva encuesta{% endblock %}
-{% block crumb %}Clientes · Satisfacción{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 9.1.2 · Satisfacción del cliente', 'Nueva encuesta') }}
 {{ form_card(form, url_for('satisfaccion_cliente.listar_encuestas'), 'Registrar encuesta') }}

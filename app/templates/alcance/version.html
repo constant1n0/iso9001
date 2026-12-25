@@ -21,7 +21,6 @@
 {% set a = alcance %}
 {% set borrador_actual = a.estado.name == 'borrador' %}
 {% block title %}Alcance del SGC · versión {{ a.version }}{% endblock %}
-{% block crumb %}Contexto · Alcance del SGC{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 4.3 · Alcance del sistema de gestión de la calidad', 'Alcance del SGC' if actual else 'Alcance del SGC · versión ' ~ a.version) %}
     {% if not actual %}<a class="btn" href="{{ url_for('alcance.show_current') }}">Versión vigente</a>{% endif %}

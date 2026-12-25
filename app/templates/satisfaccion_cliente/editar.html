@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, form_card %}
 {% block title %}Editar encuesta{% endblock %}
-{% block crumb %}Clientes · Satisfacción{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 9.1.2 · Satisfacción del cliente', 'Editar encuesta') %}
     <a class="btn" href="{{ url_for('satisfaccion_cliente.exportar_pdf', id=encuesta.id) }}" target="_blank" rel="noopener">PDF</a>

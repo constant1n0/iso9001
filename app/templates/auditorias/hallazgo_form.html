@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set titulo = 'Editar hallazgo' if hallazgo else 'Nuevo hallazgo' %}
 {% block title %}{{ titulo }}{% endblock %}
-{% block crumb %}Calidad · Auditorías{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 9.2 · Auditoría n.º ' ~ auditoria.id, titulo) }}
 <article class="card">

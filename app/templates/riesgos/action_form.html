@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% from "riesgos/_macros.html" import dia %}
 {% block title %}{{ titulo }} · {{ registro.titulo }}{% endblock %}
-{% block crumb %}Calidad · {{ kind.labels.plural }}{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 6.1.2 · ' ~ registro.titulo, titulo) }}
 {% if evaluacion %}

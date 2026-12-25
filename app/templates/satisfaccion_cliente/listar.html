@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, delete_form, empty_state %}
 {% block title %}Satisfacción del cliente{% endblock %}
-{% block crumb %}Clientes · Satisfacción{% endblock %}
 {% set filtrando = request.args.items() | selectattr(1) | map(attribute=0) | select('in', ['cliente_id', 'tipo_encuesta', 'canal', 'puntuacion']) | list %}
 {% block content %}
 {% call page_header('Cláusula 9.1.2 · Satisfacción del cliente', 'Encuestas de satisfacción') %}

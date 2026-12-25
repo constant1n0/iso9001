@@ -17,7 +17,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, delete_form %}
 {% block title %}{{ indicador.area_auditoria }}{% endblock %}
-{% block crumb %}Calidad · Indicadores de auditoría{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 9.1 · Indicador de auditoría', indicador.area_auditoria) %}
     {% if can('delete', 'audit_indicators') %}

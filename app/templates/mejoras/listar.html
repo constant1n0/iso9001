@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, delete_form, empty_state %}
 {% from "mejoras/_tendencia.html" import tabla as tabla_tendencia %}
 {% block title %}Mejoras{% endblock %}
-{% block crumb %}Calidad · Mejoras{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 10.1 · Mejora continua', 'Mejoras') %}
     {% if can('create', 'improvements') %}

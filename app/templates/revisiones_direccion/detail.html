@@ -21,7 +21,6 @@
 {% from "mejoras/_proponer.html" import boton as proponer_boton with context %}
 {% set estado = revision.estado.name %}
 {% block title %}Revisión por la dirección del {{ dia(revision.fecha) }}{% endblock %}
-{% block crumb %}Calidad · Revisión por la dirección{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 9.3 · Revisión por la dirección', 'Revisión del ' ~ dia(revision.fecha)) %}
     <a class="btn" href="{{ url_for('revision_direccion.export_pdf', review_id=revision.id) }}" target="_blank" rel="noopener">Acta PDF</a>

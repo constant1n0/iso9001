@@ -22,7 +22,6 @@
 {% macro persona(person_id) %}{% if person_id in personas %}<a href="{{ url_for('people.show_person', person_id=person_id) }}">{{ personas[person_id] }}</a>{% else %}—{% endif %}{% endmacro %}
 {% set c = cambio %}
 {% block title %}{{ c.titulo }}{% endblock %}
-{% block crumb %}Calidad · Cambios{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 6.3 · Cambio en el SGC', c.titulo) %}
     <a class="btn" href="{{ url_for('changes.export_change_pdf', change_id=c.id) }}" target="_blank" rel="noopener">Plan PDF</a>

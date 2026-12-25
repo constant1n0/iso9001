@@ -20,7 +20,6 @@
 {% from "cambios/_citing.html" import cambios_card %}
 {% from "mejoras/_proponer.html" import boton as proponer_boton with context %}
 {% block title %}Auditoría n.º {{ auditoria.id }}{% endblock %}
-{% block crumb %}Calidad · Auditorías{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 9.2 · Auditoría interna', 'Auditoría n.º ' ~ auditoria.id ~ ' · ' ~ auditoria.area_auditada) %}
     {% if can('update', 'audits') %}

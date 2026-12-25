@@ -2,7 +2,6 @@
 {% from "_partials/ui.html" import page_header, action_form %}
 {% set r = reclamacion %}
 {% block title %}Reclamación {{ r.id }}{% endblock %}
-{% block crumb %}Clientes · Reclamaciones{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 9.1.2 · Reclamaciones', 'Reclamación ' ~ r.id) %}
     {% if editable and can('update', 'complaints') %}<a class="btn" href="{{ url_for('reclamacion.edit_reclamacion', complaint_id=r.id) }}">Editar</a>{% endif %}

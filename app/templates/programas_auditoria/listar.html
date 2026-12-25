@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, delete_form, empty_state %}
 {% from "programas_auditoria/_macros.html" import estado_badge, aprobacion %}
 {% block title %}Programas de auditoría{% endblock %}
-{% block crumb %}Calidad · Programas de auditoría{% endblock %}
 {% block content %}
 {% call page_header('Cláusula 9.2.2 · Programa de auditoría', 'Programas de auditoría') %}
     {% if can('create', 'audits') %}

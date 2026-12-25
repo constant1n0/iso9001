@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set titulo = 'Editar la tarea' if tarea else 'Nueva tarea' %}
 {% block title %}{{ titulo }} · {{ cambio.titulo }}{% endblock %}
-{% block crumb %}Calidad · Cambios{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 6.3 · ' ~ cambio.titulo, titulo) }}
 {{ form_card(form, url_for('changes.show_change', change_id=cambio.id), 'Guardar' if tarea else 'Añadir tarea') }}

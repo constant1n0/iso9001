@@ -19,7 +19,6 @@
 {% from "revisiones_direccion/_macros.html" import dia %}
 {% set titulo = ('Seguimiento de la acción' if cerrada else 'Editar la acción') if accion else 'Nueva acción' %}
 {% block title %}{{ titulo }}{% endblock %}
-{% block crumb %}Calidad · Revisión por la dirección{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 9.3.3 · Revisión del ' ~ dia(revision.fecha), titulo) }}
 {% if cerrada %}

@@ -18,7 +18,6 @@
 {% from "_partials/ui.html" import page_header, form_card %}
 {% set titulo = 'Editar la cuestión' if cuestion else 'Nueva cuestión del contexto' %}
 {% block title %}{{ titulo }}{% endblock %}
-{% block crumb %}Contexto · Cuestiones del contexto{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 4.1 · Contexto de la organización', titulo) }}
 {{ form_card(form, url_for('contexto.show_issue', issue_id=cuestion.id) if cuestion else url_for('contexto.list_issues'), 'Guardar cambios' if cuestion else 'Registrar cuestión') }}

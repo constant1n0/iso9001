@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_partials/ui.html" import page_header, delete_form %}
 {% block title %}Sesión de sensibilización{% endblock %}
-{% block crumb %}Personas y competencia · Sensibilización{% endblock %}
 {% block content %}
 {{ page_header('Cláusula 7.3 · Toma de conciencia', 'Sesión de sensibilización') }}
 <p>{{ session.fecha.strftime('%d/%m/%Y') }} · {{ names.get(session.presenter_id, '—') }} · {{ session.state.value }}</p>
