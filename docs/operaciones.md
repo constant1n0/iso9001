@@ -787,7 +787,7 @@ integración continua ejecute las pruebas con ella, y después desplegarla con
 GitHub Actions (`.github/workflows/ci.yml`) se ejecuta en cada *push*, en las
 *pull requests* dirigidas a `main` y cuando se lanza manualmente. Tiene dos
 trabajos iguales, `Python 3.11 tests` y `Python 3.14 tests` (la versión de
-producción), en Ubuntu 24.04 y con un tiempo límite de 45 minutos cada uno. Si
+producción), en Ubuntu 24.04 y con un tiempo límite de 60 minutos cada uno. Si
 uno falla, el otro sigue hasta el final. Cada trabajo:
 
 1. arranca un servicio PostgreSQL 17;
