@@ -11,9 +11,14 @@ address. S4: the sender name defaults to the company name.
 from __future__ import annotations
 
 import dataclasses
+import email
 import smtplib
 import unittest
+from email import policy
+from email.utils import parseaddr
 from unittest import mock
+
+from flask_mail import sanitize_address
 
 from register_routes import RegisterRoutesBase
 
@@ -154,20 +159,20 @@ class OutgoingMailTestCase(RegisterRoutesBase):
             self.assertEqual("avisos@talleresnorte.es", outgoing_mail.default_sender())
             settings.update_company(db.session, ADMIN, {"nombre_comercial": "Talleres Norte"})
             db.session.commit()
-            self.assertEqual(("Talleres Norte", "avisos@talleresnorte.es"),
+            self.assertEqual('"Talleres Norte" <avisos@talleresnorte.es>',
                              outgoing_mail.default_sender())
             settings.update_mail(db.session, ADMIN, {**SERVER, "smtp_password": "",
                                                     "remitente_nombre": "Calidad"},
                                  secret_key=SECRET)
             db.session.commit()
-            self.assertEqual(("Calidad", "avisos@talleresnorte.es"), outgoing_mail.default_sender())
+            self.assertEqual('"Calidad" <avisos@talleresnorte.es>', outgoing_mail.default_sender())
 
     def test_the_company_name_also_names_the_installation_sender(self) -> None:
         self.app.config["MAIL_DEFAULT_SENDER"] = "qms@example.invalid"
         with self.app.app_context():
             settings.update_company(db.session, ADMIN, {"nombre_comercial": "Talleres Norte"})
             db.session.commit()
-            self.assertEqual(("Talleres Norte", "qms@example.invalid"), outgoing_mail.default_sender())
+            self.assertEqual('"Talleres Norte" <qms@example.invalid>', outgoing_mail.default_sender())
 
     def test_existing_mail_goes_out_with_the_saved_sender(self) -> None:
         self.save_server(remitente_nombre="Calidad")
@@ -176,7 +181,26 @@ class OutgoingMailTestCase(RegisterRoutesBase):
             user = db.session.get(User, 3)
             send_reset_email(user)
         self.assertEqual(1, len(outbox))
-        self.assertEqual("Calidad <avisos@talleresnorte.es>", outbox[0].sender)
+        self.assertEqual('"Calidad" <avisos@talleresnorte.es>', outbox[0].sender)
+
+    def test_a_company_name_with_commas_or_accents_keeps_the_sender_address(self) -> None:
+        # «Talleres Norte, S.L.» is an ordinary legal name: unquoted, the comma would split it.
+        self.app.config["MAIL_DEFAULT_SENDER"] = "qms@example.invalid"
+        self.app.config["PASSWORD_RESET_BASE_URL"] = "https://calidad.example.invalid"
+        for name in ("Talleres Norte, S.L.", 'Fundición "La Leganense", S.A.',
+                     "Línea\r\nBcc: otro@example.invalid"):
+            with self.subTest(name=name), self.app.test_request_context():
+                settings.update_company(db.session, ADMIN, {"nombre_comercial": name})
+                db.session.commit()
+                with mail.record_messages() as outbox:
+                    send_reset_email(db.session.get(User, 3))
+                sent = outbox[0]
+                parsed = email.message_from_string(sent.as_string(), policy=policy.default)
+                (sender,) = parsed["From"].addresses
+                self.assertEqual("qms@example.invalid", sender.addr_spec)
+                self.assertEqual(" ".join(name.split()), sender.display_name)
+                self.assertIsNone(parsed["Bcc"])
+                self.assertEqual("qms@example.invalid", parseaddr(sanitize_address(sent.sender))[1])
 
     def test_connections_verify_certificates_and_never_wait_forever(self) -> None:
         state = outgoing_mail.MailState(

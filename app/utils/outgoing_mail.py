@@ -31,6 +31,7 @@ from __future__ import annotations
 import smtplib
 import ssl
 from dataclasses import dataclass
+from email.utils import quote
 
 from flask import current_app
 from flask_mail import Connection
@@ -83,16 +84,22 @@ def _saved() -> organization_settings.MailSettings | None:
 
 
 def default_sender() -> str | tuple[str, str] | None:
-    """The sender of every message: an address, or ``(name, address)``."""
+    """The sender of every message: an address, or ``"name" <address>``.
+
+    The display name is quoted (RFC 5322) and kept on one line, so a legal name
+    such as «Talleres Norte, S.L.» never splits into two addresses and a line
+    break can never add a header. Flask-Mail parses the value again and encodes
+    a name with accents itself.
+    """
     saved = _saved()
     name = organization_settings.identity(db.session).name
     if saved is not None:
         address, name = saved.sender_email, saved.sender_name or name
     else:
         address = current_app.config.get("MAIL_DEFAULT_SENDER")
-    if not address or not isinstance(address, str):
+    if not address or not isinstance(address, str) or not name or "<" in address:
         return address
-    return (name, address) if name and "<" not in address else address
+    return f'"{quote(" ".join(name.split()))}" <{address}>'
 
 
 def effective_state() -> MailState:
