@@ -723,7 +723,8 @@ indican `GUNICORN_BIND`, `MCP_HOST` y `MCP_PORT` (por ejemplo, porque un
   `SECRET_KEY` cierra la sesión de todos los usuarios e invalida todos los
   tokens de API y los enlaces de restablecimiento; la contraseña del correo
   guardada en **Configuración** deja de poder leerse (la pantalla lo avisa) y
-  hay que volver a escribirla. Esa contraseña se guarda cifrada (Fernet, con
+  hay que volver a escribirla; hasta entonces, cada envío por ese servidor se
+  detiene y el registro de la aplicación anota la causa. Esa contraseña se guarda cifrada (Fernet, con
   una clave derivada de `SECRET_KEY`), nunca vuelve a mostrarse y no aparece
   en el registro de auditoría; una copia de la base de datos sin `.env` no
   permite leerla.

@@ -1087,8 +1087,9 @@ y los enlaces para restablecer la contraseña. Se guarda con **Guardar servidor
 de correo**.
 
 - **Servidor de correo (SMTP)**: un nombre como `smtp.ejemplo.es` o una
-  dirección IP. Si se deja en blanco, el correo sale con la configuración del
-  servidor de la aplicación, y la pantalla lo indica.
+  dirección IP. Si se deja en blanco y se guarda, se borran todos los datos del
+  servidor (también la contraseña) y el correo vuelve a salir con la
+  configuración del servidor de la aplicación; la pantalla lo indica.
 - **Puerto**, **Seguridad** y **Correo del remitente** son obligatorios cuando
   hay servidor. La seguridad puede ser **STARTTLS** (normalmente el puerto
   587), **SSL/TLS** (normalmente el 465) o **Sin cifrado**, solo para un
@@ -1097,18 +1098,20 @@ de correo**.
 - **Usuario** y **Contraseña** son los de la cuenta de correo. La contraseña
   no vuelve a mostrarse nunca: déjala en blanco para conservar la guardada o
   marca **Borrar la contraseña guardada**. Se guarda cifrada y no aparece en el
-  registro de auditoría, que solo anota cuándo cambió.
+  registro de auditoría, que solo anota cuándo cambió. Al cambiar de servidor,
+  o al pasar a **Sin cifrado**, hay que escribirla de nuevo: la contraseña
+  guardada nunca se envía a un servidor distinto del suyo.
 - **Nombre del remitente**: si se deja en blanco, los correos salen a nombre
   de la empresa (nombre comercial o razón social).
 - Si la pantalla avisa de que la contraseña guardada no se puede leer, el
   técnico ha cambiado la clave de la instalación (`SECRET_KEY`): vuelve a
-  escribirla y guarda.
+  escribirla y guarda. Mientras tanto no sale ningún correo por ese servidor.
 
 **Enviar correo de prueba** manda un mensaje a tu propia dirección (la de
 **Mi perfil**) con la configuración guardada y dice si ha salido. Si falla,
 indica si el servidor rechazó el usuario o la contraseña o si no se pudo
-conectar; el detalle queda en el registro de la aplicación. Se pueden enviar
-hasta 10 pruebas por hora.
+conectar (espera como mucho unos 10 segundos); el detalle queda en el registro
+de la aplicación. Cada administrador puede enviar hasta 10 pruebas por hora.
 
 ## Personas y competencia
 

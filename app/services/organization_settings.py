@@ -101,6 +101,8 @@ SERVER_INVALID = "El servidor de correo debe ser un nombre como smtp.ejemplo.es 
 SERVER_INCOMPLETE = ("Para usar un servidor de correo propio indica también el puerto, la "
                      "seguridad y el correo del remitente.")
 KEY_MISSING = "No se puede guardar la contraseña: falta SECRET_KEY en la configuración."
+PASSWORD_RETYPE = ("Has cambiado el servidor o has quitado el cifrado: escribe de nuevo la "
+                   "contraseña, o marca «Borrar la contraseña guardada».")
 USING_INSTALLATION = ("Ahora el correo sale con la configuración del servidor de la aplicación "
                       "(fichero .env).")
 PASSWORD_SAVED = "Hay una contraseña guardada. Déjala en blanco para conservarla."
@@ -297,7 +299,11 @@ def update_mail(
     """Save the outgoing mail server given in ``data`` (the keys of ``MAIL_FIELDS``).
 
     ``smtp_password`` is set only when it is not blank; ``quitar_password``
-    removes the saved one. A server needs its port, security and sender.
+    removes the saved one. A server needs its port, security and sender. A
+    blank server clears every mail field and the password: mail goes back to
+    the installation's settings and nothing saved stays unused. The saved
+    password is never kept for another server or for an unencrypted
+    connection: either change needs it typed again (or removed).
     """
     policy.require(actor, Action.UPDATE, Resource.SETTINGS)
     fields.reject_unknown(data, MAIL_FIELDS)
@@ -316,20 +322,33 @@ def update_mail(
     if "remitente_nombre" in data:
         values["remitente_nombre"] = fields.text(data, "remitente_nombre", max_length=120)
     row = session.get(OrganizationSettings, SETTINGS_ID)
+    saved_password = row is not None and bool(row.smtp_password_cifrada)
     password = data.get("smtp_password")
-    if isinstance(password, str) and password:
+    typed = isinstance(password, str) and bool(password)
+    remove = data.get("quitar_password") is True
+    if "smtp_servidor" in data and values["smtp_servidor"] is None:
+        values.update(smtp_puerto=None, smtp_seguridad=None, smtp_usuario=None,
+                      remitente_email=None, remitente_nombre=None)
+        typed, remove = False, True
+    else:
+        needed = {key: values.get(key, getattr(row, key, None))
+                  for key in ("smtp_servidor", "smtp_puerto", "smtp_seguridad", "remitente_email")}
+        if needed["smtp_servidor"] and not all(needed.values()):
+            raise ValidationError(SERVER_INCOMPLETE)
+        if saved_password and not typed and not remove and (
+                needed["smtp_servidor"] != row.smtp_servidor
+                or (needed["smtp_seguridad"] is SeguridadCorreo.ninguna
+                    and row.smtp_seguridad is not SeguridadCorreo.ninguna)):
+            raise ValidationError(PASSWORD_RETYPE)
+    if typed:
         if not secret_key:
             raise ValidationError(KEY_MISSING)
         values["smtp_password_cifrada"] = _cipher(secret_key).encrypt(
             password.encode("utf-8")).decode("ascii")
         values["smtp_clave_cambiada_en"] = datetime.now(timezone.utc)
-    elif data.get("quitar_password") is True and row is not None and row.smtp_password_cifrada:
+    elif remove and saved_password:
         values["smtp_password_cifrada"] = None
         values["smtp_clave_cambiada_en"] = datetime.now(timezone.utc)
-    needed = {key: values.get(key, getattr(row, key, None))
-              for key in ("smtp_servidor", "smtp_puerto", "smtp_seguridad", "remitente_email")}
-    if needed["smtp_servidor"] and not all(needed.values()):
-        raise ValidationError(SERVER_INCOMPLETE)
     return _save(session, actor, values)
 
 
