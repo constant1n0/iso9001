@@ -108,8 +108,8 @@ def _save(
         row = OrganizationSettings(id=SETTINGS_ID, **values)
         stamp_created(row, actor)
         session.add(row)
-        audit.record(session, actor, "create", row)
         try:
+            audit.record(session, actor, "create", row)
             session.flush()
         except IntegrityError as exc:  # another administrator created it meanwhile
             raise Conflict(SAVED_MEANWHILE) from exc
@@ -161,9 +161,10 @@ def _web(data: Mapping[str, Any]) -> str | None:
         value = f"https://{value}"
     try:
         parts = urlsplit(value)
-        host = parts.hostname or ""
         parts.port  # raises ValueError on a malformed port
-    except ValueError as exc:
+        # «www.ñandú.es» is checked in its ASCII form and stored as typed.
+        host = (parts.hostname or "").encode("idna").decode("ascii")
+    except (ValueError, UnicodeError) as exc:
         raise ValidationError(WEB_INVALID) from exc
     if (len(value) > WEB_MAX_LENGTH or parts.scheme.lower() not in ("http", "https")
             or parts.username is not None or any(char.isspace() for char in value)

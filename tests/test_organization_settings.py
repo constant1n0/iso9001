@@ -8,14 +8,16 @@ data; every field is optional and is normalized before it is stored.
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
 from register_routes import RegisterRoutesBase
 
 from app.extensions import db
 from app.models import AuditLog, OrganizationSettings, RoleEnum
+from app.services import audit_log
 from app.services import organization_settings as settings
 from app.services.actor import Actor
-from app.services.errors import PermissionDenied, ValidationError
+from app.services.errors import Conflict, NotFound, PermissionDenied, ValidationError
 
 URL = "/configuracion/"
 COMPANY = {
@@ -94,6 +96,38 @@ class CompanyDataServiceTestCase(RegisterRoutesBase):
         self.assertEqual("Campos no permitidos: logo_archivo.", caught.exception.message)
         self.assertEqual(0, self.count(OrganizationSettings))
         self.assertEqual([], self.actions())
+
+    def test_an_internationalized_web_address_is_accepted_as_typed(self) -> None:
+        self.save({"web": "www.ñandú-calidad.es"})
+        self.assertEqual("https://www.ñandú-calidad.es", self.fetch(OrganizationSettings, 1).web)
+
+    def test_a_first_save_racing_another_one_is_refused_with_a_message(self) -> None:
+        self.save(COMPANY)
+        with self.app.app_context():
+            # The other administrator's row is not visible yet when this save looks.
+            with mock.patch.object(db.session, "get", return_value=None), \
+                    self.assertRaises(Conflict) as caught:
+                settings.update_company(db.session, ADMIN, {**COMPANY, "localidad": "Getafe"})
+            self.assertEqual(settings.SAVED_MEANWHILE, caught.exception.message)
+            db.session.rollback()
+        self.assertEqual("Madrid", self.fetch(OrganizationSettings, 1).localidad)
+        self.assertEqual(["create"], self.actions())
+
+    def test_settings_entries_of_the_audit_log_are_for_administrators_in_the_web(self) -> None:
+        self.save(COMPANY)
+        with self.app.app_context():
+            entry_id = AuditLog.query.one().id
+            self.assertEqual(1, audit_log.list_page(db.session, ADMIN)[1])
+            self.assertEqual(entry_id, audit_log.get(db.session, ADMIN, entry_id).id)
+            self.assertIn("configuracion_organizacion", audit_log.entity_types(db.session, ADMIN))
+            for actor in (Actor(2, "auditor", RoleEnum.AUDITOR, "web"),
+                          Actor(1, "agent", RoleEnum.ADMINISTRADOR, "mcp",
+                                scopes=frozenset({"read"}))):
+                with self.subTest(role=actor.role.name, channel=actor.channel):
+                    self.assertEqual(([], 0), audit_log.list_page(db.session, actor))
+                    self.assertEqual([], audit_log.entity_types(db.session, actor))
+                    with self.assertRaises(NotFound):
+                        audit_log.get(db.session, actor, entry_id)
 
     def test_only_administrators_in_the_web_read_or_change_the_settings(self) -> None:
         refused = [Actor(2, role.name, role, "web") for role in OTHER_ROLES]

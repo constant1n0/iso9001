@@ -18,7 +18,11 @@
 The screen lists and shows rows written by ``services.audit``; nothing here
 writes. Filters use indexed columns only. Decision D2: rows of ``api_tokens``
 are visible only to a viewer who may read ``Resource.API_TOKENS``, in every
-query (list, count, filter options, single entry). Decision D3: keys that
+query (list, count, filter options, single entry); rows of
+``configuracion_organizacion`` likewise only to a viewer who may read
+``Resource.SETTINGS`` (administrators in the web, D1 of ``company-settings``),
+so neither an auditor nor an agent reads the settings through the log.
+Decision D3: keys that
 ``audit.is_sensitive`` flags are dropped again at display time, at any depth.
 """
 
@@ -39,6 +43,9 @@ from .policy import Action, Resource
 
 NOT_FOUND = "Entrada del registro de auditoría no encontrada."
 TOKEN_TABLE = "api_tokens"
+SETTINGS_TABLE = "configuracion_organizacion"
+# Registers whose entries only a viewer who may read their resource sees.
+_RESTRICTED = {TOKEN_TABLE: Resource.API_TOKENS, SETTINGS_TABLE: Resource.SETTINGS}
 _MAX_ENTITY_ID = 2**63 - 1  # BigInteger column
 _MAX_USER_ID = 2**31 - 1  # Integer column
 _EMPTY = "—"
@@ -57,10 +64,10 @@ def _require_read(actor: Actor) -> None:
 
 
 def _visible(actor: Actor) -> list[Any]:
-    """Conditions hiding token rows from a viewer who may not read tokens (D2)."""
-    if policy.can(actor, Action.READ, Resource.API_TOKENS):
-        return []
-    return [AuditLog.entity_type != TOKEN_TABLE]
+    """Conditions hiding the rows of restricted registers the viewer may not read (D2)."""
+    hidden = sorted(table for table, resource in _RESTRICTED.items()
+                    if not policy.can(actor, Action.READ, resource))
+    return [AuditLog.entity_type.not_in(hidden)] if hidden else []
 
 
 def _id_condition(column: Any, value: int | None, upper: int) -> Any:

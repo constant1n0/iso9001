@@ -1035,7 +1035,7 @@ de solo consulta: nadie puede cambiar ni borrar una entrada.
   anterior y el nuevo; la de un alta o una baja, el contenido completo del
   registro en ese momento.
 - Las contraseñas y los tokens nunca se muestran, y las entradas de los tokens
-  de API solo las ve el Administrador.
+  de API y de la [Configuración](#configuración) solo las ve el Administrador.
 - **Motivo del borrado**: borrar un registro de forma definitiva sigue siendo
   cosa de los administradores, pero el botón **Eliminar** pide siempre el
   **Motivo del borrado** (obligatorio, hasta 500 caracteres); sin motivo no se
@@ -1066,9 +1066,10 @@ opcionales; dejar un campo en blanco y guardar borra el valor guardado.
   («b-1234 5678» queda «B12345678»); solo admite letras y números.
 - El **Teléfono** admite números, espacios y los signos + - ( ) .
 - La **Web** tiene que ser una dirección `http` o `https`; si se escribe sin
-  `https://`, se añade al guardar.
+  `https://`, se añade al guardar. Admite dominios con ñ o tildes.
 - Cada cambio queda en el **Registro de auditoría** con su valor anterior y
-  el nuevo. Guardar sin cambiar nada no escribe nada.
+  el nuevo; esas entradas solo las ve el Administrador, ni los auditores ni
+  los agentes MCP. Guardar sin cambiar nada no escribe nada.
 
 ## Personas y competencia
 

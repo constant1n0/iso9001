@@ -398,8 +398,8 @@ nobody can change or delete an entry.
   **Hasta** (to), both inclusive. A value that cannot be read is ignored.
 - **Entry**: an update shows each changed field with its previous and new
   value; a create or a delete shows the whole record as it was at that moment.
-- Passwords and tokens are never shown, and API token entries are visible to
-  the Administrator only, on the web.
+- Passwords and tokens are never shown, and the entries of API tokens and of
+  the [Settings](#settings) are visible to the Administrator only, on the web.
 - **Reason for a delete**: permanent deletion is still for administrators
   only, but the **Eliminar** button always asks for the **Motivo del borrado**
   (required, up to 500 characters); nothing is deleted without it. The reason
@@ -429,8 +429,9 @@ optional; saving a field blank clears the stored value.
   ("b-1234 5678" becomes "B12345678"); only letters and digits are accepted.
 - The **Teléfono** accepts digits, spaces and the signs + - ( ) .
 - The **Web** must be an `http` or `https` address; `https://` is added when it
-  is typed without it.
-- Every change is written to the **Audit log** with its old and new value.
+  is typed without it. Domains with ñ or accented letters are accepted.
+- Every change is written to the **Audit log** with its old and new value;
+  only administrators see those entries, neither auditors nor MCP agents.
   Saving without changes writes nothing.
 
 ## People and competence
