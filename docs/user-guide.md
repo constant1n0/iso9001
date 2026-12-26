@@ -473,7 +473,7 @@ de correo**.
 **Enviar correo de prueba** sends a message to your own address (the one in
 **Mi perfil**) with the saved settings and says whether it went out. When it
 fails, it says whether the server refused the user or password or could not be
-reached (it waits about 10 seconds at most); the details go to the application
+reached (it waits about 10 seconds at most for each step of the connection); the details go to the application
 log. Each administrator can send up to 10 tests per hour.
 
 ## People and competence

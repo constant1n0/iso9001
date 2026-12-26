@@ -247,6 +247,17 @@ class OutgoingMailTestCase(RegisterRoutesBase):
             db.session.commit()
             self.assertIsNone(outgoing_mail.effective_state().username)
 
+    def test_a_reset_link_with_an_unreadable_password_takes_its_normal_failure_path(self) -> None:
+        from app.utils.password_reset_mail import ResetEmailDeliveryError
+
+        self.save_server()
+        self.app.config["SECRET_KEY"] = "another-secret"
+        self.app.config["PASSWORD_RESET_BASE_URL"] = "https://calidad.example.invalid"
+        with self.app.test_request_context(), self.assertLogs("app.utils.outgoing_mail", "ERROR"), \
+                self.assertRaises(ResetEmailDeliveryError) as caught:
+            send_reset_email(db.session.get(User, 3))
+        self.assertIsInstance(caught.exception.__cause__, outgoing_mail.UnreadableMailPassword)
+
     def test_the_test_message_waits_less_than_background_mail(self) -> None:
         state = outgoing_mail.MailState(
             server="smtp.talleresnorte.es", port=587, use_tls=False, use_ssl=False,

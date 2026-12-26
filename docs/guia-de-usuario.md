@@ -1110,7 +1110,7 @@ de correo**.
 **Enviar correo de prueba** manda un mensaje a tu propia dirección (la de
 **Mi perfil**) con la configuración guardada y dice si ha salido. Si falla,
 indica si el servidor rechazó el usuario o la contraseña o si no se pudo
-conectar (espera como mucho unos 10 segundos); el detalle queda en el registro
+conectar (espera como mucho unos 10 segundos en cada paso de la conexión); el detalle queda en el registro
 de la aplicación. Cada administrador puede enviar hasta 10 pruebas por hora.
 
 ## Personas y competencia
