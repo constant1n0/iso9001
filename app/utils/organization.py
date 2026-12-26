@@ -27,7 +27,7 @@ from __future__ import annotations
 import base64
 import logging
 
-from flask import Flask, current_app, g, url_for
+from flask import Flask, current_app, g, has_request_context, url_for
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..extensions import db
@@ -50,8 +50,14 @@ def current_identity() -> Identity:
 
 
 def logo_url(identity: Identity) -> str | None:
-    """The public logo route, versioned by the stored name so browsers refresh it."""
-    return url_for("settings.logo", v=identity.logo) if identity.logo else None
+    """The public logo route, versioned by the stored name so browsers refresh it.
+
+    ``None`` outside a request: background jobs render PDFs and e-mails with only
+    an application context, where no URL can be built, and inline the logo instead.
+    """
+    if not identity.logo or not has_request_context():
+        return None
+    return url_for("settings.logo", v=identity.logo)
 
 
 def logo_data_uri(identity: Identity) -> str | None:

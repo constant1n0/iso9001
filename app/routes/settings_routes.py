@@ -119,8 +119,14 @@ def save_company() -> ResponseReturnValue:
                            'flask cleanup-document-files deletes it if unreferenced',
                            stored.stored_name)
         raise
-    if previous and previous != organization_settings.identity(db.session).logo:
-        _discard(base, previous)
+    current = previous if logo is organization_settings.KEEP_LOGO else (
+        logo.stored_name if logo is not None else None)
+    if previous and previous != current:
+        try:
+            _discard(base, previous)
+        except OSError:  # the change is saved; the cleanup command removes the file later
+            logger.warning('Replaced logo file %s could not be deleted; '
+                           'flask cleanup-document-files deletes it', previous)
     flash(COMPANY_SAVED, 'success')
     return redirect(url_for('settings.show'))
 
@@ -143,6 +149,7 @@ def logo() -> ResponseReturnValue:
     try:
         handle = document_files.open_stored(directory, identity.logo)
     except (OSError, ValueError):
+        logger.warning('The organization logo %s could not be read', identity.logo)
         abort(404)
     current = request.args.get('v') == identity.logo
     return send_file(handle, mimetype=identity.logo_type, etag=identity.logo,

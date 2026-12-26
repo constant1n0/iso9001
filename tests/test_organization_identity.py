@@ -15,6 +15,7 @@ import shutil
 import tempfile
 import unittest
 from datetime import datetime
+from unittest import mock
 
 from flask import render_template_string
 from register_routes import RegisterRoutesBase
@@ -119,6 +120,24 @@ class LogoTestCase(StorageBase):
         self.assertIn(settings.WEB_INVALID, response.get_data(as_text=True))
         self.assertEqual([], self.stored())
 
+    def test_a_missing_logo_file_is_a_logged_404(self) -> None:
+        self.post(PNG)
+        os.remove(os.path.join(self.directory(), self.stored()[0]))
+        with self.assertLogs("app.routes.settings_routes", "WARNING") as logs:
+            self.assertEqual(404, self.app.test_client().get(LOGO_URL).status_code)
+        self.assertIn("could not be read", "\n".join(logs.output))
+
+    def test_a_failed_cleanup_after_saving_still_reports_the_save(self) -> None:
+        self.post(PNG)
+        first = self.stored()[0]
+        with mock.patch.object(document_files, "remove", side_effect=OSError("read-only")), \
+                self.assertLogs("app.routes.settings_routes", "WARNING") as logs:
+            response = self.post(JPEG, "logo.jpg")
+        self.assertEqual(302, response.status_code)
+        self.assertIn(("success", "Datos de la empresa guardados."), self.flashes())
+        self.assertIn(first, "\n".join(logs.output))
+        self.assertEqual("image/jpeg", self.fetch(OrganizationSettings, 1).logo_tipo)
+
     def test_other_roles_cannot_upload_a_logo(self) -> None:
         for role in RoleEnum:
             if role is RoleEnum.ADMINISTRADOR:
@@ -203,6 +222,16 @@ class IdentityTestCase(StorageBase):
         self.assertIn("Talleres Norte S.L. · Sistema de gestión de calidad", html)
         self.assertIn('src="data:image/png;base64,', html)
         self.assertNotIn('class="doc-mark"', html)
+
+    def test_a_pdf_rendered_outside_a_request_keeps_the_company_identity(self) -> None:
+        # Background jobs (the monthly report) render with only an application context.
+        self.save(PNG, razon_social="Talleres Norte S.L.")
+        template = ('{% extends "_partials/pdf_base.html" %}{% block title %}Prueba{% endblock %}'
+                    '{% block clause %}9.3{% endblock %}')
+        with self.app.app_context():
+            html = render_template_string(template, generado=datetime(2026, 12, 26))
+        self.assertIn("Talleres Norte S.L. · Sistema de gestión de calidad", html)
+        self.assertIn('src="data:image/png;base64,', html)
 
 
 if __name__ == "__main__":
