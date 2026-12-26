@@ -5474,6 +5474,63 @@ class CustomerOrderRevision(RecordMetadataMixin, db.Model):
     reviewer = db.relationship('Person', foreign_keys=[reviewer_id])
 
 
+class SeguridadCorreo(enum.Enum):
+    """How the connection to the outgoing mail server is protected."""
+
+    starttls = 'STARTTLS'
+    ssl = 'SSL/TLS'
+    ninguna = 'Sin cifrado'
+
+
+class OrganizationSettings(RecordMetadataMixin, db.Model):
+    """The company that runs this installation and its outgoing mail server.
+
+    One row per installation (``id`` is always 1), created by the first save in
+    «Administración › Configuración» and changed only by administrators. Every
+    column is optional: with no row, or a blank value, the application keeps
+    its generic look and the mail settings of the code and the environment.
+
+    ``logo_archivo`` is the stored name of the logo under the document storage
+    directory and ``logo_tipo`` its media type. ``smtp_password_cifrada`` holds
+    the mail password encrypted with a key derived from ``SECRET_KEY``; audit
+    snapshots leave it out (its name holds ``password``), so
+    ``smtp_clave_cambiada_en`` records when it was last set or removed.
+    """
+
+    __tablename__ = 'configuracion_organizacion'
+    __table_args__ = (
+        db.CheckConstraint('id = 1', name='ck_configuracion_organizacion_unica'),
+        db.CheckConstraint('smtp_puerto IS NULL OR (smtp_puerto >= 1 AND smtp_puerto <= 65535)',
+                           name='ck_configuracion_organizacion_puerto'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=False)
+    razon_social = db.Column(db.String(200))
+    nombre_comercial = db.Column(db.String(200))
+    nif = db.Column(db.String(20))
+    direccion = db.Column(db.String(300))
+    codigo_postal = db.Column(db.String(10))
+    localidad = db.Column(db.String(120))
+    provincia = db.Column(db.String(120))
+    pais = db.Column(db.String(120))
+    telefono = db.Column(db.String(40))
+    email = db.Column(db.String(255))
+    web = db.Column(db.String(255))
+    logo_archivo = db.Column(db.String(64))
+    logo_tipo = db.Column(db.String(20))
+    smtp_servidor = db.Column(db.String(253))
+    smtp_puerto = db.Column(db.Integer)
+    smtp_seguridad = db.Column(text_enum(SeguridadCorreo, 'ck_configuracion_organizacion_seguridad'))
+    smtp_usuario = db.Column(db.String(255))
+    smtp_password_cifrada = db.Column(db.Text)
+    smtp_clave_cambiada_en = db.Column(db.DateTime(timezone=True))
+    remitente_email = db.Column(db.String(255))
+    remitente_nombre = db.Column(db.String(120))
+
+    def __repr__(self):
+        return f'<OrganizationSettings {self.razon_social or "(sin nombre)"}>'
+
+
 # Registro de auditoría append-only: quién cambió qué y cuándo (ISO 9001 7.5.3)
 class AuditLog(db.Model):
     __tablename__ = 'audit_logs'

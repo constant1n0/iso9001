@@ -27,6 +27,7 @@ Installation and server administration are in the
 - [Dashboard](#dashboard)
 - [Users](#users)
 - [Audit log](#audit-log)
+- [Settings](#settings)
 - [People and competence](#people-and-competence)
 - [Nonconformities and corrective actions](#nonconformities-and-corrective-actions)
 - [Document control](#document-control)
@@ -128,7 +129,7 @@ entries your role can read.
 | **8 Operación** (operation) | **Controles operacionales** 8.1, **Clientes** 8.2, **Pedidos y contratos** 8.2, **Diseño y desarrollo** 8.3, **Proveedores** 8.4, **Producción y servicio** 8.5, **Liberación** 8.6 |
 | **9 Evaluación del desempeño** (performance evaluation) | **Indicadores de auditoría** 9.1, **Reclamaciones** 9.1.2, **Satisfacción** 9.1.2, **Metas de satisfacción** 9.1.2, **Análisis de satisfacción** 9.1.2, **Auditorías** 9.2, **Programas de auditoría** 9.2.2, **Revisión por la dirección** 9.3 |
 | **10 Mejora** (improvement) | **Mejoras** 10.1, **No conformidades** 10.2 |
-| **Administración** | **Usuarios** 5.3, **Registro de auditoría** 7.5.3 |
+| **Administración** | **Usuarios** 5.3, **Registro de auditoría** 7.5.3, **Configuración** (administrators only) |
 
 **Guía ISO 9001** (`/guia-iso-9001/`) explains in the application's own words
 chapters 0 to 3 of the standard, which hold no requirements (introduction,
@@ -410,6 +411,27 @@ nobody can change or delete an entry.
   the same filters as the screen, dates in UTC) but never create, change or
   delete them. API token entries are not returned over MCP, not even to the
   Administrator (see the [MCP server guide](mcp.md)).
+
+## Settings
+
+**Administración › Configuración** (`/configuracion/`) stores the details of the
+company that runs this installation. Only the Administrador role sees the link
+and opens the screen; no MCP agent can read or change it. Each installation
+serves one company.
+
+**Datos de la empresa** (company data): legal name (**Razón social**), trade
+name (**Nombre comercial**), tax id (**NIF**), address (**Dirección**,
+**Código postal**, **Localidad**, **Provincia**, **País**), **Teléfono**,
+contact e-mail (**Correo electrónico de contacto**) and **Web**. Every field is
+optional; saving a field blank clears the stored value.
+
+- The **NIF** is stored in upper case without spaces, dots or hyphens
+  ("b-1234 5678" becomes "B12345678"); only letters and digits are accepted.
+- The **Teléfono** accepts digits, spaces and the signs + - ( ) .
+- The **Web** must be an `http` or `https` address; `https://` is added when it
+  is typed without it.
+- Every change is written to the **Audit log** with its old and new value.
+  Saving without changes writes nothing.
 
 ## People and competence
 

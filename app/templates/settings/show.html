@@ -1,0 +1,36 @@
+{#
+# Este archivo es parte de "ISO9001 QMS" (GPL-3.0-or-later).
+#
+# «Administración › Configuración» (company-settings): the company that runs this
+# installation. Each part of the settings is its own form posting to its own route;
+# the CSRF input has no id, so the forms never repeat one.
+#}
+{% extends "base.html" %}
+{% from "_partials/ui.html" import page_header %}
+{% from "_partials/forms.html" import field %}
+{% block title %}Configuración{% endblock %}
+{% block content %}
+{{ page_header('Administración · Datos de esta instalación', 'Configuración') }}
+
+<form method="post" action="{{ url_for('settings.save_company') }}" class="form-card" novalidate>
+    <h2 class="card__title">Datos de la empresa</h2>
+    <p class="muted">La empresa que usa esta instalación. Todos los campos son opcionales.</p>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+        {{ field(company_form.razon_social, autocomplete='organization') }}
+        {{ field(company_form.nombre_comercial) }}
+        {{ field(company_form.nif) }}
+        {{ field(company_form.direccion, autocomplete='street-address') }}
+        {{ field(company_form.codigo_postal, autocomplete='postal-code') }}
+        {{ field(company_form.localidad, autocomplete='address-level2') }}
+        {{ field(company_form.provincia, autocomplete='address-level1') }}
+        {{ field(company_form.pais, autocomplete='country-name') }}
+        {{ field(company_form.telefono, autocomplete='tel') }}
+        {{ field(company_form.email, autocomplete='email') }}
+        {{ field(company_form.web, autocomplete='url') }}
+    </div>
+    <div class="form-actions">
+        <button type="submit" class="btn btn--primary">Guardar datos de la empresa</button>
+    </div>
+</form>
+{% endblock %}

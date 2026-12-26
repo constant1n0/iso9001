@@ -53,6 +53,7 @@ EXPECTED = {
     "USERS": (ADMIN_AUDITOR, ADMIN_ONLY, NOBODY),
     "AUDIT_LOG": (ADMIN_AUDITOR, ADMIN_ONLY, NOBODY),
     "API_TOKENS": (ADMIN_ONLY, ADMIN_ONLY, NOBODY),
+    "SETTINGS": (ADMIN_ONLY, ADMIN_ONLY, NOBODY),  # D1 of company-settings
     "PEOPLE": (ALL_ROLES, ADMIN_AUDITOR, ADMIN_ONLY),
     "COMPETENCE": (ALL_ROLES, ADMIN_AUDITOR, ADMIN_ONLY),
     "CORRECTIVE_ACTIONS": (ALL_ROLES, ALL_ROLES, ADMIN_ONLY),
@@ -226,6 +227,16 @@ class PolicyMatrixTestCase(unittest.TestCase):
             with self.subTest(action=action):
                 self.assertFalse(can(actor, action, Resource.API_TOKENS))
         self.assertTrue(can(make_actor(ADMIN, channel="cli"), Action.CREATE, Resource.API_TOKENS))
+
+    def test_the_mcp_channel_can_never_touch_the_settings(self) -> None:
+        # They hold the outgoing mail password (D1 of company-settings).
+        from app.services.policy import Action, Resource, can
+
+        actor = make_actor(ADMIN, channel="mcp", scopes=frozenset({"read", "write"}))
+        for action in Action:
+            with self.subTest(action=action):
+                self.assertFalse(can(actor, action, Resource.SETTINGS))
+        self.assertTrue(can(make_actor(ADMIN), Action.UPDATE, Resource.SETTINGS))
 
     def test_the_mcp_channel_reads_documents_but_never_writes_them(self) -> None:
         from app.services.policy import Action, Resource, can

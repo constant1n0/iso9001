@@ -33,6 +33,10 @@ The approved role-by-action matrix (decision D1). Roles may read, write
 
 - API tokens: administrators list (read), issue (create) and revoke (update);
   nobody deletes, and the ``mcp`` channel can never touch them.
+- Settings (the company data and the outgoing mail server of the installation,
+  decision D1 of ``company-settings``): administrators read and update; nobody
+  deletes, and the ``mcp`` channel can never touch them (they hold the mail
+  password).
 - People and competence (required per role, demonstrated per person): every
   role reads; administrators and auditors write; administrators delete
   (decision Q1 of ``qms-people``).
@@ -117,6 +121,7 @@ class Resource(StrEnum):
     USERS = "users"
     AUDIT_LOG = "audit_log"
     API_TOKENS = "api_tokens"
+    SETTINGS = "settings"
     PEOPLE = "people"
     COMPETENCE = "competence"
     CORRECTIVE_ACTIONS = "corrective_actions"
@@ -185,6 +190,8 @@ _MATRIX: dict[Resource, Grant] = {
     Resource.AUDIT_LOG: Grant(_ADMIN_AUDITOR, _ADMIN, _NOBODY),
     # Read lists, create issues, update revokes; tokens are never hard-deleted.
     Resource.API_TOKENS: Grant(_ADMIN, _ADMIN, _NOBODY),
+    # One row per installation, saved in «Administración › Configuración».
+    Resource.SETTINGS: Grant(_ADMIN, _ADMIN, _NOBODY),
     Resource.PEOPLE: Grant(_ALL, _ADMIN_AUDITOR, _ADMIN),
     Resource.COMPETENCE: Grant(_ALL, _ADMIN_AUDITOR, _ADMIN),
     Resource.CORRECTIVE_ACTIONS: _OPEN_REGISTER,
@@ -201,9 +208,9 @@ def can(actor: Actor, action: Action, resource: Resource) -> bool:
     action = Action(action)
     resource = Resource(resource)
     if actor.channel == "mcp" and (
-        action is Action.DELETE or resource is Resource.API_TOKENS
+        action is Action.DELETE or resource in (Resource.API_TOKENS, Resource.SETTINGS)
     ):
-        return False  # an agent never deletes and never manages its own credentials
+        return False  # an agent never deletes and never manages credentials
     if actor.channel == "mcp" and resource is Resource.DOCUMENTS and action is not Action.READ:
         return False  # documents are written in the web only
     if actor.scopes is not None:

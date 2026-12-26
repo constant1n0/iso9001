@@ -857,6 +857,22 @@ class PasswordChangeForm(BaseForm):
     )
 
 
+# «Administración › Configuración» (company-settings): the company data of the
+# installation. Every field is optional; the service normalizes and checks them.
+class CompanyForm(BaseForm):
+    razon_social = StringField('Razón social', validators=[Optional(), Length(max=200)])
+    nombre_comercial = StringField('Nombre comercial', validators=[Optional(), Length(max=200)])
+    nif = StringField('NIF', validators=[Optional(), Length(max=30)])
+    direccion = StringField('Dirección', validators=[Optional(), Length(max=300)])
+    codigo_postal = StringField('Código postal', validators=[Optional(), Length(max=10)])
+    localidad = StringField('Localidad', validators=[Optional(), Length(max=120)])
+    provincia = StringField('Provincia', validators=[Optional(), Length(max=120)])
+    pais = StringField('País', validators=[Optional(), Length(max=120)])
+    telefono = StringField('Teléfono', validators=[Optional(), Length(max=40)])
+    email = EmailField('Correo electrónico de contacto', validators=[Optional(), Length(max=255)])
+    web = StringField('Web', validators=[Optional(), Length(max=255)])
+
+
 # People and competence (ISO 9001 clauses 5.3 and 7.2). The routes fill the
 # choices from the services, which have the last word on every value; an
 # empty choice means "none" (``optional_id``). Enum selects use member names.
