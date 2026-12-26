@@ -19,26 +19,35 @@ One page with one form per part of the settings, each posting to its own route.
 Only administrators open it (the ``SETTINGS`` grant). A service
 ``ValidationError`` or ``Conflict`` is rolled back and flashed on the
 re-rendered page, which keeps what was typed.
+
+The logo travels with the company data. A refusal deletes the file just
+stored; after a successful commit the replaced file is deleted. A failed
+commit may have succeeded with its acknowledgement lost, so it keeps the new
+file and logs it for ``flask cleanup-document-files``. The logo itself is
+public (``/configuracion/logo``): the sign-in page shows it.
 """
 
+import logging
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from flask import Blueprint, flash, redirect, render_template, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for
 from flask.typing import ResponseReturnValue
 from flask_login import login_required
 from flask_wtf import FlaskForm
 
 from ..extensions import db
 from ..forms import CompanyForm
-from ..services import organization_settings
+from ..services import document_files, organization_settings
 from ..services.errors import Conflict, ValidationError
 from ..utils.permissions import require_permission
 from ..utils.web_actor import current_actor
 
 bp = Blueprint('settings', __name__, url_prefix='/configuracion')
+logger = logging.getLogger(__name__)
 
 COMPANY_SAVED = 'Datos de la empresa guardados.'
+LOGO_MAX_AGE = 24 * 3600  # seconds a browser keeps the logo of the current version
 
 
 def _form_data(form: FlaskForm, names: Iterable[str]) -> dict[str, Any]:
@@ -76,9 +85,65 @@ def show() -> ResponseReturnValue:
 def save_company() -> ResponseReturnValue:
     actor = current_actor()
     form = CompanyForm()
-    if form.validate_on_submit() and _saved(lambda: organization_settings.update_company(
-        db.session, actor, _form_data(form, sorted(organization_settings.COMPANY_FIELDS))
-    )):
-        flash(COMPANY_SAVED, 'success')
-        return redirect(url_for('settings.show'))
-    return _page(form)
+    if not form.validate_on_submit():
+        return _page(form)
+    base = current_app.config['DOCUMENT_STORAGE_DIR']
+    previous = organization_settings.identity(db.session).logo
+    stored = None
+    try:
+        upload = form.logo.data
+        if upload and upload.filename:
+            stored = organization_settings.store_logo(
+                base, upload.stream, upload.filename,
+                max_bytes=current_app.config['DOCUMENT_MAX_BYTES'])
+        logo = stored if stored is not None else (
+            None if form.quitar_logo.data else organization_settings.KEEP_LOGO)
+        organization_settings.update_company(
+            db.session, actor, _form_data(form, sorted(organization_settings.COMPANY_FIELDS)),
+            logo=logo)
+    except (ValidationError, Conflict) as error:
+        db.session.rollback()
+        _discard(base, stored)
+        flash(error.message, 'danger')
+        return _page(form)
+    except BaseException:
+        db.session.rollback()
+        _discard(base, stored)
+        raise
+    try:
+        db.session.commit()
+    except BaseException:
+        db.session.rollback()
+        if stored is not None:
+            logger.warning('Logo file %s kept after a failed commit; '
+                           'flask cleanup-document-files deletes it if unreferenced',
+                           stored.stored_name)
+        raise
+    if previous and previous != organization_settings.identity(db.session).logo:
+        _discard(base, previous)
+    flash(COMPANY_SAVED, 'success')
+    return redirect(url_for('settings.show'))
+
+
+def _discard(base: str, stored: 'document_files.StoredFile | str | None') -> None:
+    """Delete a logo file that no saved setting references."""
+    if stored is None:
+        return
+    name = stored if isinstance(stored, str) else stored.stored_name
+    document_files.remove(organization_settings.logo_directory(base), name)
+
+
+@bp.route('/logo', methods=['GET'])
+def logo() -> ResponseReturnValue:
+    """The company logo, for anyone: the sign-in page shows it."""
+    identity = organization_settings.identity(db.session)
+    if not identity.logo:
+        abort(404)
+    directory = organization_settings.logo_directory(current_app.config['DOCUMENT_STORAGE_DIR'])
+    try:
+        handle = document_files.open_stored(directory, identity.logo)
+    except (OSError, ValueError):
+        abort(404)
+    current = request.args.get('v') == identity.logo
+    return send_file(handle, mimetype=identity.logo_type, etag=identity.logo,
+                     max_age=LOGO_MAX_AGE if current else 0)

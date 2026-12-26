@@ -16,8 +16,21 @@ from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import generate_password_hash
 
 from .extensions import db
-from .models import CompetenceCertificate, DocumentRevision, EquipmentCheckCertificate, RoleEnum, User
-from .services import api_tokens, competence, document_files, equipment_certificates
+from .models import (
+    CompetenceCertificate,
+    DocumentRevision,
+    EquipmentCheckCertificate,
+    OrganizationSettings,
+    RoleEnum,
+    User,
+)
+from .services import (
+    api_tokens,
+    competence,
+    document_files,
+    equipment_certificates,
+    organization_settings,
+)
 from .services.actor import Actor
 from .services.errors import Conflict, DomainError, NotFound
 from .utils import security_logger
@@ -248,7 +261,8 @@ def cleanup_document_files(dry_run: bool) -> None:
 
     Equipment-check certificates, in the ``equipment-certificates`` subdirectory, and
     competence certificates, in ``competence-certificates``, are cleaned the same way
-    against the certificates that reference them. The database is only read, and every
+    against the certificates that reference them, and the company logo, in
+    ``organization-logo``, against the saved settings. The database is only read, and every
     reference is read before anything is deleted. Files changed within the last hour are
     kept, and entries that are not stored files (such as uploads in progress) are never
     touched.
@@ -257,15 +271,17 @@ def cleanup_document_files(dry_run: bool) -> None:
     if not os.path.isdir(base):
         raise click.ClickException(f"Document storage directory not found: {base}")
     # Never follow a symlink in place of a certificate directory: it could point anywhere.
-    subdirectories = []  # (path, prefix, noun, model) of each certificate directory present
-    for name, prefix, noun, model in (
+    subdirectories = []  # (path, prefix, noun, column) of each file directory present
+    for name, prefix, noun, column in (
             (equipment_certificates.SUBDIRECTORY, "Equipment certificates: ",
-             "certificate file", EquipmentCheckCertificate),
+             "certificate file", EquipmentCheckCertificate.attachment_path),
             (competence.CERTIFICATE_SUBDIRECTORY, "Competence certificates: ",
-             "competence certificate file", CompetenceCertificate)):
+             "competence certificate file", CompetenceCertificate.attachment_path),
+            (organization_settings.LOGO_SUBDIRECTORY, "Organization logo: ",
+             "logo file", OrganizationSettings.logo_archivo)):
         path = os.path.join(base, name)
         if os.path.isdir(path) and not os.path.islink(path):
-            subdirectories.append((path, prefix, noun, model))
+            subdirectories.append((path, prefix, noun, column))
     # List before reading the references, so a file stored meanwhile is never an orphan.
     listing = document_files.stored_names(base)
     listings = [document_files.stored_names(path) for path, *_ in subdirectories]
@@ -273,8 +289,8 @@ def cleanup_document_files(dry_run: bool) -> None:
         referenced = set(db.session.scalars(
             select(DocumentRevision.attachment_path)
             .where(DocumentRevision.attachment_path.is_not(None))))
-        references = [set(db.session.scalars(select(model.attachment_path)))
-                      for *_, model in subdirectories]
+        references = [set(db.session.scalars(select(column).where(column.is_not(None))))
+                      for *_, column in subdirectories]
     except SQLAlchemyError as error:
         db.session.rollback()
         raise click.ClickException("The referenced files could not be read.") from error

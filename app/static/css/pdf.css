@@ -15,11 +15,7 @@
 @page {
   size: A4;
   margin: 18mm 16mm 20mm;
-  @bottom-left {
-    content: "ISO 9001 · Sistema de gestión de calidad";
-    font: 400 7.5pt "IBM Plex Mono";
-    color: #6b675f;
-  }
+  @bottom-left { content: element(doc-footer); }
   @bottom-right {
     content: "Página " counter(page) " de " counter(pages);
     font: 400 7.5pt "IBM Plex Mono";
@@ -28,6 +24,9 @@
 }
 
 html { color: #111; font: 400 10pt/1.5 "IBM Plex Sans", sans-serif; }
+
+/* The footer text, carried to the bottom-left margin of every page (company-settings S4). */
+.doc-footer { position: running(doc-footer); font: 400 7.5pt "IBM Plex Mono"; color: #6b675f; }
 body { margin: 0; }
 
 .doc-header { background: #0a0a0a; color: #ede8dc; padding: 5mm 6mm; }
@@ -36,6 +35,11 @@ body { margin: 0; }
 .doc-mark {
   flex: none; width: 11mm; height: 11mm; margin-right: 4mm; background: #fff000; color: #0a0a0a;
   font: 700 20pt/11mm "Barlow Condensed"; text-align: center;
+}
+/* The company logo sits on a bone tile, so dark logos stay visible on the black header. */
+.doc-logo {
+  flex: none; height: 11mm; max-width: 32mm; margin-right: 4mm; padding: 1mm;
+  background: #ede8dc; object-fit: contain;
 }
 .doc-brand { font: 700 13pt/1 "Barlow Condensed"; letter-spacing: 0.04em; }
 .doc-brand small { display: block; margin-top: 1mm; color: #b9b3a6; font: 400 7pt/1 "IBM Plex Mono"; letter-spacing: 0.12em; text-transform: uppercase; }

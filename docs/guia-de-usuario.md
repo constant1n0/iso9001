@@ -1071,6 +1071,17 @@ opcionales; dejar un campo en blanco y guardar borra el valor guardado.
   el nuevo; esas entradas solo las ve el Administrador, ni los auditores ni
   los agentes MCP. Guardar sin cambiar nada no escribe nada.
 
+**Logotipo**: un PNG o JPEG de hasta 2 MB, que se sube con el resto de datos
+y se guarda con **Guardar datos de la empresa**. La pantalla muestra el actual;
+subir otro lo sustituye y **Quitar el logotipo** lo elimina.
+
+**Dónde se ven**: el **Nombre comercial** (o, si falta, la **Razón social**)
+y el logotipo sustituyen a «ISO 9001» y a la marca «Q» en la barra lateral, en
+la pantalla de acceso y en la cabecera de los informes en PDF; el pie de cada
+página de los PDF muestra la **Razón social** (o, si falta, el nombre
+comercial). Sin datos guardados, todo se ve como siempre. El logotipo es
+público, porque la pantalla de acceso lo muestra antes de iniciar sesión.
+
 ## Personas y competencia
 
 Estos módulos registran quién trabaja bajo el SGC, qué roles desempeña, la

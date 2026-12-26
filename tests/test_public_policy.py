@@ -196,8 +196,10 @@ class PublicPolicyTestCase(ScreensBase):
         self.assertEqual(404, self.client.get(self.detail(doc_id)).status_code)
 
     def test_endpoint_inventory_keeps_every_other_endpoint_authenticated(self):
+        # The company logo is public: the sign-in page shows it (company-settings S4).
         known_public = {'static', 'auth.login', 'auth.reset_password_request',
-                        'auth.reset_password', 'public_policy.index', 'public_policy.attachment'}
+                        'auth.reset_password', 'public_policy.index', 'public_policy.attachment',
+                        'settings.logo'}
         anonymous = self.app.test_client()
         for rule in self.app.url_map.iter_rules():
             if rule.endpoint in known_public:

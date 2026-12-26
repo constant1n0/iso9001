@@ -69,6 +69,7 @@ from .routes import (
     infrastructure_routes, process_environment_routes, operational_control_routes,
 )
 from .utils.error_handlers import register_error_handlers
+from .utils import organization as organization_identity
 from .utils.permissions import can
 from .utils.security_logger import init_security_logging
 from .utils.trusted_proxies import TrustedProxyMiddleware, parse_trusted_proxies
@@ -214,6 +215,8 @@ def create_app(test_config: Mapping[str, object] | None = None) -> Flask:
 
     # ``can(action, resource)`` in templates follows the same policy as the services.
     app.add_template_global(can)
+    # The company's name and logo for the brand, the sign-in pages and the PDFs.
+    organization_identity.register(app)
 
     @app.context_processor
     def inject_current_year():

@@ -12,9 +12,12 @@
 {% block content %}
 {{ page_header('Administración · Datos de esta instalación', 'Configuración') }}
 
-<form method="post" action="{{ url_for('settings.save_company') }}" class="form-card" novalidate>
+<form method="post" action="{{ url_for('settings.save_company') }}" class="form-card"
+      enctype="multipart/form-data" novalidate>
     <h2 class="card__title">Datos de la empresa</h2>
-    <p class="muted">La empresa que usa esta instalación. Todos los campos son opcionales.</p>
+    <p class="muted">La empresa que usa esta instalación. Todos los campos son opcionales. El
+        nombre comercial (o, si falta, la razón social) y el logotipo sustituyen a «ISO 9001» en
+        la barra lateral, en la pantalla de acceso y en los informes en PDF.</p>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="form-grid">
         {{ field(company_form.razon_social, autocomplete='organization') }}
@@ -28,6 +31,16 @@
         {{ field(company_form.telefono, autocomplete='tel') }}
         {{ field(company_form.email, autocomplete='email') }}
         {{ field(company_form.web, autocomplete='url') }}
+    </div>
+    <div class="settings-logo">
+        {% if organization_logo_url %}
+        <img class="settings-logo__preview" src="{{ organization_logo_url }}" alt="Logotipo actual">
+        {% endif %}
+        {{ field(company_form.logo) }}
+        {% if organization_logo_url %}
+        <div class="field field--check"><label for="quitar_logo">{{ company_form.quitar_logo() }}
+            {{ company_form.quitar_logo.label.text }}</label></div>
+        {% endif %}
     </div>
     <div class="form-actions">
         <button type="submit" class="btn btn--primary">Guardar datos de la empresa</button>
