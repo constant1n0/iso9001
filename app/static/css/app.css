@@ -466,6 +466,8 @@ td.date--overdue, .date--overdue { color: var(--danger); }
 
 /* «Configuración»: the current logo next to its upload field, on a bone tile. */
 .settings-logo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-4); margin-top: var(--space-4); }
+.settings-status { margin: 0 0 var(--space-4); }
+.settings-warning { margin: var(--space-3) 0; color: var(--danger); }
 .settings-logo__preview {
   height: 64px; width: auto; max-width: 200px; padding: 6px;
   border-radius: var(--radius-sm); background: var(--bone); object-fit: contain;

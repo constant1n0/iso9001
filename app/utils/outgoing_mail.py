@@ -1,0 +1,118 @@
+# Este archivo es parte de "ISO9001 QMS".
+#
+# "ISO9001 QMS" es software libre: puede redistribuirlo y/o modificarlo
+# bajo los términos de la Licencia Pública General GNU publicada por la
+# Free Software Foundation, ya sea la versión 3 de la Licencia o (a su
+# elección) cualquier versión posterior.
+#
+# "ISO9001 QMS" se distribuye con la esperanza de que sea útil,
+# pero SIN NINGUNA GARANTÍA; incluso sin la garantía implícita de
+# COMERCIABILIDAD o IDONEIDAD PARA UN PROPÓSITO PARTICULAR. Consulte la
+# Licencia Pública General GNU para obtener más detalles.
+#
+# Debería haber recibido una copia de la Licencia Pública General GNU
+# junto con este programa. En caso contrario, consulte <https://www.gnu.org/licenses/>.
+
+"""Where outgoing mail goes and who sends it (S3 and S4 of ``company-settings``).
+
+Flask-Mail reads ``app.config`` once, at start-up. ``extensions.SettingsMail``
+asks this module for a connection on every send instead: the server saved in
+«Administración › Configuración» when there is one, else the installation's
+settings (code and environment). Testing and suppression keep coming from the
+application, so tests never reach a real server.
+
+Every connection has a timeout and verifies the server's certificate. The
+sender is the saved one, else ``MAIL_DEFAULT_SENDER``; its display name is the
+saved sender name, else the company name.
+"""
+
+from __future__ import annotations
+
+import smtplib
+import ssl
+from dataclasses import dataclass
+
+from flask import current_app
+from flask_mail import Connection
+
+from ..extensions import db
+from ..services import organization_settings
+
+SMTP_TIMEOUT_SECONDS = 30
+
+
+@dataclass(frozen=True)
+class MailState:
+    """The settings a Flask-Mail ``Connection`` reads."""
+
+    server: str
+    port: int | None
+    use_tls: bool
+    use_ssl: bool
+    username: str | None
+    password: str | None
+    default_sender: str | tuple[str, str] | None
+    debug: int
+    max_emails: int | None
+    suppress: bool
+    ascii_attachments: bool
+
+
+class TimedConnection(Connection):
+    """A Flask-Mail connection that never waits forever and checks certificates."""
+
+    def configure_host(self) -> smtplib.SMTP:
+        context = ssl.create_default_context()
+        if self.mail.use_ssl:
+            host = smtplib.SMTP_SSL(self.mail.server, self.mail.port,
+                                    timeout=SMTP_TIMEOUT_SECONDS, context=context)
+        else:
+            host = smtplib.SMTP(self.mail.server, self.mail.port, timeout=SMTP_TIMEOUT_SECONDS)
+        host.set_debuglevel(int(self.mail.debug))
+        if self.mail.use_tls:
+            host.starttls(context=context)
+        if self.mail.username and self.mail.password:
+            host.login(self.mail.username, self.mail.password)
+        return host
+
+
+def _saved() -> organization_settings.MailSettings | None:
+    with db.session.no_autoflush:
+        return organization_settings.mail_settings(
+            db.session, secret_key=current_app.config.get("SECRET_KEY"))
+
+
+def default_sender() -> str | tuple[str, str] | None:
+    """The sender of every message: an address, or ``(name, address)``."""
+    saved = _saved()
+    name = organization_settings.identity(db.session).name
+    if saved is not None:
+        address, name = saved.sender_email, saved.sender_name or name
+    else:
+        address = current_app.config.get("MAIL_DEFAULT_SENDER")
+    if not address or not isinstance(address, str):
+        return address
+    return (name, address) if name and "<" not in address else address
+
+
+def effective_state() -> MailState:
+    """The saved server, else the installation's, with the application's switches."""
+    base = current_app.extensions["mail"]
+    saved = _saved()
+    if saved is None:
+        server, port, use_tls, use_ssl = base.server, base.port, base.use_tls, base.use_ssl
+        username, password = base.username, base.password
+    else:
+        server, port, use_tls, use_ssl = saved.server, saved.port, saved.use_tls, saved.use_ssl
+        username, password = saved.username, saved.password
+    return MailState(
+        server=server, port=port, use_tls=use_tls, use_ssl=use_ssl,
+        username=username, password=password, default_sender=default_sender(),
+        debug=base.debug, max_emails=base.max_emails, suppress=base.suppress,
+        ascii_attachments=base.ascii_attachments,
+    )
+
+
+def connection() -> TimedConnection:
+    """A connection to the effective server, for ``SettingsMail.connect``."""
+    return TimedConnection(effective_state())

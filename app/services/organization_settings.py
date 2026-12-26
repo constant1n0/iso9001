@@ -27,21 +27,33 @@ storage directory (``LOGO_SUBDIRECTORY``); the adapter stores the file, saves
 it with the company data and deletes the replaced file after the commit.
 ``identity`` reads what every page, PDF and e-mail may show (the names and the
 logo) and needs no actor: it is public, the sign-in page shows it.
+
+The outgoing mail server is optional: with no server saved, mail keeps the
+settings of the code and the environment (``mail_settings`` returns ``None``).
+The password is write-only: it is stored encrypted with Fernet under a key
+derived from ``SECRET_KEY`` (HKDF-SHA256), a blank value keeps the saved one,
+and a changed ``SECRET_KEY`` leaves it unreadable until it is typed again.
 """
 
 from __future__ import annotations
 
+import base64
+import ipaddress
 import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, BinaryIO
 from urllib.parse import urlsplit
 
+from cryptography.fernet import Fernet, InvalidToken
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..models import OrganizationSettings
+from ..models import OrganizationSettings, SeguridadCorreo
 from . import audit, document_files, fields, policy
 from .actor import Actor
 from .attribution import stamp_created, stamp_updated
@@ -84,6 +96,38 @@ LOGO_ACCEPT = ",".join(f".{extension}" for extension in LOGO_TYPES)
 LOGO_UNSUPPORTED = "Solo se admiten logotipos en PNG o JPEG."
 LOGO_UNRECOGNIZED = "El contenido del fichero no es una imagen PNG o JPEG válida."
 KEEP_LOGO = object()  # ``update_company(logo=...)`` default: leave the logo as it is
+
+SERVER_INVALID = "El servidor de correo debe ser un nombre como smtp.ejemplo.es o una dirección IP."
+SERVER_INCOMPLETE = ("Para usar un servidor de correo propio indica también el puerto, la "
+                     "seguridad y el correo del remitente.")
+KEY_MISSING = "No se puede guardar la contraseña: falta SECRET_KEY en la configuración."
+USING_INSTALLATION = ("Ahora el correo sale con la configuración del servidor de la aplicación "
+                      "(fichero .env).")
+PASSWORD_SAVED = "Hay una contraseña guardada. Déjala en blanco para conservarla."
+PASSWORD_UNREADABLE = ("La contraseña guardada no se puede leer porque ha cambiado SECRET_KEY. "
+                       "Vuelve a escribirla y guarda.")
+TEST_REFUSED_LOGIN = "El servidor de correo ha rechazado el usuario o la contraseña."
+TEST_NO_CONNECTION = "No se ha podido conectar con el servidor de correo. Revisa el servidor, el puerto y la seguridad."
+TEST_FAILED = "No se ha podido enviar el correo de prueba. Revisa la configuración e inténtalo de nuevo."
+MAIL_FIELDS = frozenset({"smtp_servidor", "smtp_puerto", "smtp_seguridad", "smtp_usuario",
+                         "smtp_password", "quitar_password", "remitente_email",
+                         "remitente_nombre"})
+_KEY_INFO = b"iso9001 company-settings smtp password v1"
+
+
+@dataclass(frozen=True)
+class MailSettings:
+    """The outgoing mail server saved on the screen."""
+
+    server: str
+    port: int
+    use_tls: bool  # STARTTLS
+    use_ssl: bool  # TLS from the first byte
+    username: str | None
+    password: str | None
+    password_unreadable: bool  # a password is saved but ``SECRET_KEY`` cannot open it
+    sender_email: str
+    sender_name: str | None
 
 
 @dataclass(frozen=True)
@@ -244,4 +288,98 @@ def _web(data: Mapping[str, Any]) -> str | None:
             or parts.username is not None or any(char.isspace() for char in value)
             or not _HOST.fullmatch(host)):
         raise ValidationError(WEB_INVALID)
+    return value
+
+
+def update_mail(
+    session: Session, actor: Actor, data: Mapping[str, Any], *, secret_key: str | None,
+) -> OrganizationSettings | None:
+    """Save the outgoing mail server given in ``data`` (the keys of ``MAIL_FIELDS``).
+
+    ``smtp_password`` is set only when it is not blank; ``quitar_password``
+    removes the saved one. A server needs its port, security and sender.
+    """
+    policy.require(actor, Action.UPDATE, Resource.SETTINGS)
+    fields.reject_unknown(data, MAIL_FIELDS)
+    values: dict[str, Any] = {}
+    if "smtp_servidor" in data:
+        values["smtp_servidor"] = _server(data)
+    if "smtp_puerto" in data:
+        values["smtp_puerto"] = fields.integer(data, "smtp_puerto", minimum=1, maximum=65535)
+    if "smtp_seguridad" in data:
+        values["smtp_seguridad"] = (None if data["smtp_seguridad"] in (None, "")
+                                    else fields.enum_member(data, "smtp_seguridad", SeguridadCorreo))
+    if "smtp_usuario" in data:
+        values["smtp_usuario"] = fields.text(data, "smtp_usuario", max_length=255)
+    if "remitente_email" in data:
+        values["remitente_email"] = _optional_email(data, "remitente_email")
+    if "remitente_nombre" in data:
+        values["remitente_nombre"] = fields.text(data, "remitente_nombre", max_length=120)
+    row = session.get(OrganizationSettings, SETTINGS_ID)
+    password = data.get("smtp_password")
+    if isinstance(password, str) and password:
+        if not secret_key:
+            raise ValidationError(KEY_MISSING)
+        values["smtp_password_cifrada"] = _cipher(secret_key).encrypt(
+            password.encode("utf-8")).decode("ascii")
+        values["smtp_clave_cambiada_en"] = datetime.now(timezone.utc)
+    elif data.get("quitar_password") is True and row is not None and row.smtp_password_cifrada:
+        values["smtp_password_cifrada"] = None
+        values["smtp_clave_cambiada_en"] = datetime.now(timezone.utc)
+    needed = {key: values.get(key, getattr(row, key, None))
+              for key in ("smtp_servidor", "smtp_puerto", "smtp_seguridad", "remitente_email")}
+    if needed["smtp_servidor"] and not all(needed.values()):
+        raise ValidationError(SERVER_INCOMPLETE)
+    return _save(session, actor, values)
+
+
+def mail_settings(session: Session, *, secret_key: str | None) -> MailSettings | None:
+    """The saved outgoing mail server, or ``None`` to keep the installation's settings."""
+    row = session.get(OrganizationSettings, SETTINGS_ID)
+    if row is None or not row.smtp_servidor:
+        return None
+    password, unreadable = None, False
+    if row.smtp_password_cifrada:
+        try:
+            password = _cipher(secret_key or "").decrypt(
+                row.smtp_password_cifrada.encode("ascii")).decode("utf-8")
+        except (InvalidToken, ValueError):
+            unreadable = True
+    security = row.smtp_seguridad or SeguridadCorreo.starttls
+    return MailSettings(
+        server=row.smtp_servidor,
+        port=row.smtp_puerto,
+        use_tls=security is SeguridadCorreo.starttls,
+        use_ssl=security is SeguridadCorreo.ssl,
+        username=row.smtp_usuario,
+        password=password,
+        password_unreadable=unreadable,
+        sender_email=row.remitente_email,
+        sender_name=row.remitente_nombre,
+    )
+
+
+def _cipher(secret_key: str) -> Fernet:
+    """Fernet keyed by HKDF-SHA256 of ``SECRET_KEY``, so the key itself is never stored."""
+    key = HKDF(algorithm=hashes.SHA256(), length=32, salt=None,
+               info=_KEY_INFO).derive(secret_key.encode("utf-8"))
+    return Fernet(base64.urlsafe_b64encode(key))
+
+
+def _server(data: Mapping[str, Any]) -> str | None:
+    """A host name (also internationalized) or an IP address, as typed."""
+    value = fields.text(data, "smtp_servidor", max_length=253)
+    if value is None:
+        return None
+    try:
+        ipaddress.ip_address(value)
+        return value
+    except ValueError:
+        pass
+    try:
+        ascii_host = value.lower().encode("idna").decode("ascii")
+    except UnicodeError as exc:
+        raise ValidationError(SERVER_INVALID) from exc
+    if not _HOST.fullmatch(ascii_host):
+        raise ValidationError(SERVER_INVALID)
     return value

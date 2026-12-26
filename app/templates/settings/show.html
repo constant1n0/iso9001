@@ -46,4 +46,47 @@
         <button type="submit" class="btn btn--primary">Guardar datos de la empresa</button>
     </div>
 </form>
+
+<form method="post" action="{{ url_for('settings.save_mail') }}" class="form-card" novalidate>
+    <h2 class="card__title">Servidor de correo</h2>
+    <p class="muted">El servidor por el que salen los avisos, los informes y los enlaces para
+        restablecer la contraseña. Si se deja el servidor en blanco, se usa la configuración del
+        servidor de la aplicación.</p>
+    <p class="settings-status">
+        {% if saved_mail %}Ahora el correo sale por <strong>{{ saved_mail.server }}:{{ saved_mail.port }}</strong>.
+        {% else %}{{ USING_INSTALLATION }}{% endif %}
+    </p>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+        {{ field(mail_form.smtp_servidor, autocomplete='off', placeholder='smtp.ejemplo.es') }}
+        {{ field(mail_form.smtp_puerto, inputmode='numeric') }}
+        {{ field(mail_form.smtp_seguridad) }}
+        {{ field(mail_form.smtp_usuario, autocomplete='off') }}
+        {{ field(mail_form.smtp_password, autocomplete='new-password') }}
+        {{ field(mail_form.remitente_email, autocomplete='off') }}
+        {{ field(mail_form.remitente_nombre, placeholder=organization.name or '') }}
+    </div>
+    {% if saved_mail and saved_mail.password_unreadable %}
+    <p class="settings-warning" role="alert">{{ PASSWORD_UNREADABLE }}</p>
+    {% elif password_saved %}
+    <p class="muted">{{ PASSWORD_SAVED }}</p>
+    {% endif %}
+    {% if password_saved %}
+    <div class="field field--check"><label for="quitar_password">{{ mail_form.quitar_password() }}
+        {{ mail_form.quitar_password.label.text }}</label></div>
+    {% endif %}
+    <div class="form-actions">
+        <button type="submit" class="btn btn--primary">Guardar servidor de correo</button>
+    </div>
+</form>
+
+<form method="post" action="{{ url_for('settings.send_test_message') }}" class="form-card">
+    <h2 class="card__title">Probar el envío</h2>
+    <p class="muted">Envía un correo de prueba a tu dirección ({{ current_user.email or 'sin correo' }})
+        con la configuración guardada.</p>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-actions">
+        <button type="submit" class="btn">Enviar correo de prueba</button>
+    </div>
+</form>
 {% endblock %}

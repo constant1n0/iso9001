@@ -22,12 +22,27 @@ from flask_mail import Mail
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 
+
+
+class SettingsMail(Mail):
+    """Flask-Mail whose connection follows «Administración › Configuración».
+
+    The server saved there, else the installation's settings, is read on every
+    send (``utils.outgoing_mail``), so a change needs no restart.
+    """
+
+    def connect(self):
+        from .utils.outgoing_mail import connection  # imports the models, which need ``db``
+
+        return connection()
+
+
 db = SQLAlchemy()
 ma = Marshmallow()
 migrate = Migrate()
 csrf = CSRFProtect()
 login_manager = LoginManager()
-mail = Mail()
+mail = SettingsMail()
 # No default limit: only the routes that need one declare it (login, password
 # reset requests, administrator reset links and credential changes).
 limiter = Limiter(key_func=get_remote_address)

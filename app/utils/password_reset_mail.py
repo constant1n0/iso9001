@@ -32,6 +32,7 @@ from flask import current_app
 from flask_mail import Message
 
 from ..extensions import mail
+from .outgoing_mail import default_sender
 
 if TYPE_CHECKING:
     from ..models import User
@@ -152,7 +153,7 @@ def send_admin_reset_email(user: User) -> None:
 def _send(user: User, intro: str, closing: str) -> None:
     """Mail ``user`` a fresh one-hour reset link between ``intro`` and ``closing``."""
     reset_url = build_password_reset_url(user.get_reset_token())
-    msg = Message(SUBJECT, recipients=[user.email])
+    msg = Message(SUBJECT, sender=default_sender(), recipients=[user.email])
     msg.body = (
         f'{intro}\n\n{reset_url}\n\nEste enlace expirará en 1 hora.\n\n{closing}\n'
     )
