@@ -12,6 +12,7 @@
 {% block content %}
 {{ page_header('Administración · Datos de esta instalación', 'Configuración') }}
 
+<div class="settings-stack">
 <form method="post" action="{{ url_for('settings.save_company') }}" class="form-card"
       enctype="multipart/form-data" novalidate>
     <h2 class="card__title">Datos de la empresa</h2>
@@ -89,4 +90,5 @@
         <button type="submit" class="btn">Enviar correo de prueba</button>
     </div>
 </form>
+</div>
 {% endblock %}
