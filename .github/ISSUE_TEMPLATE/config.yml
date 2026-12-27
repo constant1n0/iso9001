@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Vulnerabilidad de seguridad
+    url: https://github.com/constant1n0/iso9001/security/policy
+    about: No abra una incidencia pública. Siga la política de seguridad.
+  - name: Guía de usuario
+    url: https://github.com/constant1n0/iso9001/blob/main/docs/guia-de-usuario.md
+    about: Cómo se usa cada módulo, los permisos de cada rol y las reglas de cada registro.
