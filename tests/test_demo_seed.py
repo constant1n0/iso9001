@@ -263,3 +263,69 @@ class ScreensTestCase(SeedBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TimelineTestCase(SeedBase):
+    def test_a_lot_is_ordered_and_produced_before_its_nonconformity(self) -> None:
+        self.assertEqual(0, self.seed(PASSWORD).exit_code)
+        with self.app.app_context():
+            cited = db.session.query(m.NoConformidad).filter(
+                m.NoConformidad.lote.isnot(None)).all()
+            self.assertTrue(cited)
+            for nonconformity in cited:
+                work = db.session.query(m.ProductionOrder).filter_by(
+                    lot=nonconformity.lote).one()
+                order = db.session.get(m.CustomerOrder, work.customer_order_id)
+                self.assertLessEqual(order.received_date, work.planned_start)
+                self.assertLessEqual(work.planned_end, nonconformity.fecha_detectada)
+
+
+class IndependentProbesTestCase(SeedBase):
+    """Probes of the independent verification, kept as regression tests."""
+
+    def snapshot(self) -> dict[str, list[str]]:
+        with self.app.app_context():
+            return {table.name: sorted(map(repr, db.session.execute(table.select())))
+                    for table in db.metadata.sorted_tables}
+
+    def test_an_account_of_any_role_even_deactivated_blocks_the_seed(self) -> None:
+        for role in m.RoleEnum:
+            for active in (True, False):
+                with self.subTest(role=role.name, active=active):
+                    with self.app.app_context():
+                        db.drop_all()
+                        db.create_all()
+                        db.session.add(m.User(
+                            username="ana", password="x", role=role, active=active))
+                        db.session.commit()
+                    before = self.snapshot()
+                    self.assertNotEqual(0, self.seed().exit_code)
+                    self.assertEqual(before, self.snapshot())
+                    self.assertEqual([], self.stored_files())
+
+    def test_every_account_signs_in_through_the_login_route(self) -> None:
+        password = "p@ss $(id) `x` &?#%;| !*"
+        self.assertEqual(0, self.seed(password).exit_code)
+        for username in USERS:
+            client = self.app.test_client()
+            posted = client.post(
+                "/login", data={"username": username, "password": password})
+            self.assertEqual(302, posted.status_code, username)
+            self.assertEqual(200, client.get("/dashboard/").status_code, username)
+
+    def test_a_failing_commit_leaves_no_row_and_no_file(self) -> None:
+        with patch("sqlalchemy.orm.scoping.scoped_session.commit",
+                   side_effect=RuntimeError("secretvalue")):
+            result = self.seed()
+        self.assertNotEqual(0, result.exit_code)
+        self.assertNotIn("secretvalue", result.output)
+        self.assertEqual(
+            {}, {name: rows for name, rows in self.snapshot().items() if rows})
+        self.assertEqual([], self.stored_files())
+
+    def test_the_audit_log_names_only_the_three_demo_users(self) -> None:
+        self.assertEqual(0, self.seed().exit_code)
+        with self.app.app_context():
+            found = {(row.actor_label, row.channel)
+                     for row in db.session.query(m.AuditLog)}
+        self.assertEqual({(name, "web") for name in USERS}, found)

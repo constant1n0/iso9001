@@ -24,7 +24,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from flask import current_app
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 from sqlalchemy.orm import Session
 from werkzeug.security import generate_password_hash
 
@@ -103,15 +103,13 @@ def load(session: Session, password: str) -> None:
 
 
 def _logo() -> io.BytesIO:
-    """Draw the company logo: a gear and the trade name."""
-    navy, grey = (22, 64, 140, 255), (110, 122, 142, 255)
-    image = Image.new("RGBA", (420, 120), (255, 255, 255, 0))
+    """Draw the company logo: a square gear mark, so it fills the round sidebar badge."""
+    navy, white = (22, 64, 140, 255), (255, 255, 255, 255)
+    image = Image.new("RGBA", (240, 240), (255, 255, 255, 0))
     draw = ImageDraw.Draw(image)
-    draw.regular_polygon((60, 60, 52), 8, fill=navy)
-    draw.ellipse((38, 38, 82, 82), fill=(255, 255, 255, 255))
-    draw.ellipse((50, 50, 70, 70), fill=navy)
-    draw.text((132, 24), "TALLERES", fill=navy, font=ImageFont.load_default(size=40))
-    draw.text((132, 70), "EJEMPLO", fill=grey, font=ImageFont.load_default(size=34))
+    draw.regular_polygon((120, 120, 114), 8, fill=navy)
+    draw.ellipse((70, 70, 170, 170), fill=white)
+    draw.ellipse((98, 98, 142, 142), fill=navy)
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     buffer.seek(0)
@@ -409,7 +407,7 @@ class _Seeder:
         order = customer_orders.orders.create(self.session, self.admin, {
             "code": "PED-001", "customer_id": self.customers["bombas"],
             "kind": "order", "customer_reference": "Pedido del cliente 118",
-            "received_date": self.ago(55),
+            "received_date": self.ago(95),
             "requirements": "200 bridas según plano, desbarbadas y con certificado "
                             "de material.",
             "delivery_requirements": "Entrega en cajas con separadores."},
@@ -418,7 +416,7 @@ class _Seeder:
         customer_orders.review(self.session, self.admin, revision.id, {
             **{f"check_{letter}": "conforming" for letter in "abcde"},
             "differences_resolved": True, "undocumented": False,
-            "result": "accepted"}, today=self.ago(52))
+            "result": "accepted"}, today=self.ago(92))
         design.projects.create(self.session, self.admin, {
             "title": "Utillaje de amarre para bridas",
             "description": "Sujeción de cuatro bridas por ciclo en el centro de "
@@ -436,8 +434,8 @@ class _Seeder:
             "process_id": self.processes["mecanizado"],
             "customer_id": self.customers["bombas"],
             "customer_order_id": order_id, "owner_id": self.people["diego"],
-            "lot": "L-001", "planned_start": self.ago(45),
-            "planned_end": self.ago(20)})
+            "lot": "L-001", "planned_start": self.ago(85),
+            "planned_end": self.ago(66)})
         for state in ("in_progress", "finished"):
             production.transition(self.session, self.admin, work.id, state)
         release = product_release.releases.create(
@@ -446,9 +444,9 @@ class _Seeder:
             "release_id": release.id, "person_id": self.people["elena"],
             "criterion": "Cotas y acabado según plano",
             "evidence": "Informe dimensional por muestreo, sin desviaciones.",
-            "result": "conforming", "date": self.ago(20)}, today=self.today)
+            "result": "conforming", "date": self.ago(66)}, today=self.today)
         product_release.authorize(
-            self.session, self.admin, release.id, today=self.ago(19))
+            self.session, self.admin, release.id, today=self.ago(65))
 
     # -- improvement -----------------------------------------------------------------
 
