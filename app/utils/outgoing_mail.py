@@ -21,15 +21,23 @@ asks this module for a connection on every send instead: the server saved in
 settings (code and environment). Testing and suppression keep coming from the
 application, so tests never reach a real server.
 
-Every connection has a timeout and verifies the server's certificate. The
-sender is the saved one, else ``MAIL_DEFAULT_SENDER``; its display name is the
-saved sender name, else the company name.
+Every connection has a timeout (shorter for the interactive test message,
+inside ``interactive()``) and verifies the server's certificate. A saved
+password that ``SECRET_KEY`` can no longer open stops the send with
+``UnreadableMailPassword`` and a logged cause, instead of an anonymous login
+the server would refuse for a misleading reason. The sender is the saved one,
+else ``MAIL_DEFAULT_SENDER``; its display name is the saved sender name, else
+the company name.
 """
 
 from __future__ import annotations
 
+import logging
 import smtplib
 import ssl
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from email.utils import quote
 
@@ -40,6 +48,23 @@ from ..extensions import db
 from ..services import organization_settings
 
 SMTP_TIMEOUT_SECONDS = 30
+INTERACTIVE_TIMEOUT_SECONDS = 10  # the test message keeps an administrator waiting
+logger = logging.getLogger(__name__)
+_timeout: ContextVar[int] = ContextVar("smtp_timeout", default=SMTP_TIMEOUT_SECONDS)
+
+
+class UnreadableMailPassword(RuntimeError):
+    """The saved mail password cannot be decrypted with the current ``SECRET_KEY``."""
+
+
+@contextmanager
+def interactive() -> Iterator[None]:
+    """Use the shorter timeout for connections opened inside the block."""
+    token = _timeout.set(INTERACTIVE_TIMEOUT_SECONDS)
+    try:
+        yield
+    finally:
+        _timeout.reset(token)
 
 
 @dataclass(frozen=True)
@@ -64,11 +89,12 @@ class TimedConnection(Connection):
 
     def configure_host(self) -> smtplib.SMTP:
         context = ssl.create_default_context()
+        timeout = _timeout.get()
         if self.mail.use_ssl:
             host = smtplib.SMTP_SSL(self.mail.server, self.mail.port,
-                                    timeout=SMTP_TIMEOUT_SECONDS, context=context)
+                                    timeout=timeout, context=context)
         else:
-            host = smtplib.SMTP(self.mail.server, self.mail.port, timeout=SMTP_TIMEOUT_SECONDS)
+            host = smtplib.SMTP(self.mail.server, self.mail.port, timeout=timeout)
         host.set_debuglevel(int(self.mail.debug))
         if self.mail.use_tls:
             host.starttls(context=context)
@@ -110,6 +136,10 @@ def effective_state() -> MailState:
         server, port, use_tls, use_ssl = base.server, base.port, base.use_tls, base.use_ssl
         username, password = base.username, base.password
     else:
+        if saved.password_unreadable and saved.username:
+            logger.error("The saved mail password cannot be decrypted: SECRET_KEY has changed. "
+                         "Type it again in Administración › Configuración.")
+            raise UnreadableMailPassword()
         server, port, use_tls, use_ssl = saved.server, saved.port, saved.use_tls, saved.use_ssl
         username, password = saved.username, saved.password
     return MailState(

@@ -879,9 +879,9 @@ class CompanyForm(BaseForm):
 # The outgoing mail server of the installation (company-settings S3). The password
 # is write-only: the page never fills it back in, and a blank one keeps the saved one.
 MAIL_SECURITY_CHOICES = [
-    ('starttls', 'STARTTLS (normalmente el puerto 587)'),
-    ('ssl', 'SSL/TLS (normalmente el puerto 465)'),
-    ('ninguna', 'Sin cifrado (solo en una red interna)'),
+    ('starttls', 'STARTTLS (puerto 587)'),
+    ('ssl', 'SSL/TLS (puerto 465)'),
+    ('ninguna', 'Sin cifrado (red interna)'),
 ]
 
 

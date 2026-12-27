@@ -97,6 +97,38 @@ class MailServiceTestCase(RegisterRoutesBase):
         self.assertIsNone(self.saved())
         self.save({**SERVER, "smtp_servidor": "", "smtp_password": ""})
         self.assertIsNone(self.saved())
+        self.assertEqual(0, self.count(OrganizationSettings))  # nothing left to keep
+
+    def test_blanking_the_server_clears_the_whole_server_and_its_password(self) -> None:
+        # A sender or password kept without a server would look saved but never be used.
+        self.save(SERVER)
+        self.save({**SERVER, "smtp_servidor": "", "smtp_password": ""})
+        row = self.fetch(OrganizationSettings, 1)
+        for column in ("smtp_puerto", "smtp_seguridad", "smtp_usuario", "smtp_password_cifrada",
+                       "remitente_email", "remitente_nombre"):
+            self.assertIsNone(getattr(row, column), column)
+        self.assertIsNone(self.saved())
+
+    def test_a_new_server_or_an_unencrypted_one_needs_the_password_again(self) -> None:
+        # The saved password is never sent to a server it was not typed for.
+        self.save(SERVER)
+        for change in ({"smtp_servidor": "smtp.otro.example"},
+                       {"smtp_seguridad": "ninguna", "smtp_puerto": 25}):
+            with self.subTest(change=change), self.app.app_context():
+                with self.assertRaises(ValidationError) as caught:
+                    settings.update_mail(db.session, ADMIN, {**SERVER, **change, "smtp_password": ""},
+                                         secret_key=SECRET)
+                self.assertEqual(settings.PASSWORD_RETYPE, caught.exception.message)
+                db.session.rollback()
+        self.assertEqual("smtp.talleresnorte.es", self.saved().server)
+        self.save({**SERVER, "smtp_puerto": 2465, "smtp_password": ""})  # same server: kept
+        self.assertEqual("clave-del-correo", self.saved().password)
+        self.save({**SERVER, "smtp_servidor": "smtp.otro.example", "smtp_password": "otra-clave"})
+        self.assertEqual(("smtp.otro.example", "otra-clave"),
+                         (self.saved().server, self.saved().password))
+        self.save({**SERVER, "smtp_servidor": "smtp.tercero.example", "smtp_password": "",
+                   "quitar_password": True})
+        self.assertIsNone(self.saved().password)
 
     def test_invalid_values_are_refused_and_nothing_is_stored(self) -> None:
         cases = {
@@ -202,6 +234,44 @@ class OutgoingMailTestCase(RegisterRoutesBase):
                 self.assertIsNone(parsed["Bcc"])
                 self.assertEqual("qms@example.invalid", parseaddr(sanitize_address(sent.sender))[1])
 
+    def test_an_unreadable_password_stops_the_send_with_its_cause(self) -> None:
+        self.save_server()
+        self.app.config["SECRET_KEY"] = "another-secret"
+        with self.app.app_context(), self.assertLogs("app.utils.outgoing_mail", "ERROR") as logs, \
+                self.assertRaises(outgoing_mail.UnreadableMailPassword):
+            outgoing_mail.effective_state()
+        self.assertIn("SECRET_KEY", "\n".join(logs.output))
+        with self.app.app_context():  # without a user to log in, nothing needs the password
+            settings.update_mail(db.session, ADMIN, {**SERVER, "smtp_usuario": "",
+                                                    "smtp_password": ""}, secret_key="another-secret")
+            db.session.commit()
+            self.assertIsNone(outgoing_mail.effective_state().username)
+
+    def test_a_reset_link_with_an_unreadable_password_takes_its_normal_failure_path(self) -> None:
+        from app.utils.password_reset_mail import ResetEmailDeliveryError
+
+        self.save_server()
+        self.app.config["SECRET_KEY"] = "another-secret"
+        self.app.config["PASSWORD_RESET_BASE_URL"] = "https://calidad.example.invalid"
+        with self.app.test_request_context(), self.assertLogs("app.utils.outgoing_mail", "ERROR"), \
+                self.assertRaises(ResetEmailDeliveryError) as caught:
+            send_reset_email(db.session.get(User, 3))
+        self.assertIsInstance(caught.exception.__cause__, outgoing_mail.UnreadableMailPassword)
+
+    def test_the_test_message_waits_less_than_background_mail(self) -> None:
+        state = outgoing_mail.MailState(
+            server="smtp.talleresnorte.es", port=587, use_tls=False, use_ssl=False,
+            username=None, password=None, default_sender=None, debug=0, max_emails=None,
+            suppress=False, ascii_attachments=False)
+        with mock.patch.object(outgoing_mail.smtplib, "SMTP") as smtp:
+            with outgoing_mail.interactive():
+                outgoing_mail.TimedConnection(state).configure_host()
+            outgoing_mail.TimedConnection(state).configure_host()
+        timeouts = [call.kwargs["timeout"] for call in smtp.call_args_list]
+        self.assertEqual([outgoing_mail.INTERACTIVE_TIMEOUT_SECONDS,
+                          outgoing_mail.SMTP_TIMEOUT_SECONDS], timeouts)
+        self.assertLess(outgoing_mail.INTERACTIVE_TIMEOUT_SECONDS, outgoing_mail.SMTP_TIMEOUT_SECONDS)
+
     def test_connections_verify_certificates_and_never_wait_forever(self) -> None:
         state = outgoing_mail.MailState(
             server="smtp.talleresnorte.es", port=587, use_tls=True, use_ssl=False,
@@ -297,6 +367,16 @@ class MailScreenTestCase(RegisterRoutesBase):
             with self.client.session_transaction() as session:
                 session.pop("_flashes", None)
 
+    def test_a_test_message_with_an_unreadable_password_says_so(self) -> None:
+        self.login(RoleEnum.ADMINISTRADOR)
+        self.post_server()
+        self.app.config["SECRET_KEY"] = "another-secret"
+        self.login(RoleEnum.ADMINISTRADOR)
+        with mail.record_messages() as outbox:
+            self.client.post(f"{URL}correo/prueba")
+        self.assertEqual([], outbox)
+        self.assertIn(("danger", settings.PASSWORD_UNREADABLE), self.flashes())
+
     def test_other_roles_cannot_save_a_server_or_send_a_test(self) -> None:
         for role in RoleEnum:
             if role is RoleEnum.ADMINISTRADOR:
@@ -307,6 +387,49 @@ class MailScreenTestCase(RegisterRoutesBase):
                     self.assertTrue(response.headers["Location"].endswith("/dashboard/"))
                 self.assertEqual([], outbox)
         self.assertEqual(0, self.count(OrganizationSettings))
+
+
+
+class TestMessageLimitTestCase(unittest.TestCase):
+    """At most 10 test messages per hour per administrator (R3-004 of the review)."""
+
+    def test_the_eleventh_test_in_an_hour_is_refused_for_that_administrator_only(self) -> None:
+        import test_auth_bootstrap as bootstrap
+        from werkzeug.security import generate_password_hash
+
+        from app import session_lifetime
+        from app.extensions import limiter
+
+        app = bootstrap.build_app(RATELIMIT_ENABLED=True)
+        self.addCleanup(setattr, limiter, "enabled", False)
+        with app.app_context():
+            db.create_all()
+            for name in ("primera", "segunda"):
+                db.session.add(User(username=name, email=f"{name}@example.com",
+                                    password=generate_password_hash("x" * 12),
+                                    role=RoleEnum.ADMINISTRADOR))
+            db.session.commit()
+            ids = [user.id for user in User.query.order_by(User.id)]
+
+        def cleanup() -> None:
+            with app.app_context():
+                db.session.remove()
+                db.drop_all()
+
+        self.addCleanup(cleanup)
+
+        def client_for(user_id: int):
+            client = app.test_client()
+            with client.session_transaction() as session:
+                session["_user_id"] = str(user_id)
+                session_lifetime.start(session)
+            return client
+
+        first, second = client_for(ids[0]), client_for(ids[1])
+        for _ in range(10):
+            self.assertEqual(302, first.post(f"{URL}correo/prueba").status_code)
+        self.assertEqual(429, first.post(f"{URL}correo/prueba").status_code)
+        self.assertEqual(302, second.post(f"{URL}correo/prueba").status_code)
 
 
 if __name__ == "__main__":

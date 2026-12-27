@@ -48,6 +48,7 @@ from ..extensions import db, limiter, mail
 from ..forms import CompanyForm, MailServerForm
 from ..services import document_files, organization_settings
 from ..services.errors import Conflict, ValidationError
+from ..utils import outgoing_mail
 from ..utils.outgoing_mail import default_sender
 from ..utils.permissions import require_permission
 from ..utils.web_actor import current_actor
@@ -153,7 +154,10 @@ def send_test_message() -> ResponseReturnValue:
                            'de la aplicación de gestión de la calidad. Si lo recibes, el envío '
                            'funciona.\n')
     try:
-        mail.send(message)
+        with outgoing_mail.interactive():
+            mail.send(message)
+    except outgoing_mail.UnreadableMailPassword:
+        flash(organization_settings.PASSWORD_UNREADABLE, 'danger')
     except smtplib.SMTPAuthenticationError:
         logger.warning('Test message refused: authentication failed', exc_info=True)
         flash(organization_settings.TEST_REFUSED_LOGIN, 'danger')

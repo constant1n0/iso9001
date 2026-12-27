@@ -451,8 +451,8 @@ the reports and the password reset links. It is saved with **Guardar servidor
 de correo**.
 
 - **Servidor de correo (SMTP)**: a name such as `smtp.example.com` or an IP
-  address. Left blank, mail goes out with the application server's settings,
-  and the screen says so.
+  address. Saving it blank clears every server detail (the password too) and
+  mail goes back to the application server's settings; the screen says so.
 - **Puerto** (port), **Seguridad** (security) and **Correo del remitente**
   (sender address) are required when there is a server. Security is
   **STARTTLS** (usually port 587), **SSL/TLS** (usually 465) or **Sin cifrado**
@@ -461,16 +461,20 @@ de correo**.
 - **Usuario** and **Contraseña** are the mail account's user and password. The
   password is never shown again: leave it blank to keep the saved one, or tick
   **Borrar la contraseña guardada** to remove it. It is stored encrypted and
-  never appears in the audit log, which only records when it changed.
+  never appears in the audit log, which only records when it changed. A new
+  server, or a switch to **Sin cifrado**, needs the password typed again: the
+  saved password is never sent to any server but its own.
 - **Nombre del remitente** (sender name): left blank, mail goes out under the
   company name (trade name or legal name).
 - If the screen warns that the saved password cannot be read, the installation
-  key (`SECRET_KEY`) has changed: type the password again and save.
+  key (`SECRET_KEY`) has changed: type the password again and save. Until then
+  no mail goes out through that server.
 
 **Enviar correo de prueba** sends a message to your own address (the one in
 **Mi perfil**) with the saved settings and says whether it went out. When it
 fails, it says whether the server refused the user or password or could not be
-reached; the details go to the application log. Up to 10 tests per hour.
+reached (it waits about 10 seconds at most for each step of the connection); the details go to the application
+log. Each administrator can send up to 10 tests per hour.
 
 ## People and competence
 

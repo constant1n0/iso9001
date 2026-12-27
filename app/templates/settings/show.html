@@ -12,6 +12,7 @@
 {% block content %}
 {{ page_header('Administración · Datos de esta instalación', 'Configuración') }}
 
+<div class="settings-stack">
 <form method="post" action="{{ url_for('settings.save_company') }}" class="form-card"
       enctype="multipart/form-data" novalidate>
     <h2 class="card__title">Datos de la empresa</h2>
@@ -50,8 +51,8 @@
 <form method="post" action="{{ url_for('settings.save_mail') }}" class="form-card" novalidate>
     <h2 class="card__title">Servidor de correo</h2>
     <p class="muted">El servidor por el que salen los avisos, los informes y los enlaces para
-        restablecer la contraseña. Si se deja el servidor en blanco, se usa la configuración del
-        servidor de la aplicación.</p>
+        restablecer la contraseña. Si guardas el servidor en blanco, se borran todos sus datos
+        (también la contraseña) y se usa la configuración del servidor de la aplicación.</p>
     <p class="settings-status">
         {% if saved_mail %}Ahora el correo sale por <strong>{{ saved_mail.server }}:{{ saved_mail.port }}</strong>.
         {% else %}{{ USING_INSTALLATION }}{% endif %}
@@ -89,4 +90,5 @@
         <button type="submit" class="btn">Enviar correo de prueba</button>
     </div>
 </form>
+</div>
 {% endblock %}
