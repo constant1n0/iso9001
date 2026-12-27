@@ -81,8 +81,8 @@ class IsoGuideTestCase(RegisterRoutesBase):
                 self.login(role)
                 html = self.html("/dashboard/")
                 self.assertIn(f'class="nav__link" href="{GUIDE}"', html)
-                self.assertRegex(html, rf'<div class="sidebar__footer"><a href="{GUIDE}">'
-                                       r'Cláusulas ISO 9001:2026</a></div>')
+                self.assertRegex(html, rf'<div class="sidebar__footer">\s*<a class="sidebar__guide" '
+                                       rf'href="{GUIDE}">Cláusulas ISO 9001:2026</a>\s*</div>')
         html = self.html(GUIDE)
         self.assertRegex(html, rf'href="{GUIDE}"\s+aria-current="page"')
         self.assertIn('<span class="topbar__crumb">Guía ISO 9001</span>', html)

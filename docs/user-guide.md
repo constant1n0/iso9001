@@ -440,11 +440,13 @@ current one; uploading another replaces it and **Quitar el logotipo** removes
 it.
 
 **Where they show**: the trade name (or, when missing, the legal name) and the
-logo replace "ISO 9001" and the "Q" mark in the sidebar, on the sign-in page
-and in the header of the PDF reports; the footer of every PDF page shows the
-legal name (or, when missing, the trade name). With nothing saved, everything
-looks as before. The logo is public, because the sign-in page shows it before
-anyone signs in.
+logo show at the foot of the sidebar, the logo in a circle (without a logo,
+the circle shows the initials of the name); the top of the sidebar keeps
+"ISO 9001" and the "Q" mark. On the sign-in page and in the header of the PDF
+reports, the name and logo replace "ISO 9001" and the "Q" mark; the footer of
+every PDF page shows the legal name (or, when missing, the trade name). With
+nothing saved, everything looks as before. The logo is public, because the
+sign-in page shows it before anyone signs in.
 
 **Servidor de correo** (mail server): the server that sends the notifications,
 the reports and the password reset links. It is saved with **Guardar servidor

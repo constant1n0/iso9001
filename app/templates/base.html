@@ -64,7 +64,7 @@
         <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Mostrar menú">
         <label for="nav-toggle" class="nav-backdrop" aria-hidden="true"></label>
         <aside class="sidebar" aria-label="Navegación principal">
-            {% include "_partials/brand.html" %}
+            {% with brand_generic = true %}{% include "_partials/brand.html" %}{% endwith %}
             <nav class="nav">
                 <div class="nav__top">{{ nav_link(nav_home) }}{{ nav_link(nav_guide) }}</div>
                 {% for chapter, title, items in nav_sections %}
@@ -83,7 +83,10 @@
                     {% endif %}
                 {% endfor %}
             </nav>
-            <div class="sidebar__footer"><a href="{{ url_for('guide.show') }}">Cláusulas ISO 9001:2026</a></div>
+            <div class="sidebar__footer">
+                {%- include "_partials/organization_card.html" %}
+                <a class="sidebar__guide" href="{{ url_for('guide.show') }}">Cláusulas ISO 9001:2026</a>
+            </div>
         </aside>
         <div class="main">
             <header class="topbar">

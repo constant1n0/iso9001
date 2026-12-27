@@ -275,6 +275,20 @@ ul, ol { padding-left: var(--space-5); }
 .nav__divider { height: 1px; margin: var(--space-3) var(--space-3); background: var(--ink-3); }
 
 .sidebar__footer { padding: var(--space-4) var(--space-5); border-top: 1px solid var(--ink-3); color: var(--bone-mute); font: 400 12px/1.5 var(--font-body); }
+/* The company at the foot of the sidebar (company-settings S4, Log L13): the logo in a circle,
+   as a chat profile picture, on bone so dark logos stay visible; else the initials. */
+.org-card { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.org-card__avatar {
+  flex: none; width: 40px; height: 40px; padding: 4px;
+  border-radius: 50%; background: var(--bone); object-fit: contain;
+  box-shadow: 0 0 0 1px var(--ink-4);
+}
+.org-card__avatar--initials {
+  display: grid; place-items: center; padding: 0;
+  background: var(--ink-3); color: var(--bone);
+  font: 700 17px/1 var(--font-display); letter-spacing: 0.03em;
+}
+.org-card__name { min-width: 0; color: var(--bone); font: 600 14px/1.25 var(--font-body); overflow-wrap: anywhere; }
 
 .main { display: flex; flex-direction: column; min-width: 0; }
 

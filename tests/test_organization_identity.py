@@ -2,8 +2,10 @@
 
 S2: the logo is a PNG or JPEG of at most 2 MB, uploaded with the company data and stored under
 the document storage directory; replacing or removing it deletes the old file. S4: the company
-name and logo replace the generic «ISO 9001» mark in the sidebar, on the sign-in page and in the
-PDF header and footer. The logo is public (the sign-in page shows it); nothing else is.
+name and logo replace the generic «ISO 9001» mark on the sign-in page and in the PDF header and
+footer; the sidebar keeps the generic mark and shows the company at its foot, the logo in a
+circle, else the initials (Log L13). The logo is public (the sign-in page shows it); nothing
+else is.
 """
 
 from __future__ import annotations
@@ -188,25 +190,57 @@ class IdentityTestCase(StorageBase):
         start = html.index('class="brand"')
         return self.BRAND_NAME.search(html, start).group(1), html[start:html.index("</a>", start)]
 
+    def company_card(self, url: str = "/dashboard/") -> str | None:
+        """The company card at the foot of the sidebar, or ``None`` when the page has none."""
+        html = self.client.get(url).get_data(as_text=True)
+        start = html.find('class="org-card"')
+        return None if start < 0 else html[start:html.index('class="sidebar__guide"', start)]
+
     def test_without_settings_the_generic_mark_stays(self) -> None:
         self.login(RoleEnum.OPERATIVO)
         name, brand = self.brand(self.client, "/dashboard/")
         self.assertEqual("ISO 9001", name)
         self.assertIn('class="brand__mark"', brand)
+        self.assertIsNone(self.company_card())
         self.assertEqual("ISO 9001", self.brand(self.app.test_client(), "/login")[0])
 
-    def test_the_trade_name_or_else_the_legal_name_and_the_logo_brand_every_page(self) -> None:
+    def test_the_sign_in_page_carries_the_trade_name_or_else_the_legal_name_and_the_logo(self) -> None:
         self.save(razon_social="Talleres Norte S.L.")
-        self.login(RoleEnum.OPERATIVO)
-        self.assertEqual("Talleres Norte S.L.", self.brand(self.client, "/dashboard/")[0])
+        self.assertEqual("Talleres Norte S.L.", self.brand(self.app.test_client(), "/login")[0])
         self.save(PNG, razon_social="Talleres Norte S.L.", nombre_comercial="Talleres Norte")
         stored = self.fetch(OrganizationSettings, 1).logo_archivo
-        for client, url in ((self.client, "/dashboard/"), (self.app.test_client(), "/login")):
-            with self.subTest(url=url):
-                name, brand = self.brand(client, url)
-                self.assertEqual("Talleres Norte", name)
-                self.assertIn(f'src="{LOGO_URL}?v={stored}"', brand)
-                self.assertNotIn('class="brand__mark"', brand)
+        name, brand = self.brand(self.app.test_client(), "/login")
+        self.assertEqual("Talleres Norte", name)
+        self.assertIn(f'src="{LOGO_URL}?v={stored}"', brand)
+        self.assertNotIn('class="brand__mark"', brand)
+
+    def test_the_sidebar_keeps_the_generic_mark_and_shows_the_company_at_its_foot(self) -> None:
+        self.save(PNG, razon_social="Talleres Norte S.L.", nombre_comercial="Talleres Norte")
+        stored = self.fetch(OrganizationSettings, 1).logo_archivo
+        self.login(RoleEnum.OPERATIVO)
+        name, brand = self.brand(self.client, "/dashboard/")
+        self.assertEqual("ISO 9001", name)
+        self.assertIn('class="brand__mark"', brand)
+        self.assertNotIn("brand__logo", brand)
+        card = self.company_card()
+        self.assertIn(f'<img class="org-card__avatar" src="{LOGO_URL}?v={stored}" alt="">', card)
+        self.assertIn('<span class="org-card__name">Talleres Norte</span>', card)
+        self.assertNotIn("org-card__avatar--initials", card)
+
+    def test_without_a_logo_the_circle_shows_the_initials_of_the_name(self) -> None:
+        self.save(razon_social="Talleres Norte, S.L.")
+        self.login(RoleEnum.OPERATIVO)
+        card = self.company_card()
+        self.assertIn('<span class="org-card__avatar org-card__avatar--initials" aria-hidden="true">TN</span>',
+                      card)
+        self.assertIn('<span class="org-card__name">Talleres Norte, S.L.</span>', card)
+        self.assertNotIn("<img", card)
+
+    def test_initials_take_the_first_letter_of_up_to_two_words(self) -> None:
+        for name, initials in (("Talleres Norte S.L.", "TN"), ("acme", "A"), ("  la  huerta ", "LH"),
+                               ("3M España", "3E"), ("«Ñandú» Textil", "ÑT"), ("", ""), (None, "")):
+            with self.subTest(name=name):
+                self.assertEqual(initials, settings.Identity(name, name, None, None).initials)
 
     def test_the_pdf_header_and_footer_carry_the_company_name_and_logo(self) -> None:
         template = ('{% extends "_partials/pdf_base.html" %}{% block title %}Prueba{% endblock %}'
