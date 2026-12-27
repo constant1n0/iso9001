@@ -16,8 +16,14 @@ with an English gloss the first time they appear: for example **No
 conformidades** (nonconformities). A [glossary](#glossary) at the end lists the
 most frequent terms.
 
-Installation and server administration are in the
-[operations guide](operaciones.md) (in Spanish).
+Technical documentation:
+
+- installation and server administration, in the
+  [operations guide](operaciones.md) (in Spanish);
+- the MCP server for AI agents, in the [MCP server guide](mcp.md) (in
+  Spanish);
+- the architecture, the permission matrix and the state rules, in the
+  [services layer](architecture/services.md) (for developers).
 
 ## Contents
 
@@ -443,43 +449,101 @@ executions does not demonstrate that it is met.
 
 ## Measuring equipment and calibrations
 
-**Equipos y calibraciones** (measuring equipment, `/equipos/`), in the
-**Apoyo** menu, supports clause 7.1.5. Every role reads it; administrators and
-auditors create and edit equipment and record checks; only administrators delete
-equipment that has no checks yet.
+In **Apoyo → Equipos y calibraciones** (measuring equipment and calibrations,
+`/equipos/`), record the equipment's unique code, name, serial number, location,
+intended use and responsible person.
+To meet 7.1.5, its page also describes **Identificación del estado de
+calibración** (how the calibration status is identified: which label the
+equipment carries and where it is placed) and **Medidas de protección**
+(protection measures: storage, handling, seals against adjustment, damage or
+deterioration). Both fields are optional and are edited where the rest of the
+record is; if they are empty, the page shows «Sin registrar» (not recorded).
+Every role reads; Administrador and Auditor record and modify; only
+Administrador deletes equipment that has no checks yet.
 
-The list shows each equipment's state (**Apto**, **No apto · fuera de
-servicio**, **Vencido**, **Sin comprobar** or **Retirado**) and filters by code
-and by state. The dashboard card **Equipos de seguimiento y medición** counts the
-equipment in use that is overdue, unfit or never checked.
+The list shows each equipment's state (**Apto** fit, **No apto · fuera de
+servicio** unfit and out of service, **Vencido** overdue, **Sin comprobar** never
+checked or **Retirado** retired) and filters by code and by state. The dashboard
+card **Equipos de seguimiento y medición** counts the equipment in use that is
+overdue, unfit or never checked.
 
-Each equipment record has a unique **Código**, **Nombre**, **Número de serie**,
-**Ubicación**, **Uso previsto** and **Responsable**, plus two optional texts:
+On the equipment's page, press **Registrar comprobación** (record check):
 
-- **Identificación del estado de calibración** (how the calibration status is
-  identified: which label the equipment carries and where it is placed).
-- **Medidas de protección** (how it is protected against adjustment, damage or
-  deterioration: storage, handling, seals).
+1. Give the date (not in the future), the type **Calibración** (calibration) or
+   **Verificación** (verification), the result and the person or laboratory that
+   performs it.
+2. Describe the standard or the traceability reference and, if there is one, the
+   certificate reference (text). Optionally, select the **Certificado PDF** (PDF
+   certificate) before saving: PDF only, validated by content, at most **20 MB**.
+   You can also record without a file.
+3. If it is **Apto** (fit), give the next date, later than the check. The
+   equipment stays fit for the whole of that day; the day after it shows as
+   overdue.
+4. If it is **No apto** (unfit), leave the next date empty and explain the
+   validity of earlier measurements and the actions on the affected outputs. The
+   equipment becomes **No apto · fuera de servicio** automatically.
+5. Answer **Etiqueta de estado actualizada** (status label updated) and
+   **Protección intacta** (protection intact) with **Sí** (yes) or **No**; both
+   are required on every new check. If either answer is **No**, the
+   **Observación** (observation) is required: say what happened and what was
+   done. The answers do not change the result, the next date, the impact
+   evaluation, the cited standard or the certificate rules.
 
-You set and change them wherever the other fields can be changed. An empty value
-is shown as «Sin registrar».
+Checks recorded before these answers existed keep the three values empty and show
+«No registrado» (not recorded); nothing is filled in afterwards. As the history
+is not edited, a wrong answer is corrected with a new check.
 
-Each calibration or verification is recorded from the equipment page with
-**Registrar comprobación**. Besides the date, type, result, who performed it and
-the traceability reference, every new check answers **Etiqueta de estado
-actualizada** (status label updated) and **Protección intacta** (protection
-intact) with **Sí** or **No**. Both answers are required. If either is **No**, the
-**Observación** is required too. The answers do not change the result, the next
-date, the impact evaluation, the cited standard or the certificate rules.
+To recover it, record a new fit check, with its evidence and next date. If, after
+a failure, you resubmit a fit check identical to one already recorded, it is
+refused and the equipment stays unfit; to recover it, record a new one with
+another reference or certificate. The history is not edited or deleted. Checks
+earlier than the last one recorded are not accepted; if there are several on the
+same day, the last one recorded prevails. Wrong data is corrected with another
+check, not by rewriting evidence. A fit check does not lift a manual
+**retirement**.
 
-Checks cannot be edited or deleted, so a wrong answer is corrected with a new
-check. Checks recorded before these answers existed keep them empty and show
-«No registrado»; nothing is filled in afterwards.
+**Equipo patrón (opcional)** (reference equipment, optional) lets you cite another
+piece of equipment from the register; leave **Sin equipo patrón** (no reference
+equipment) if an external laboratory or another reference was used. The selector
+offers all equipment except the one being checked. On saving, the reference
+equipment must exist, not be retired and have **Apto** as the result of its last
+check on that date or earlier; in ties, the last one recorded is used. A later fit
+check does not validate an earlier date. This rule uses the historical result,
+not the reference equipment's next check date.
 
-The organization remains responsible for applying the label and the protection
-in practice, for deciding which measures are enough for each item, and for
-acting on the observations. The application records what was done; it does not
-verify it.
+The citation is immutable and the check links to the reference equipment's page.
+On that page, **Utilizado como patrón en** (used as a standard in) links the 20
+most recent checks that cite it (by date and, in a tie, by record), also after it
+is retired; if there are more, it says how many there are in total. Retirement
+keeps the historical chain; it does not allow new citations. Equipment with checks
+is not deleted: retire it.
+The textual traceability reference and the records without reference equipment
+work as before.
+
+The PDF is immutable together with the check: it cannot be added later, replaced
+or deleted. In the history, **Descargar certificado** (download certificate) shows
+its name, size and SHA-256; every role with permission to read equipment can
+download it after signing in. The download is an attachment, never a preview.
+Validating the format does not vouch for the content or for metrological
+conformity.
+
+For administrators of the server: certificates are stored outside `static/`, in
+`equipment-certificates/` inside `DOCUMENT_STORAGE_DIR` (by default,
+`instance/documents/`). Include that subdirectory in backups together with the
+database. `DOCUMENT_MAX_BYTES` limits each file: for certificates the lower of
+that setting and 20 MB applies. If the check is refused, it is rolled back and the
+file just uploaded is deleted. If the database commit fails, the outcome is
+uncertain: the commit may have completed even though its reply was lost, and then
+the check is saved. That is why the file is kept and noted in the log; check the
+equipment's history before recording it again; `flask cleanup-document-files`
+later deletes unreferenced certificates more than an hour old. If the migration is
+reverted, the files remain on disk, although their metadata in the database is
+lost.
+
+Equipment without checks shows **Sin comprobar**. The state serves the document
+control of the QMS: it does not physically block the instrument or certify its
+calibration. The organization remains responsible for its standards,
+certificates, physical identification, custody and use.
 
 ## Knowledge and lessons
 
@@ -832,25 +896,51 @@ can read, create, edit, delete and approve in each module.
 |---|---|---|---|
 | Users | Read, create, edit, deactivate, reactivate, send reset links | Read | No access |
 | Your own profile | Everything | Everything | Everything |
+| Your own API tokens (on **Mi perfil**) | Read and revoke | Read and revoke | Read and revoke |
+| Audit log | Read, including the entries of API tokens and of the settings | Read, except the entries of API tokens and of the settings | No access |
+| Settings (company data, logo and mail server) | Read, edit and send a test e-mail | No access | No access |
 | People | Read, create, edit, delete | Read, create, edit | Read |
+| Process environment | Read, create, edit, retire; delete without history; record immutable checks | Read, create, edit, retire and record immutable checks | Read |
+| Infrastructure and maintenance | Read, create, edit, retire; delete without history; record immutable maintenance | Read, create, edit, retire and record immutable maintenance | Read |
+| Measuring equipment and calibrations | Read, create, edit, retire; delete without checks; record immutable checks | Read, create, edit, retire and record immutable checks | Read |
+| Knowledge and lessons | Read, create, edit, retire; delete if nothing cites it | Read, create, edit, retire | Read |
 | Competence (requirements, records, matrix) | Read, create, edit, delete | Read, create, edit | Read |
 | Training | Read, create, edit, delete | Read, create, edit | Read, create, edit |
+| Read confirmations | Read and create; annul document ones with a reason, web only; edit and delete objective ones | Read and create; edit objective ones | Read and create; edit objective ones |
+| Awareness | Read, create, edit and close; delete drafts | Read, create, edit and close | Read, create, edit and close |
+| Communication plan | Read, create, edit, retire, delete if not cited | Read, create, edit, retire | Read |
+| Communications log | Read and record; never edit or delete | Read and record; never edit or delete | Read |
 | Nonconformities | Read, create, edit, delete; cancel, close, reopen | Read, create, edit; cancel, close | Read, create, edit |
 | Corrective actions | Read, create, edit, delete; verify | Read, create, edit; verify | Read, create, edit |
-| Documents | Read every revision, create, edit, submit, reject, publish, attach files; approve, withdraw | Read every revision, create, edit, submit, reject, publish, attach files | Read the revision in force |
+| Documents | Read every revision, create, edit, submit, reject, publish, attach files; approve, withdraw, record the disposition, turn public publication and the read confirmation requirement on or off | Read every revision, create, edit, submit, reject, publish, attach files | Read the revision in force |
 | Context issues | Read, create, edit, delete | Read, create, edit | Read |
 | QMS scope | Read; create, edit and delete drafts; approve | Read; create, edit and delete drafts | Read |
+| Leadership (top management evidence) | Read; record immutable evidence; annul it with a reason, web only | Read; record immutable evidence | Read |
 | Audit programmes, audits and findings | Read, create, edit, delete; approve programmes | Read, create, edit | No access |
 | Risks, opportunities and their actions | Read, create, edit, delete; evaluate the actions' effectiveness | Read, create, edit; evaluate the actions' effectiveness | Read |
 | Quality objectives and measurements | Read, create, edit, change state, delete | Read, create, edit, change state | Read |
 | Changes to the QMS and their tasks | Read, create, edit, delete; approve, cancel, record the implementation, review the effectiveness | Read, create, edit; record the implementation, review the effectiveness | Read |
+| Design and development | Read and maintain projects, stages, inputs, draft outputs and plans; record evidence, propose and apply changes; approve outputs, authorize/reject changes and complete as a person other than the responsible one; plan, start, cancel; delete empty draft projects, pending stages not cited, inputs and first draft versions of outputs | Read and maintain; record evidence, propose and apply changes; plan, start, cancel; delete pending stages not cited, inputs and first draft versions of outputs; no approvals | Read |
+| Operational controls | Read, create, edit, retire; delete without history; record immutable executions | Read, create, edit, retire and record immutable executions | Read |
+| Production and service | Read; create, edit, start, finish and cancel orders; maintain post-delivery activities and third-party property; add execution, preservation and incident records; propose and edit changes; authorize or reject changes as a person other than the responsible ones; delete planned orders without records or changes, pending post-delivery activities without orders and property in custody without orders or incidents | Read; create, edit, start, finish and cancel orders; maintain post-delivery activities and third-party property; add execution, preservation and incident records; propose and edit changes | Read |
+| Release | Read; create and edit drafts; add, edit and delete their verifications; authorize or reject as a person other than the responsible person of the order; delete drafts | Read; create and edit drafts; add, edit and delete their verifications | Read |
 | External providers and their evaluations | Read, create, edit, delete; approve, condition, block | Read, create, edit | Read |
 | Management reviews and their actions | Read, create, edit, delete; hold, close | Read, create, edit | No access |
+| Customers | Read, create, edit, delete | Read, create, edit | Read |
+| Orders and contracts | Read and maintain drafts; review, cancel and delete single drafts from the web | Read and maintain drafts | Read |
+| Complaints | Read, create, edit; respond, close, cancel and reopen | Read, create, edit; respond, close and cancel | Read, create, edit; respond, close and cancel |
+| Satisfaction targets | Read, create, edit and retire; never delete | Read, create, edit and retire | Read, create, edit and retire |
+| Satisfaction analysis | Read | Read | Read |
 | Improvements, customer satisfaction, interested parties | Read, create, edit, delete | Read, create, edit | Read, create, edit |
-| Processes, roles, training resources, audit indicators | Read, create, edit, delete | Read, create, edit | Read |
+| Processes, roles, training resources | Read, create, edit, delete | Read, create, edit | Read |
+| Audit indicators (legacy history) | Read, delete | Read | Read |
 
 - Nobody deletes users or documents: users are deactivated and documents are
   withdrawn, so the history stays complete.
+- API tokens are not issued from the web. They are issued, all of them listed
+  and any of them revoked from the server's command line, which asks for no
+  application account: whoever has access to the server acts as an
+  administrator. Deactivating a user also revokes their active tokens.
 - Other rules depend on the record's state; each module section below lists
   them.
 - Every change is written to the audit log with the user who made it.
@@ -870,8 +960,8 @@ guide, in Spanish).
   nonconformities, approving audit programmes, holding and closing management
   reviews, approving, conditioning and blocking providers, approving the QMS
   scope, approving, implementing, reviewing the effectiveness of and
-  cancelling changes to the QMS, and the PDFs are done in the web interface
-  only.
+  cancelling changes to the QMS, responding, closing, cancelling and reopening
+  complaints, and the PDFs are done in the web interface only.
 - What an agent saves carries its user's name in the audit log, like a change
   made on the web.
 - You see and revoke your own tokens on **Mi perfil**; deactivating a user
@@ -1044,7 +1134,7 @@ nobody can change or delete an entry.
 - **Entry**: an update shows each changed field with its previous and new
   value; a create or a delete shows the whole record as it was at that moment.
 - Passwords and tokens are never shown, and the entries of API tokens and of
-  the [Settings](#settings) are visible to the Administrator only, on the web.
+  the [Settings](#settings) are visible to the Administrator only.
 - **Reason for a delete**: permanent deletion is still for administrators
   only, but the **Eliminar** button always asks for the **Motivo del borrado**
   (required, up to 500 characters); nothing is deleted without it. The reason
@@ -1214,7 +1304,9 @@ are separate from user accounts: a person may have no account.
 - **List filters**: **Nombre**, **Estado** (**Todas**, **Activas**,
   **Inactivas**) and **Rol**.
 - **A person's page** shows the data, the roles and the **Competencias
-  acreditadas** (demonstrated competence).
+  acreditadas** (demonstrated competence), their **Confirmaciones de lectura**
+  (read confirmations) and their **Sensibilización · 7.3** (awareness) status
+  and history.
 - **Deleting**: a person that other records cite (a nonconformity, an action,
   an audit, a document, a review, a process they own and so on) cannot be
   deleted: **No se puede eliminar una persona citada en otros registros;
@@ -1281,8 +1373,8 @@ the person's page and shows one status:
 
 ## Nonconformities and corrective actions
 
-**No conformidades** (`/no_conformidades/`, ISO 9001:2026 clause 10.2) records
-what went wrong, how it was contained, its root cause, the corrective actions
+**No conformidades** (`/no_conformidades/`, ISO 9001:2026 clauses 8.7 and 10.2)
+records what went wrong, the treatment of the nonconforming output, how it was contained, its root cause, the corrective actions
 taken and whether they worked. Every role records nonconformities and
 corrective actions.
 
@@ -1310,6 +1402,22 @@ corrective actions.
 - **Gravedad** (severity): **Mayor** (major), **Menor** (minor) or
   **Observación**;
 - **Responsable** (legacy free text) and **Responsable (persona)**;
+- **Proceso** (process): optional; links to the affected process. Its page shows
+  the nonconformities that cite it and the process list counts them;
+- **Riesgos actualizados a raíz de ella** (risks updated because of it),
+  **Oportunidades actualizadas a raíz de ella** (opportunities updated because of
+  it) and **No conformidades similares** (similar nonconformities): optional; see
+  [Nonconformity links (10.2)](#nonconformity-links-102), below;
+- **Tratamiento de la salida no conforme** (treatment of the nonconforming
+  output): optional; **Corrección** (correction), **Separación** (segregation),
+  **Devolución** (return), **Concesión** (concession), **Reproceso** (rework) or
+  **Desecho** (scrap);
+- **Concesión autorizada por** (concession authorized by, a person) and **Fecha
+  de la concesión** (concession date): both required only when the treatment is
+  **Concesión**. With another treatment, or without one, both must be empty; to
+  change away from **Concesión**, clear them in the same save;
+- **Justificación de la concesión** (justification of the concession): optional
+  text;
 - **Contención** (containment) and **Causa raíz** (root cause);
 - **Producto o servicio afectado** (product or service affected, up to 200
   characters) and **Lote o partida** (lot or batch, up to 100): optional;
@@ -1319,8 +1427,11 @@ corrective actions.
 The old free-text **Acción Correctiva** field can no longer be written or
 edited: corrective actions are recorded as actions, below. When a
 nonconformity keeps text from earlier versions, its page and PDF show it
-read-only as **Acción correctiva (texto heredado)**. The page and PDF also
-show the product or service, the lot and the quantity affected.
+read-only as **Acción correctiva (texto heredado)**.
+
+The page and PDF also show the treatment, the process, the concession details,
+and the product or service, the lot and the quantity affected. The treatment
+does not replace corrective actions or change the closing rules.
 
 ### Nonconformity links (10.2)
 
@@ -1419,7 +1530,9 @@ before this version, and cancelled records, have no closer.
 **PDF** produces the **Informe de no conformidad**: its fields, its state and
 the closing or cancellation date (with the reason), and a table of its
 corrective actions with their dates, status and verification (result, date,
-verifier and evidence).
+verifier and evidence). It also includes the cited risks, opportunities and
+similar nonconformities, those that cite it as similar and the QMS changes that
+originate from it.
 
 ## Read confirmations
 
@@ -1526,10 +1639,12 @@ audit, the attendees' results included.
 If b) was covered, closing copies the objectives whose state is **Activo**
 (active) at that moment: title, identifier, target, unit and direction (greater
 than or equal / less than or equal). The objectives model has no separate code.
-«Vigentes» (current) means here the active state, without filtering by period
-dates; it does not include achieved, not achieved or cancelled ones. The
-snapshot is shown on the page and does not change if an objective is later
-edited, cancelled or deleted. Without b), it stays empty.
+The copy includes all objectives in the active
+state, without filtering by period dates; it does not include achieved, not
+achieved or cancelled ones. The snapshot is shown on the page, under **Objetivos
+comunicados (foto al cierre)** (objectives communicated, snapshot at closing),
+and does not change if an objective is later edited, cancelled or deleted.
+Without b), it stays empty.
 Existing read confirmations are not changed and do not get this snapshot.
 
 The list filters by state and by the person who delivered the session; unknown
@@ -2009,11 +2124,8 @@ they are edited.
   each project, or **Ningún proyecto de diseño cita esta parte.**; other users
   do not see it.
 - A risk or an opportunity can cite its **Parte interesada**, and so can a
-  design project (see [Design and development](#design-and-development)). A
-  party that a design project cites cannot be deleted: **No se puede eliminar
-  una parte interesada que citan proyectos de diseño: quita la cita de los
-  proyectos que aún se pueden editar; los proyectos completados o cancelados la
-  conservan como evidencia.**
+  design project (see [Design and development](#design-and-development)); a
+  party that a design project cites cannot be deleted.
 
 ### Requirements of the interested party (4.2 c)
 
@@ -2218,7 +2330,14 @@ ticked by hand: it is "Sí" (yes) when at least one provider cites the process.
   **Objetivos de calidad**, **Riesgos** and **Oportunidades**, each linked,
   and, for those who may read audits, the **Auditorías · 9.2** citing it and
   the **Programas de auditoría · 9.2.2** planning it. A process cited that way
-  cannot be deleted.
+  cannot be deleted. The page also shows its **Plan de control operacional ·
+  8.1** (operational control plan) and its environment conditions. The **Cambios
+  en el SGC · 6.3** card lists the existing changes that cite the process, with
+  title, state and link, by most recent proposal date and, in a tie, last
+  recorded, like the change register. It is read-only and respects the read
+  permission for changes; it creates no new records. Without citations it shows
+  **Ningún cambio en el SGC cita este proceso.** A process cited by a change
+  offers no **Eliminar** button.
 - **Deleting**: only a process without related processes or sequence, that
   cites no documents and that no objective, risk, opportunity or scope version
   cites can be deleted. Otherwise its page shows no
@@ -2238,6 +2357,8 @@ ticked by hand: it is "Sí" (yes) when at least one provider cites the process.
     quítalo antes de esas versiones.** (cited by scope versions)
   - **No se puede eliminar un proceso vinculado a proveedores externos;
     quítalo antes de esos proveedores.** (linked to external providers)
+  - **No se puede eliminar un proceso afectado por cambios en el SGC.**
+    (affected by QMS changes)
 
 ## Risks and opportunities
 
@@ -2713,11 +2834,6 @@ justification when it does not. **This module changes neither the scope nor its
 exclusions**; creating a project does not decide whether it applies to the
 organization.
 
-MCP agents can read, create and update projects with the `design_projects`
-module, including `stakeholder_ids` and `stakeholder_participation`, and outputs
-with `design_outputs` (see [`mcp.md`](mcp.md)); MCP never deletes, approves,
-authorizes or completes.
-
 ### Design inputs and outputs (DD2)
 
 The project page shows **Entradas del diseño** (design inputs, 8.3.3) and
@@ -2997,8 +3113,8 @@ its next evaluation before today.
 ### Information communicated to the provider (8.4.3)
 
 The application has no separate register for what is communicated to external
-providers: record it as a **communication plan** (the **Plan de comunicación**
-register, clause 7.4) addressed to the provider. The application sends
+providers: record it as a **communication plan** (see
+[Communication plan](#communication-plan)) addressed to the provider. The application sends
 nothing.
 
 1. Under **Apoyo → Plan de comunicación**, press **Nueva
@@ -3101,53 +3217,136 @@ Press **+ Nueva revisión** and fill in:
 
 ### Inputs (9.3.2)
 
-The review's page lists each input with figures drawn from the registers for
-the period, next to its comment:
+The review's page lists each input with figures drawn from the registers for the
+period, next to its comment:
 
-- **a)** the actions of earlier reviews: open at the end of the period, by
-  state, completed after it, overdue, and completed in the period;
-- **b)** external and internal issues: those new, changed and superseded in
-  the period, with their list, and how many are in force, how many are
-  relevant and how many concern climate change (all and only the relevant
-  ones); interested parties; the QMS scope version in force and its approval
-  date; and risks and opportunities: registered, new and changed in the
-  period, the risks by level with the open high or critical ones, and the
-  opportunities by priority;
-- **c)** customer satisfaction (surveys and average score), quality objectives
-  (on target, off target, without measurement, with an overdue measurement,
-  by state), process performance (audit indicator records), nonconformities
-  (detected by severity and origin, closed, and the effectiveness of
-  corrective actions), audits (in the period, completed, findings by type) and
-  external providers (9.1.3 f): the providers by their current state (the
-  system keeps no history of states), those overdue for evaluation on the
-  cut-off date, the evaluations in the period with their average score and
-  results, the providers with a **No apto** evaluation in the period, and the
-  nonconformities with the **Proveedor** origin detected in the period, with
-  the ten most cited providers; and the changes to the QMS (6.3): those
-  proposed, approved, implemented, with the effectiveness reviewed (effective
-  and not effective) and cancelled in the period, each counted by the date of
-  that stage; those implemented or reviewed in the period, with their state,
-  dates and result, the most recent first; and the approved ones that were
-  late on the cut-off date, neither implemented nor cancelled, with their
-  owner, the most overdue first. Each list shows ten at most and says when
-  there are more (**Se muestran los 10 más recientes de …**);
+- **a)** the actions of earlier reviews: open at the end of the period, by state,
+  completed after the period, overdue, and completed in the period;
+- **b)** external and internal issues: those new, changed and superseded in the
+  period, with their list, and how many are in force, how many are relevant and
+  how many concern climate change (all and only the relevant ones); interested
+  parties; the QMS scope version in force and its approval date; and risks and
+  opportunities: registered, new and changed in the period, the risks by level
+  with the open high or critical ones, and the opportunities by priority;
+- **c)** customer satisfaction (surveys and average score), next to the
+  **Análisis de satisfacción del cliente** (customer satisfaction analysis,
+  9.3.2 c 1): surveys, complaints, response time, breakdown by customer and
+  targets against their actual values for the period reviewed, according to the
+  [definitions of the analysis](#satisfaction-analysis-912); quality objectives
+  (on target, off target, without measurement, with an overdue measurement, by
+  state), process performance (audit indicator records), nonconformities
+  (detected, by severity and origin; closed; and the effectiveness of corrective
+  actions), audits (in the period, completed, findings by type) and external
+  providers (9.1.3 f): the providers by their current state (the system keeps no
+  history of states), those overdue for evaluation on the cut-off date, the
+  evaluations in the period with their average score and results, the providers
+  with a **No apto** evaluation in the period, and the nonconformities with the
+  **Proveedor** origin detected in the period, with the ten most cited providers;
+  the **Conformidad de productos y servicios** (conformity of products and
+  services, 9.1.3 a), defined below; and the changes to the QMS (6.3): those
+  proposed, approved, implemented, with the effectiveness reviewed (effective and
+  not effective) and cancelled in the period, each counted by the date of that
+  stage; those implemented or reviewed in the period, with their state, dates and
+  result, the most recent first; and the approved ones that were late on the
+  cut-off date, neither implemented nor cancelled, with their owner, the most
+  overdue first. Each list shows ten at most and says when there are more (**Se
+  muestran los 10 más recientes de …**);
 - **d)** training: sessions, hours and topics;
 - **e)** the **Eficacia de las acciones de riesgos y oportunidades**
   (effectiveness of actions on risks and opportunities, 9.1.3 e): actions
   completed in the period, effective, not effective and not assessed, with a row
   for risks and one for opportunities and the list of ineffective actions, next
-  to the comment;
+  to the comment; it is defined below;
 - **f)** improvements implemented in the period.
 
-The figures count the period up to its end, or up to today when the end is
-later (the **Fecha de corte**, cut-off date); the counts of issues in force
-and the scope version are those of the moment they are computed. Reviews held
-before the provider register existed show no provider figures, those held
-before the context issue register show neither the issues nor the scope, and
-those held before the change register show no changes. In a
-draft they are computed live and marked **Datos provisionales**. Holding the review freezes them, so
-the review and its minutes keep showing what was presented even if the
-registers change later.
+Dated events count over the whole period, both ends included. Situations at the
+close (for example, overdue objectives or evaluations) are assessed up to its
+end, or up to today if that is earlier (the **Fecha de corte**, cut-off date);
+the counts of issues in force and the scope version are those of the moment they
+are calculated. Reviews held before the provider register existed do not show the
+provider part, those held before the context issue register show neither the
+issues nor the scope, and those held before the change register show no changes.
+In a draft they are computed at that moment and marked **Datos provisionales**
+(provisional data). Holding the review freezes them, so that the review and its
+minutes keep showing what was presented even if the registers change later.
+
+The **Análisis de satisfacción del cliente** keeps the previous average as an
+independent input. The review and its minutes show up to ten customers by name
+and ten targets in register order, with a notice if there are more; names are
+limited to 120 characters and totals are not truncated. Averages without
+observations and targets without an actual value show **sin datos** (no data),
+never **cumplida** (met). Holding the review freezes the figures, states, names
+and comparisons with the targets, also for the MCP preview; closing recalculates
+nothing. Old reviews without this input do not add it.
+The monthly report shows the same analysis for its month, without truncating
+lists.
+
+#### Conformity of products and services (9.1.3 a)
+
+This input of c) and the section of the monthly report show the same indicators,
+without creating or changing records:
+
+- **Liberadas sin concesión** (released without concession), **Liberadas con
+  concesión** (released with concession) and **Rechazadas** (rejected):
+  decisions whose **fecha de decisión** (decision date) falls between the start
+  and end of the period, both included. Drafts do not count. A rejection and a
+  later release are two different decisions, even for one order.
+- **Verificaciones de liberaciones decididas** (verifications of decided
+  releases): all the verifications of those decisions, even if the verification
+  date is outside the period. **Verificaciones conformes (%)** and
+  **Verificaciones no conformes (%)** divide each result by that total, rounded to
+  two decimals; without verifications **—** is shown, not 0 %.
+- **No conformidades de producción** (production nonconformities): distinct NC
+  identifiers cited by control or preservation records, or property incidents,
+  whose date falls in the period; also by **completed** post-delivery activities
+  whose result date falls in it. Pending or annulled post-delivery activities do
+  not count. The date of the evidence is used, not the detection date of the NC;
+  the origin and current state of the NC do not exclude it. No release is
+  required. Citing an NC several times counts it only once in the total.
+
+The tables **Por proceso de la orden** (by order process) and **Por cliente de la
+orden** (by order customer) repeat the same metrics. They use the current process
+and customer of the linked orders, not the owner of a property or the customer of
+a post-delivery activity. Citations without an order count under **Sin orden** (no
+order; process) and **Sin cliente** (no customer); orders without a customer also
+count under **Sin cliente**.
+An NC linked to several orders counts once per affected group, so adding up the
+groups can exceed the total of distinct NCs. Only groups with decisions or
+citations in the period are shown.
+
+Like provider evaluations, these events are counted over the whole requested
+period: the cut-off date assesses situations and does not trim the dates of
+decisions or citations. The review and its minutes show up to ten groups per
+table, sorted by name, and say if there are more; the monthly report shows all.
+Totals are never truncated. Holding the review freezes the figures and names along
+with those of providers; old reviews without this input do not show it. Read it
+with the same permissions as the review (administrator or auditor).
+
+#### Effectiveness of actions on risks and opportunities (9.1.3 e)
+
+Input e) summarizes only actions in the state **Completada** (completed) whose
+**Fecha de finalización** (`fecha_completada`, completion date) falls between the
+start and end of the period, both included. Pending, in progress and cancelled
+ones do not count, and neither the deadline nor the identification or evaluation
+date is used to include them. As with releases, the whole requested period is
+used, without trimming it by the cut-off date.
+
+**Eficaces** (effective) and **No eficaces** (not effective) count the result
+recorded at the time of reading; **Sin evaluar** (not assessed) are the completed
+ones without an effectiveness evaluation. An evaluation after the period counts by
+its current result: its historical state at the close is not reconstructed. The
+total and the rows for **Riesgos** (risks) and **Oportunidades** (opportunities)
+are not truncated. **Acciones no eficaces** (ineffective actions) shows the
+description, type, title of the risk or opportunity and completion date: up to
+ten, by most recent completion and, in a tie, ascending action identifier. If
+there are more, it says: **Se muestran los 10 más recientes de …**.
+Descriptions and titles are limited to 120 characters.
+
+It only reads records: it changes no actions or evaluations. It has the same
+permissions as the review (administrator or auditor). Holding the review freezes
+counts, results and texts for the screen, the minutes and the MCP preview; old
+reviews without this input add no new blocks. The monthly report does not include
+this summary.
 
 ### Actions (9.3.3)
 
@@ -3441,7 +3640,7 @@ administrators delete them, from the resource's page.
 
 Each training resource has a **type** (material, course, platform, facility or
 other; optional), an **owner** (an active person) and a **status** (active or
-withdrawn). The list filters by type and status. Earlier resources stay active,
+retired). The list filters by type and status. Earlier resources stay active,
 with no type or owner.
 
 ### Audit indicators
@@ -3494,6 +3693,22 @@ Each figure counts:
 | **Objetivos activos que cumplen la meta** | Of those, the ones meeting their target with the measurements up to the month's last day |
 | **Objetivos activos con medición vencida** | Of those, the ones with an overdue measurement on the month's last day |
 
+The **Conformidad de productos y servicios** section adds the totals for the
+calendar month and the tables by process and by customer with the
+[definitions of the conformity input](#conformity-of-products-and-services-913-a).
+It follows the pattern of the figures for corrective actions and quality
+objectives; the monthly report has no provider section.
+
+The **Análisis de satisfacción del cliente** adds, for that same calendar month,
+the totals, **Satisfacción por cliente** (satisfaction by customer) and **Metas de
+satisfacción** (satisfaction targets), according to the
+[definitions of the analysis](#satisfaction-analysis-912). It includes all rows,
+without the review's limit of ten. The states of complaints and targets are those
+at the time the report is generated; it does not reconstruct historical states.
+Without observations it shows **sin datos** in averages and comparisons; the
+earlier indicator **Satisfacción media** keeps its zero without surveys.
+This section is included in the PDF sent by e-mail.
+
 An objective closed after the month ended no longer counts as active, because
 the system keeps no date of state changes.
 
@@ -3530,53 +3745,56 @@ for a link or an administrator sends one (see
 |---|---|
 | Acción correctiva | Corrective action |
 | Acción planificada | Action planned (nonconformity state) |
-| Acta | Minutes (of a management review) |
-| Administrador, Auditor, Operativo | The three roles: administrator, auditor, operational staff |
+| Acta | Minutes: the PDF that records a management review |
+| Administrador, Auditor, Operativo | The three user roles: administrator, auditor, operational staff; they decide what each account can do |
 | Alcance | Scope |
-| Alcance del SGC | QMS scope (clause 4.3), kept as versions: draft, in force and obsolete |
-| Auditor jefe | Lead auditor |
+| Alcance del SGC | QMS scope (clause 4.3): the boundaries and applicability of the QMS, kept as versions: draft, in force and obsolete |
+| Auditor jefe | Lead auditor: the person who leads an audit, **Auditor (persona)** |
 | Borrador | Draft |
-| Cambio en el SGC | Change to the QMS (clause 6.3): its plan, tasks, approval, implementation and effectiveness review |
-| Capacitación | Training session |
+| Cambio en el SGC | Change to the QMS: a planned change to the quality management system (clause 6.3), with its plan, tasks, approval, implementation and effectiveness review |
+| Capacitación | Training session, as recorded; it can serve as evidence of competence |
 | Causa raíz | Root cause |
-| Celebrada | Held (management review) |
+| Celebrada | Held: a management review that has taken place; its inputs are frozen |
 | Cerrada | Closed |
-| Competencia acreditada | Demonstrated competence |
-| Competencia requerida | Required competence |
+| Competencia acreditada | Demonstrated competence: the evidence that a person meets a competence requirement |
+| Competencia requerida | Required competence: what a QMS role requires (education, training, skill or experience) |
 | Contención | Containment |
-| Cuestión del contexto | Context issue (an external or internal factor, clause 4.1) |
-| Dar de baja, De baja | Withdraw, withdrawn (document) |
+| Cuestión del contexto | Context issue: an external or internal factor that can affect the intended results of the QMS (clause 4.1) |
+| Dar de baja, De baja | Withdraw, withdrawn (document): it is not deleted and becomes read-only |
 | Eficaz, No eficaz | Effective, not effective |
 | En verificación | Under verification (nonconformity state) |
 | Encuesta | Customer survey |
+| Fecha de corte | Cut-off date: the date up to which the data of a management review count |
 | Fecha límite | Deadline |
 | Fuera de plazo | Late (an approved change past its planned implementation date) |
 | Gravedad | Severity |
 | Hallazgo | Audit finding |
 | Línea de reporte | Reporting line (the roles above a role, up to the top) |
 | Medición | Measurement |
+| Medición vencida | Overdue measurement: an active objective whose next measurement should already have been recorded |
 | Meta | Target |
 | Mejora | Improvement |
 | Nivel, nivel residual | Level of a risk (likelihood times impact), before and after its actions |
 | No conformidad | Nonconformity |
 | Objetivo de calidad | Quality objective |
-| Obsoleto | Obsolete (revision) |
+| Obsoleto | Obsolete: a document revision that was replaced or withdrawn; kept as evidence |
 | Origen | Origin |
 | Panel | Dashboard |
 | Parte interesada | Interested party |
 | Persona | Person (who works under the QMS; not a user account) |
-| Pertinente | Relevant (a context issue or an interested party that bears on the QMS) |
+| Pertinente | Relevant: a context issue or an interested party that bears on the QMS; an issue that is not relevant says why |
 | Prioridad | Priority of an opportunity (benefit times feasibility) |
 | Proceso relacionado | Related process (the relation works both ways) |
 | Programa de auditoría | Audit programme |
-| Propietario | Owner (document) |
+| Propietario | Owner: the person responsible for a document and its periodic review |
 | Responsable | Responsible person, owner |
-| Revisión (documento) | Revision of a document |
+| Revisión (documento) | Revision of a document: each numbered version of its text; different from the periodic review and the management review |
 | Revisión por la dirección | Management review |
 | Revisión vencida | Review overdue (an open risk or opportunity, a context issue in force or an interested party past its next review) |
 | Riesgo, Oportunidad | Risk, opportunity |
 | SGC | QMS (quality management system) |
 | Sin valorar | Not assessed yet (risk or opportunity) |
-| Superada | Superseded (context issue) |
+| Superada | Superseded: a context issue that no longer applies; kept as evidence |
+| Token de API | API token: the credential with which an AI agent acts on behalf of a user |
 | Vencida | Overdue |
-| Vigente | In force |
+| Vigente | In force: the document revision in force, the only one the Operativo role sees |
