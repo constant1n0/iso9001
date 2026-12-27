@@ -318,6 +318,15 @@ los huérfanos de más de una hora, con una línea propia en la salida
 (`Competence certificates: …`). Si el subdirectorio es un enlace simbólico, se
 ignora. Las copias de seguridad deben incluirlo.
 
+El logotipo de la empresa (**Administración › Configuración**) está en el
+subdirectorio `organization-logo/` del almacenamiento (permisos 0700, PNG o
+JPEG de hasta 2 MB). Al sustituirlo o quitarlo, el fichero anterior se borra
+después de guardar; `flask cleanup-document-files` borra los que la
+configuración ya no cita, con una línea propia en la salida
+(`Organization logo: …`). El logotipo es público: la pantalla de acceso lo
+muestra desde `/configuracion/logo`. Las copias de seguridad deben incluir el
+subdirectorio.
+
 Las subidas, las eliminaciones, los ficheros rechazados y los borradores
 descartados se escriben en el registro de seguridad con el usuario, el
 documento, la revisión, el nombre del fichero, el tamaño y el SHA-256.

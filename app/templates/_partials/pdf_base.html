@@ -23,10 +23,15 @@
     <link rel="stylesheet" href="css/pdf.css">
 </head>
 <body>
+    {# The page footer (a running element of pdf.css), then the header: the company's
+       logo and names from «Administración › Configuración», else the generic mark. #}
+    <div class="doc-footer">{{ organization.legal_name or 'ISO 9001' }} · Sistema de gestión de calidad</div>
+    {% set logo_data = organization_logo_data_uri() %}
     <header class="doc-header">
         <div class="doc-header__row">
-            <div class="doc-mark">Q</div>
-            <div class="doc-brand">ISO 9001<small>Gestión de calidad</small></div>
+            {% if logo_data %}<img class="doc-logo" src="{{ logo_data }}" alt="">
+            {% else %}<div class="doc-mark">Q</div>{% endif %}
+            <div class="doc-brand">{{ organization.name or 'ISO 9001' }}<small>Gestión de calidad</small></div>
             <div class="doc-meta">
                 <strong>{% block clause %}{% endblock %}</strong><br>
                 Generado el {{ generado.strftime('%d/%m/%Y') }}

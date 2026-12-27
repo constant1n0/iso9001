@@ -871,6 +871,9 @@ class CompanyForm(BaseForm):
     telefono = StringField('Teléfono', validators=[Optional(), Length(max=40)])
     email = EmailField('Correo electrónico de contacto', validators=[Optional(), Length(max=255)])
     web = StringField('Web', validators=[Optional(), Length(max=255)])
+    logo = FileField('Logotipo (PNG o JPEG, hasta 2 MB)',
+                     render_kw={'accept': '.png,.jpg,.jpeg'})
+    quitar_logo = BooleanField('Quitar el logotipo')
 
 
 # People and competence (ISO 9001 clauses 5.3 and 7.2). The routes fill the

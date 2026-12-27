@@ -601,13 +601,15 @@ class RiskEffectivenessScreensTestCase(ReviewScreensBase):
         rid = self.held_with(OLD_FROZEN)
         self.login(AUDITOR)
         # SHA-256 of the pre-T2 rendering with this exact legacy fixture; in the minutes,
-        # the only later change is the 2026 heading «Resultados: acciones (9.3.3)», which
-        # replaced «Salidas: acciones (9.3.3)» (the old text gave 1d34c0b0…ba229).
+        # the later changes are the 2026 heading «Resultados: acciones (9.3.3)», which
+        # replaced «Salidas: acciones (9.3.3)» (the old text gave 1d34c0b0…ba229), and the
+        # footer element and logo slot that S4 of company-settings added to pdf_base.html
+        # (before them, def9eec5…ffaba).
         for html, expected in (
                 (self.inputs(rid),
                  "d8af4683ac46f955f84a3012c81ec14f8830989eb0e152decccd20c391ba5cd3"),
                 (self.pdf_html(f"{BASE}/{rid}/pdf", ROUTES),
-                 "def9eec5326709c978e8a5261e25bebc64ce843eaa024c660e3f9ab9e44ffaba")):
+                 "05bb6fb9e67cae8d53f87c3e147ed3a7083a27f93f5ea17cb395e8720c85e039")):
             with self.subTest(expected=expected):
                 self.assertNotIn("Eficacia de las acciones de riesgos y oportunidades", html)
                 self.assertEqual(expected, hashlib.sha256(html.encode()).hexdigest())

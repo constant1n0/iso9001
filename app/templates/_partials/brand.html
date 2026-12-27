@@ -1,7 +1,10 @@
+{# The brand: the company's logo and name from «Administración › Configuración»,
+   else the generic mark (company-settings S4). #}
 <a class="brand" href="{{ url_for('dashboard.dashboard') if current_user.is_authenticated else url_for('auth.login') }}">
-    <span class="brand__mark" aria-hidden="true">Q</span>
+    {% if organization_logo_url %}<img class="brand__logo" src="{{ organization_logo_url }}" alt="">
+    {% else %}<span class="brand__mark" aria-hidden="true">Q</span>{% endif %}
     <span>
-        <span class="brand__name">ISO 9001</span>
+        <span class="brand__name">{{ organization.name or 'ISO 9001' }}</span>
         <span class="brand__sub">Gestión de calidad</span>
     </span>
 </a>

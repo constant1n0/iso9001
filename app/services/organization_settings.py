@@ -21,20 +21,28 @@ policy keeps the ``mcp`` channel out (decision D1 of ``company-settings``).
 Every field is optional; a blank one clears the stored value. A save writes
 only the fields that changed, under a row lock, and audits them like every
 register; a save that changes nothing writes nothing.
+
+The logo is a PNG or JPEG of at most ``LOGO_MAX_BYTES``, kept under the document
+storage directory (``LOGO_SUBDIRECTORY``); the adapter stores the file, saves
+it with the company data and deletes the replaced file after the commit.
+``identity`` reads what every page, PDF and e-mail may show (the names and the
+logo) and needs no actor: it is public, the sign-in page shows it.
 """
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Mapping
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, BinaryIO
 from urllib.parse import urlsplit
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import OrganizationSettings
-from . import audit, fields, policy
+from . import audit, document_files, fields, policy
 from .actor import Actor
 from .attribution import stamp_created, stamp_updated
 from .errors import Conflict, ValidationError
@@ -69,6 +77,27 @@ _HOST = re.compile(
 WEB_MAX_LENGTH = 255
 PHONE_MAX_LENGTH = 40
 
+LOGO_SUBDIRECTORY = "organization-logo"
+LOGO_MAX_BYTES = 2 * 1024 * 1024
+LOGO_TYPES = {"png": document_files.PNG, "jpg": document_files.JPEG, "jpeg": document_files.JPEG}
+LOGO_ACCEPT = ",".join(f".{extension}" for extension in LOGO_TYPES)
+LOGO_UNSUPPORTED = "Solo se admiten logotipos en PNG o JPEG."
+LOGO_UNRECOGNIZED = "El contenido del fichero no es una imagen PNG o JPEG válida."
+KEEP_LOGO = object()  # ``update_company(logo=...)`` default: leave the logo as it is
+
+
+@dataclass(frozen=True)
+class Identity:
+    """What pages, PDFs and e-mails show of the company; every part may be missing."""
+
+    name: str | None  # the trade name, else the legal name
+    legal_name: str | None  # the legal name, else the trade name
+    logo: str | None  # stored name of the logo file
+    logo_type: str | None  # its media type
+
+
+NO_IDENTITY = Identity(None, None, None, None)
+
 
 def load(session: Session, actor: Actor) -> OrganizationSettings | None:
     """The settings row for the configuration screen; ``None`` before the first save."""
@@ -76,13 +105,58 @@ def load(session: Session, actor: Actor) -> OrganizationSettings | None:
     return session.get(OrganizationSettings, SETTINGS_ID)
 
 
+def identity(session: Session) -> Identity:
+    """The company's names and logo, for anyone (no actor: the sign-in page shows them)."""
+    row = session.get(OrganizationSettings, SETTINGS_ID)
+    if row is None:
+        return NO_IDENTITY
+    return Identity(
+        name=row.nombre_comercial or row.razon_social,
+        legal_name=row.razon_social or row.nombre_comercial,
+        logo=row.logo_archivo,
+        logo_type=row.logo_tipo,
+    )
+
+
+def logo_directory(base_dir: str) -> str:
+    """The logo's own subdirectory of the document storage directory."""
+    return os.path.join(base_dir, LOGO_SUBDIRECTORY)
+
+
+def logo_storage(base_dir: str) -> str:
+    """``logo_directory``, created on first use for writing."""
+    directory = logo_directory(base_dir)
+    os.makedirs(directory, mode=0o700, exist_ok=True)
+    return directory
+
+
+def store_logo(base_dir: str, stream: BinaryIO, name: str | None, *,
+               max_bytes: int) -> document_files.StoredFile:
+    """Check and keep an uploaded logo: PNG or JPEG, at most ``LOGO_MAX_BYTES``."""
+    return document_files.store(
+        logo_storage(base_dir), stream, name, max_bytes=min(max_bytes, LOGO_MAX_BYTES),
+        allowed=LOGO_TYPES, unsupported=LOGO_UNSUPPORTED, unrecognized=LOGO_UNRECOGNIZED,
+    )
+
+
 def update_company(
-    session: Session, actor: Actor, data: Mapping[str, Any]
+    session: Session, actor: Actor, data: Mapping[str, Any], *, logo: Any = KEEP_LOGO,
 ) -> OrganizationSettings | None:
-    """Save the company data given in ``data`` (the keys of ``COMPANY_FIELDS``)."""
+    """Save the company data given in ``data`` (the keys of ``COMPANY_FIELDS``).
+
+    ``logo`` is a file kept by ``store_logo`` to set it, ``None`` to remove it,
+    or ``KEEP_LOGO`` to leave it alone. The caller deletes the replaced file
+    once the change is committed.
+    """
     policy.require(actor, Action.UPDATE, Resource.SETTINGS)
     fields.reject_unknown(data, COMPANY_FIELDS)
     values: dict[str, Any] = {}
+    if logo is None:
+        values.update(logo_archivo=None, logo_tipo=None)
+    elif logo is not KEEP_LOGO:
+        if logo.mime not in LOGO_TYPES.values() or logo.size > LOGO_MAX_BYTES:
+            raise ValidationError(LOGO_UNSUPPORTED)
+        values.update(logo_archivo=logo.stored_name, logo_tipo=logo.mime)
     for key, max_length in COMPANY_TEXT.items():
         if key in data:
             values[key] = fields.text(data, key, max_length=max_length)

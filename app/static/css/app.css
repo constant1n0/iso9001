@@ -221,7 +221,12 @@ ul, ol { padding-left: var(--space-5); }
   background: var(--canary); color: var(--canary-ink);
   font: 700 21px/1 var(--font-display);
 }
-.brand__name { display: block; font: 700 21px/1 var(--font-display); letter-spacing: 0.03em; }
+/* The company logo (company-settings S4) on a bone tile, so dark logos stay visible. */
+.brand__logo {
+  flex: none; height: 34px; width: auto; max-width: 96px; padding: 3px;
+  border-radius: var(--radius-sm); background: var(--bone); object-fit: contain;
+}
+.brand__name { display: block; font: 700 21px/1.05 var(--font-display); letter-spacing: 0.03em; overflow-wrap: anywhere; }
 .brand__sub { display: block; margin-top: 3px; color: var(--bone-mute); font: 400 12px/1 var(--font-body); }
 
 /* Navigation: the Panel, then one folding section per chapter of the standard.
@@ -458,6 +463,13 @@ select[multiple] { min-height: 128px; }
 .document-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 td.date--overdue, .date--overdue { color: var(--danger); }
 .field--check label { display: flex; align-items: center; gap: var(--space-2); }
+
+/* «Configuración»: the current logo next to its upload field, on a bone tile. */
+.settings-logo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-4); margin-top: var(--space-4); }
+.settings-logo__preview {
+  height: 64px; width: auto; max-width: 200px; padding: 6px;
+  border-radius: var(--radius-sm); background: var(--bone); object-fit: contain;
+}
 
 .pagination { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-4); color: var(--bone-mute); font: 400 13px/1 var(--font-body); }
 

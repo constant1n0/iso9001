@@ -434,6 +434,18 @@ optional; saving a field blank clears the stored value.
   only administrators see those entries, neither auditors nor MCP agents.
   Saving without changes writes nothing.
 
+**Logotipo** (logo): a PNG or JPEG of up to 2 MB, uploaded with the other
+details and saved with **Guardar datos de la empresa**. The screen shows the
+current one; uploading another replaces it and **Quitar el logotipo** removes
+it.
+
+**Where they show**: the trade name (or, when missing, the legal name) and the
+logo replace "ISO 9001" and the "Q" mark in the sidebar, on the sign-in page
+and in the header of the PDF reports; the footer of every PDF page shows the
+legal name (or, when missing, the trade name). With nothing saved, everything
+looks as before. The logo is public, because the sign-in page shows it before
+anyone signs in.
+
 ## People and competence
 
 These modules record who works under the QMS, which roles they hold, the
