@@ -1076,11 +1076,14 @@ y se guarda con **Guardar datos de la empresa**. La pantalla muestra el actual;
 subir otro lo sustituye y **Quitar el logotipo** lo elimina.
 
 **Dónde se ven**: el **Nombre comercial** (o, si falta, la **Razón social**)
-y el logotipo sustituyen a «ISO 9001» y a la marca «Q» en la barra lateral, en
-la pantalla de acceso y en la cabecera de los informes en PDF; el pie de cada
-página de los PDF muestra la **Razón social** (o, si falta, el nombre
-comercial). Sin datos guardados, todo se ve como siempre. El logotipo es
-público, porque la pantalla de acceso lo muestra antes de iniciar sesión.
+y el logotipo aparecen al pie de la barra lateral, con el logotipo en un
+círculo (sin logotipo, el círculo muestra las iniciales del nombre); arriba de
+la barra lateral se mantienen «ISO 9001» y la marca «Q». En la pantalla de
+acceso y en la cabecera de los informes en PDF, el nombre y el logotipo
+sustituyen a «ISO 9001» y a la marca «Q»; el pie de cada página de los PDF
+muestra la **Razón social** (o, si falta, el nombre comercial). Sin datos
+guardados, todo se ve como siempre. El logotipo es público, porque la pantalla
+de acceso lo muestra antes de iniciar sesión.
 
 **Servidor de correo**: el servidor por el que salen los avisos, los informes
 y los enlaces para restablecer la contraseña. Se guarda con **Guardar servidor

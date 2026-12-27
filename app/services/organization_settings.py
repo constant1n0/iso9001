@@ -141,6 +141,13 @@ class Identity:
     logo: str | None  # stored name of the logo file
     logo_type: str | None  # its media type
 
+    @property
+    def initials(self) -> str:
+        """The first letter or digit of up to two words of the name, for the sidebar's round
+        badge when no logo is saved (Log L13); ``""`` without a name."""
+        firsts = (next((c for c in word if c.isalnum()), "") for word in (self.name or "").split())
+        return "".join([c for c in firsts if c][:2]).upper()
+
 
 NO_IDENTITY = Identity(None, None, None, None)
 

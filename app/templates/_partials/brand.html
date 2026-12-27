@@ -1,10 +1,12 @@
-{# The brand: the company's logo and name from «Administración › Configuración»,
-   else the generic mark (company-settings S4). #}
+{# The brand: the company's logo and name from «Administración › Configuración», else the
+   generic mark (company-settings S4). The sidebar sets ``brand_generic`` to keep the generic
+   mark and shows the company at its foot instead (Log L13). #}
+{%- set show_company = not brand_generic %}
 <a class="brand" href="{{ url_for('dashboard.dashboard') if current_user.is_authenticated else url_for('auth.login') }}">
-    {% if organization_logo_url %}<img class="brand__logo" src="{{ organization_logo_url }}" alt="">
+    {% if show_company and organization_logo_url %}<img class="brand__logo" src="{{ organization_logo_url }}" alt="">
     {% else %}<span class="brand__mark" aria-hidden="true">Q</span>{% endif %}
     <span>
-        <span class="brand__name">{{ organization.name or 'ISO 9001' }}</span>
+        <span class="brand__name">{{ (organization.name if show_company else none) or 'ISO 9001' }}</span>
         <span class="brand__sub">Gestión de calidad</span>
     </span>
 </a>

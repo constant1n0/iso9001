@@ -1,0 +1,15 @@
+{#- The company at the foot of the sidebar (company-settings S4, Log L13): its logo in a circle,
+    else the initials of its name (none for a name without letters or digits), and the name
+    beside it. Nothing when neither is saved. -#}
+{%- if organization.name or organization_logo_url %}
+<div class="org-card">
+    {%- if organization_logo_url %}
+    <img class="org-card__avatar" src="{{ organization_logo_url }}" alt="{{ '' if organization.name else 'Logotipo de la organización' }}">
+    {%- elif organization.initials %}
+    <span class="org-card__avatar org-card__avatar--initials" aria-hidden="true">{{ organization.initials }}</span>
+    {%- endif %}
+    {%- if organization.name %}
+    <span class="org-card__name">{{ organization.name }}</span>
+    {%- endif %}
+</div>
+{%- endif %}

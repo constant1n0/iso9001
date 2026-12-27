@@ -17,8 +17,9 @@
       enctype="multipart/form-data" novalidate>
     <h2 class="card__title">Datos de la empresa</h2>
     <p class="muted">La empresa que usa esta instalación. Todos los campos son opcionales. El
-        nombre comercial (o, si falta, la razón social) y el logotipo sustituyen a «ISO 9001» en
-        la barra lateral, en la pantalla de acceso y en los informes en PDF.</p>
+        nombre comercial (o, si falta, la razón social) y el logotipo aparecen al pie de la barra
+        lateral, con el logotipo en un círculo, y sustituyen a «ISO 9001» en la pantalla de acceso
+        y en los informes en PDF.</p>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="form-grid">
         {{ field(company_form.razon_social, autocomplete='organization') }}
