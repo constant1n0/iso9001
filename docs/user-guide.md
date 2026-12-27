@@ -21,6 +21,16 @@ Installation and server administration are in the
 
 ## Contents
 
+- [Leadership and top management](#leadership-and-top-management)
+- [Orders and contracts](#orders-and-contracts)
+- [Production and service](#production-and-service)
+- [Release](#release)
+- [Infrastructure and maintenance](#infrastructure-and-maintenance)
+- [Process environment](#process-environment)
+- [Operational controls](#operational-controls)
+- [Measuring equipment and calibrations](#measuring-equipment-and-calibrations)
+- [Knowledge and lessons](#knowledge-and-lessons)
+- [Communication plan](#communication-plan)
 - [Signing in and your account](#signing-in-and-your-account)
 - [Working with the screens](#working-with-the-screens)
 - [Roles and access](#roles-and-access)
@@ -30,6 +40,8 @@ Installation and server administration are in the
 - [Settings](#settings)
 - [People and competence](#people-and-competence)
 - [Nonconformities and corrective actions](#nonconformities-and-corrective-actions)
+- [Read confirmations](#read-confirmations)
+- [Awareness sessions](#awareness-sessions)
 - [Document control](#document-control)
 - [Audit programme, audits and findings](#audit-programme-audits-and-findings)
 - [Organization context](#organization-context)
@@ -39,14 +51,647 @@ Installation and server administration are in the
 - [Risks and opportunities](#risks-and-opportunities)
 - [Quality objectives](#quality-objectives)
 - [Changes to the QMS](#changes-to-the-qms)
+- [Design and development](#design-and-development)
 - [External providers](#external-providers)
 - [Management review](#management-review)
-- [Measuring equipment and calibrations](#measuring-equipment-and-calibrations)
-- [Leadership evidence and awareness sessions](#leadership-evidence-and-awareness-sessions)
-- [Design and development](#design-and-development)
+- [Customers, complaints and satisfaction](#customers-complaints-and-satisfaction)
+- [Improvements](#improvements)
 - [Other registers](#other-registers)
 - [Reports and e-mail notifications](#reports-and-e-mail-notifications)
 - [Glossary](#glossary)
+
+## Leadership and top management
+
+In **Liderazgo → Liderazgo** (leadership, `/liderazgo/`), keep evidence of top
+management's commitment and of customer focus (5.1). Every role reads;
+administrators and auditors record evidence, also through MCP.
+
+1. In **Roles y responsabilidades** (roles and responsibilities), tick **Alta
+   dirección** (top management) on the roles that apply. The mark starts
+   cleared, also on existing roles. Assign those roles from each person's page.
+2. In **Liderazgo → Alta dirección**, check the active people who hold at least
+   one of those roles. Deactivated people do not appear.
+3. Press **Registrar evidencia** (record evidence) and give a date that is not in
+   the future, a person of top management, the item **5.1.1 a–j**, **Promover la
+   cultura de la calidad y el comportamiento ético** (promote a culture of
+   quality and ethical behaviour; 5.1.1, without a letter) or **5.1.2 a–c**, and
+   a description. You may add **Documento o referencia (opcional)** (document or
+   reference, optional) and any number of citations of existing management
+   reviews, communications made and quality objectives. The reference is text,
+   as in the execution records: it does not upload or replace a file.
+
+Whether the person and their role are active is checked when you record, not
+historically for the date given. Earlier dates and repetitions are allowed.
+Later changes to the person or the role do not alter the stored evidence. The
+cited records are protected against deletion; a citation does not change their
+state or imply approval.
+
+The person filter of the list offers the current top management and anyone who
+has evidence recorded, even if they no longer hold a top management role or are
+deactivated.
+
+**Evidence is never edited or deleted.** Only an Administrador from the web can
+**Anular evidencia** (annul evidence), with a mandatory reason. The annulment
+cannot be changed either: the original and the reason stay visible. Every entry
+and annulment leaves an audit record with the user and the channel used.
+
+**Cobertura por apartado** (coverage by item) shows the fourteen items (the one
+on the culture of quality and ethical behaviour sits between 5.1.1 j and 5.1.2
+a), the number of evidence entries not annulled for each and the latest one by
+date (in a tie, the one recorded last). It is not an automatic declaration of
+conformity. The list filters by item and person; unknown values do not filter.
+Cited reviews keep their own permissions: a reader without access sees their
+identifier, not their content.
+
+## Orders and contracts
+
+In **Operación → Pedidos y contratos** (orders and contracts, `/pedidos/`),
+record an order, contract or accepted quotation with a unique internal code (up
+to 50 characters), customer, date of receipt not in the future and mandatory
+requirements. The customer's reference, delivery requirements and after-sales
+requirements are optional. Filter by state, type or customer. Every role reads;
+administrators and auditors create and edit drafts.
+
+**Revisar requisitos** (review requirements) is for web administrators with a
+linked active person only. It reviews the five checks of 8.2.3: customer,
+delivery and after-sales, not stated but necessary, legal and own requirements;
+each has the result **cumple** (met), **no cumple** (not met) or **no aplica**
+(not applicable), and an optional note. Accepting requires that none is «no
+cumple» and that **Diferencias resueltas** (differences resolved) is **Sí**
+(yes). Without a documented statement from the customer, record their
+confirmation with a date not in the future and the means. The result
+accepted/rejected, the reviewing person and the server's current date are kept;
+you cannot change them. No separation between author and reviewer is required.
+
+Only an order whose **latest** review is accepted is **committed**. A reviewed
+revision is read-only. **Nueva revisión** (new revision), after acceptance or
+rejection, requires a reason and who the change has been communicated to; it
+opens the next number (1, 2, …) pending review and leaves the earlier ones
+immutable. Only the latest unreviewed one can be edited. The commercial identity
+is fixed after the first review; changed requirements are saved in the new one.
+Cancellation requires a reason and a web administrator, and freezes the order.
+Only a web administrator deletes an order that is not cancelled and has a single
+unreviewed revision. Cited customers and reviewers are protected against
+deletion. MCP maintains drafts and reads the revisions and their requirement
+reviews, but never decides, cancels or deletes.
+On the order's page, **Editar vínculos** (edit links) cites communications made
+in the 7.4 module and existing complaints from the same customer. Administrators
+and auditors can change these sets even after acceptance; a cancelled order is
+read-only. Choose «Sin comunicaciones» (no communications) or «Sin
+reclamaciones» (no complaints) to empty a set, without combining that option
+with records. The links are evidence: they do not change the requirements or
+replace a review. Cited complaints and communications are protected against
+deletion; communications made are never deleted.
+The page also lists the production orders that cite the order, without editing
+them.
+
+## Production and service
+
+In **Producción y servicio** (production and service, `/produccion/`), create a
+production or service order with a unique code of your own, a description and a
+mandatory process. You may add a customer, the exact approved version of a
+design output, a batch or reference, a responsible person and planned dates (the
+end not before the start). You do not need serial numbers.
+The **Pedido aceptado** (accepted order) is optional: a new citation requires a
+committed order and, if you give a customer, it must be the same one. You can
+keep an existing citation if the order later goes back to pending, is rejected
+or is cancelled; you can also remove it. The page links to the order and shows
+its current state. Orders cited by production cannot be deleted.
+
+The controlled conditions link exact approved or in-force document revisions that
+you may read, equipment currently fit and active people. You can replace or empty
+each set while the order is planned or in progress. Saved links are kept if the
+revision stops being in force, or the fitness or activity changes; the page shows
+the current fitness and hides the data of restricted revisions.
+Whether 8.5.1 and 8.5.2 apply is read from the approved scope, without changing
+it.
+
+Every role reads; administrators and auditors create, edit, start and finish
+orders. From the web only: **planificada → en curso → terminada** (planned → in
+progress → finished), or **planificada/en curso → cancelada** (cancelled) with a
+mandatory reason. Finished and cancelled orders allow no changes to the order.
+Only an administrator can delete a planned order without records, including its
+links; its audited snapshot remains.
+
+**Finishing an order never amounts to releasing the product.** «Terminada» means
+work finished, NOT authorization to deliver. Release (8.6) is independent and has
+a record with independent authorization. You need no records to finish an order.
+Activities after delivery are recorded in **Posventa** (after-sales, 8.5.5).
+
+### Post-delivery activities (8.5.5)
+
+In **Posventa** (`/produccion/posventa/`), record the obligation or description,
+the type (warranty, maintenance, technical assistance, withdrawal/recycling,
+supplementary service or other), the responsible person, active when chosen, and
+a mandatory planned date. You may give the origin of the requirement (legal,
+contractual, customer feedback…) and cite a customer, complaint, NC and several
+existing orders. New links require orders that are not cancelled; existing ones
+are kept. To empty them, choose «Sin órdenes» (no orders); combining it with an
+order is refused. Deactivated responsible people already cited are kept.
+
+Every role reads; administrators and auditors create and edit pending ones. On
+the web only, **Registrar realización** (record completion) requires a date not
+in the future, a result and textual evidence or a reference (not a file);
+**Anular actividad** (annul activity) requires a date not in the future and a
+reason. Completed and annulled ones are read-only. Only a web administrator
+deletes pending ones without linked orders.
+Citations are protected against deletion. Filter by state, type, customer,
+responsible person or **Vencidas** (overdue): pending with a planned date before
+today; due today does not count.
+MCP reads the whole history and creates and edits pending ones, but does not
+complete, annul or delete.
+**No activity changes the orders or releases product (8.6).**
+
+### Customer and provider property (8.5.3)
+
+In **Propiedad de terceros** (third-party property, `/produccion/propiedad/`),
+filter by owner type, state, customer or provider. To receive property, choose
+**exactly one owner** (customer or provider) and give the identification,
+description, date of receipt not in the future, active responsible person,
+location and condition on receipt. Reference or serial number and orders are
+optional; new links require orders that are not cancelled.
+Existing links are kept even if the person is deactivated or the order
+cancelled. To empty the orders, select «Sin órdenes».
+
+Every role reads; administrators and auditors record and edit custody.
+From the page, **Registrar devolución o baja** (record return or disposal)
+requires a date not in the future and a note. Returned and disposed items are
+read-only, but still accept incidents.
+Each incident is immutable: date not in the future, type (loss, damage, unfit for
+use or other), description and **mandatory notification to the owner**, with a
+date on or after the incident and not in the future, and the means or reference.
+Pending notification is not allowed. You may cite an existing complaint and/or
+NC; none are created automatically. Only a web administrator deletes property in
+custody with no incidents or orders. Citations are preserved by delete
+restrictions. MCP does not return, dispose of or delete.
+**No operation releases the product (8.6).**
+
+### Production changes (8.5.6)
+
+From **Cambios de producción** (production changes, `/produccion/cambios/`), read
+the history by state or order. Each order page lists the changes that affect it.
+Administrators and auditors propose and edit **proposed** changes: reason,
+description, actions and at least one order that is not cancelled (finished ones
+too). You may cite an authorized design change and/or a change to the QMS in any
+state. Fill in the **Revisión de los resultados** (review of the results) before
+authorizing.
+
+Only an administrator on the web, with a linked person different from **all** the
+responsible people of the affected orders, can **Autorizar cambio** (authorize
+change) or **Rechazar cambio** (reject change). Rejecting requires a reason.
+Authorized and rejected changes are immutable; no change is deleted, not even a
+proposed one: reject it.
+The orders, cited changes and authorizing person are protected against deletion.
+The record keeps the authorization, but **does not block order transitions or
+release the product**. MCP only creates, reads, lists and updates proposals.
+
+### Execution, control and preservation
+
+On the order's page, **Registros de ejecución y control** (execution and control
+records) and **Preservación** (preservation) show the history by date and
+identifier, most recent first. Every role reads; administrators and auditors add
+records. They are never edited or deleted: if you need to correct evidence,
+record another one with a reference to the earlier one.
+
+- Execution/control: in progress only. Choose inspection/control, measurement,
+  verification of conditions or other; give a date not in the future, an active
+  person, a description, a result (conforming/nonconforming) and textual
+  evidence or a reference (not a file). If it is nonconforming, link an existing
+  NC or state the actions; no NC is opened automatically.
+- Optional equipment: it must be fit on the date of the record. The last check of
+  that date or earlier is used; if there are several, the one with the highest
+  identifier. The expiry date is inclusive. The current retirement is honoured,
+  since there is no dated retirement history.
+- Preservation: in progress or finished, so that later storage is documented too.
+  Give a date not in the future, an active person, the condition/description, the
+  result and the aspect: identification, handling (including contamination
+  control), packaging, storage, transport (including transmission), protection
+  or other. You may link an existing NC.
+- Cancelled orders accept no records. Cited people, equipment and NCs are kept:
+  you cannot delete them while they are still referenced. Citations do not change
+  when a person is deactivated or equipment stops being fit.
+
+## Release
+
+In **Liberación** (release, `/liberacion/`), every role reads the register and
+filters by state, order, customer of the order or **Con concesión** (with
+concession; also **Sin concesión**, without concession).
+Unknown filter values are ignored. Administrators and auditors create a
+**draft** on exactly one finished order; it cannot change order.
+Customer, batch and traceability are inherited. There can be only one release
+that is not rejected per order. Notes are optional and the order's page links its
+releases.
+
+Add verifications with **Criterio** (criterion), **Resultado** (result:
+conforming/nonconforming), textual **Evidencia o referencia** (evidence or
+reference), **Persona**, active when chosen, and **Fecha** (date) not in the
+future (dates before the order are accepted). While it is a draft,
+administrators and auditors can edit and delete verifications; an already cited
+person is kept if later deactivated. Only a web administrator deletes the draft
+together with its verifications; every write leaves an audit entry and citations
+are protected.
+A decided release and its verifications are immutable and are never deleted.
+
+### Authorizing or rejecting
+
+Only a **web administrator**, with an **active linked person different from the
+responsible person of the order**, can decide from the page of a draft. The
+person, the user and the current date are kept, and you cannot change them.
+Authorization requires at least one verification and all of them **conforming**,
+unless there is a concession.
+An order that is no longer finished cannot be authorized.
+
+To authorize **Con concesión**, tick the box and give a reason and the active
+person who approves it. This may be the same person who decides the release: they
+are the relevant authority. You can record a concession even if all the
+verifications are conforming. The customer's approval is optional, but you must
+give the **date (not in the future) and the means or reference together**, or
+leave both empty. Concession data is not accepted unless you tick the box.
+
+To **reject**, give the reason. The release is kept and you can create another on
+the same order. Neither an authorization nor a rejection can be edited, deleted
+or decided again; nor can their verifications. The release page and the order
+page show the decision, who took it, the concession and the customer's approval.
+Cited people and the user of the decision are protected against deletion; you can
+deactivate a person without losing traceability.
+
+**Having a draft or verifications does not authorize delivery. No decision
+changes the order.** MCP creates, reads, lists and edits drafts; for
+verifications it only creates, reads and lists, and never edits, deletes or
+decides.
+
+## Infrastructure and maintenance
+
+In **Apoyo → Infraestructura** (infrastructure, `/infraestructura/`), record the
+resources that support the processes (7.1.3): unique code, name and type
+(**Edificio** building, **Equipo de proceso** process equipment,
+**Hardware/software**, **Transporte** transport or **TIC** ICT), location,
+responsible person and supported processes. The responsible person is optional
+and must be active when chosen; the historical link is kept if they are later
+deactivated. The process selection replaces the previous set; it does not change
+the resources text of the process.
+
+Give a maintenance frequency in free text and an explicit next date. The list
+filters by code, type, state, maintenance (**Vencidos** overdue or **No
+vencidos** not overdue) and process; it ignores unknown selector values. An
+element that is not retired shows **Vencido** (overdue) from the day after its
+next date, without sending notifications; the dashboard counts them on the
+**Infraestructura** card.
+
+On the element's page, press **Registrar mantenimiento** (record maintenance):
+
+1. Give the date (not in the future nor before the last maintenance), the type
+   **Preventivo** (preventive) or **Correctivo** (corrective), the result and who
+   performed it.
+2. Add mandatory evidence or a reference, such as the work report; no files are
+   attached. **No conforme** (nonconforming) requires explaining the actions
+   taken, even when a nonconformity is cited.
+3. If appropriate, manually choose an **existing nonconformity**. It is optional:
+   recording maintenance creates no nonconformity automatically.
+4. Give the new next date, later than the intervention. It is kept in the history
+   and updates the element in the same transaction, with an audit entry for both
+   records; it is never calculated from the frequency.
+
+The history is immutable on the web and in MCP: an error is corrected with a new
+intervention, without editing or deleting the earlier one. Several on the same
+day are accepted, ordered by identifier. A **retirement** prevents new
+maintenance and keeps the history. Every role reads; Administrador and Auditor
+maintain and record. Only Administrador can delete elements without history; with
+history, retire them. Cited people and nonconformities are protected against
+deletion. The organization remains responsible for carrying out the maintenance
+and keeping the evidence. The environment for the operation of processes is
+recorded separately, in the next section (7.1.4).
+
+## Process environment
+
+In **Apoyo → Ambiente de los procesos** (process environment, `/ambiente/`), keep
+the conditions needed to operate each process (7.1.4). Every role reads;
+Administrador and Auditor create, edit, retire and record checks.
+
+1. Press **Nueva condición** (new condition). Choose exactly one **Proceso**
+   (process) and one **Factor**: **Físico** (physical), **Social** or
+   **Psicológico** (psychological).
+2. Give the **Descripción** (description), **Criterio de aceptación** (acceptance
+   criterion), **Frecuencia de comprobación** (check frequency) in free text and
+   **Próxima comprobación** (next check), all mandatory. The **Responsable**
+   (responsible person) is optional and must be active when chosen; the link is
+   kept if they are later deactivated.
+3. From the condition's page, press **Registrar comprobación** (record check) and
+   give a date that is not in the future nor before the last one recorded, the
+   result **Conforme** (conforming) or **No conforme** (nonconforming), who
+   performed it and mandatory textual evidence or a reference (not a file).
+   **No conforme** requires explaining the actions taken. No NC is cited.
+4. Give the **Nueva próxima fecha** (new next date), mandatory and later than the
+   check. It is kept in the history and updates the condition in the same audited
+   transaction. It is never calculated from the frequency.
+
+The list filters by process, factor, state and due date; it ignores unknown
+selectors. **Vencida** (overdue) means not retired with a next date before today:
+the date is valid for the whole of that day. No notifications are sent. The
+process page shows its conditions with links; it does not change its resources
+text.
+
+The history is immutable on the web and in MCP: it is not edited or deleted. To
+correct it, record another check; several on the same day are accepted, in the
+order recorded. A **Retirada** (retired) condition keeps its history and accepts
+no new checks. Only a web Administrador deletes conditions without history; with
+history, retire them. Cited processes and people cannot be deleted, even after
+retirement. The organization decides whether the criteria are sufficient, carries
+out the checks and keeps the evidence; recording conditions does not prove that
+they have been checked.
+
+## Operational controls
+
+In **Operación → Controles operacionales** (operational controls,
+`/controles/`), keep the control plan of each process (8.1). Every role reads;
+Administrador and Auditor create, edit, retire and record executions. You can
+also open the controls from the process page, or press **Nuevo control** (new
+control) there.
+
+1. Choose exactly one **Proceso** (process) and give **Qué se controla** (what is
+   controlled), the **Criterio de aceptación del control** (acceptance criterion
+   of the control), the free-text **Frecuencia** (frequency), the **Registro
+   esperado** (expected record) in text and the **Próxima fecha** (next date),
+   all mandatory. **Responsable** (responsible person) is optional and must be an
+   active person when chosen; the link is kept if they are later deactivated. The
+   form shows the existing criteria of the processes as read-only reference; the
+   control's page shows those of the chosen process. The criteria and fields of
+   the process are not changed.
+2. From the control's page, press **Registrar ejecución** (record execution).
+   Give a date that is not in the future nor before the last execution, the
+   result **Conforme** (conforming) or **No conforme** (nonconforming), who
+   performed it and mandatory textual evidence or a reference (not a file).
+   **No conforme** requires explaining the actions taken. You may cite an
+   **existing nonconformity**, chosen manually; an NC is never created
+   automatically and the citation does not change the NC.
+3. Give the **Nueva próxima fecha** (new next date), mandatory and later than the
+   execution. It is kept in the history and updates and audits the control in the
+   same transaction. It is not calculated from the frequency.
+
+The list filters by process, state and due date; it ignores unknown selectors.
+**Vencido** (overdue) means not retired with a next date before today: the date
+is valid for the whole of that day. No notifications are sent.
+
+The history is immutable on the web and in MCP: it is not edited or deleted. To
+correct it, record another execution; several on the same day are accepted, in
+the order recorded. A **Retirado** (retired) control keeps its history and
+accepts no new executions. Only a web Administrador deletes controls without
+history; with history, retire them. Cited processes, responsible people and NCs
+cannot be deleted, even after retirement. The organization defines sufficient
+criteria, carries out the controls and keeps the evidence; a plan with no
+executions does not demonstrate that it is met.
+
+## Measuring equipment and calibrations
+
+**Equipos y calibraciones** (measuring equipment, `/equipos/`), in the
+**Apoyo** menu, supports clause 7.1.5. Every role reads it; administrators and
+auditors create and edit equipment and record checks; only administrators delete
+equipment that has no checks yet.
+
+The list shows each equipment's state (**Apto**, **No apto · fuera de
+servicio**, **Vencido**, **Sin comprobar** or **Retirado**) and filters by code
+and by state. The dashboard card **Equipos de seguimiento y medición** counts the
+equipment in use that is overdue, unfit or never checked.
+
+Each equipment record has a unique **Código**, **Nombre**, **Número de serie**,
+**Ubicación**, **Uso previsto** and **Responsable**, plus two optional texts:
+
+- **Identificación del estado de calibración** (how the calibration status is
+  identified: which label the equipment carries and where it is placed).
+- **Medidas de protección** (how it is protected against adjustment, damage or
+  deterioration: storage, handling, seals).
+
+You set and change them wherever the other fields can be changed. An empty value
+is shown as «Sin registrar».
+
+Each calibration or verification is recorded from the equipment page with
+**Registrar comprobación**. Besides the date, type, result, who performed it and
+the traceability reference, every new check answers **Etiqueta de estado
+actualizada** (status label updated) and **Protección intacta** (protection
+intact) with **Sí** or **No**. Both answers are required. If either is **No**, the
+**Observación** is required too. The answers do not change the result, the next
+date, the impact evaluation, the cited standard or the certificate rules.
+
+Checks cannot be edited or deleted, so a wrong answer is corrected with a new
+check. Checks recorded before these answers existed keep them empty and show
+«No registrado»; nothing is filled in afterwards.
+
+The organization remains responsible for applying the label and the protection
+in practice, for deciding which measures are enough for each item, and for
+acting on the observations. The application records what was done; it does not
+verify it.
+
+## Knowledge and lessons
+
+In **Apoyo → Conocimientos y lecciones** (knowledge and lessons,
+`/conocimientos/`), keep the organization's know-how and the lessons learned in a
+single register. Every role reads. Administrador and Auditor create, edit and
+retire; only Administrador can delete items that nothing cites. MCP never
+deletes.
+
+1. Press **Nuevo conocimiento** (new knowledge) and choose **Conocimiento de la
+   organización** (organizational knowledge) or **Lección aprendida** (lesson
+   learned) under **Tipo** (type).
+2. Write a mandatory **Título** (title) and **Resumen** (summary). The summary
+   holds the content of the knowledge, not just a reference. **Origen** (source)
+   is optional free text: an external source, an experience or a reference.
+3. Choose an active **Responsable** (responsible person). If they are later
+   deactivated, they stay listed and you can edit the rest of the data; to change
+   them, choose another active person. A person responsible for an item cannot be
+   deleted.
+4. If you want to review it periodically, give the **Próxima revisión** (next
+   review). The date stays valid during that day; the next day it shows
+   **Revisión vencida** (review overdue). Without a date nothing falls due. Edit
+   the date when you record the review.
+5. When it stops being used, edit it and mark it **Retirado** (retired) instead
+   of deleting it. Its page stays readable and it never shows as overdue for
+   review.
+
+The list hides retired items when you open it. Use **Tipo**, **Revisión**
+(review) and **Estado** (state) to filter; **Retirados** shows retired items only
+and **Todos** (all), both states.
+Changes are kept in the audit log; saving without changes creates no extra entry.
+
+### Links to preserve and pass on knowledge
+
+In the form you can select several existing records:
+
+- **Procesos afectados** (affected processes): the processes where the knowledge
+  applies.
+- **Documentos donde se recoge** (documents that record it): the controlled
+  documents that explain it. Only documents in use are accepted for a new link
+  (not withdrawn; they are not required to have a published revision yet).
+- **Personas expertas** (experts): active people who hold it, besides the
+  responsible person. You may also include the responsible person if they are one
+  of the experts.
+- **Formación para transmitirlo** (training to pass it on): **Capacitaciones**
+  (training) sessions.
+- **Requisitos de competencia** (competence requirements): what the roles need to
+  know or demonstrate.
+
+Hold Ctrl (Cmd on macOS) to select or remove several options. Saving replaces the
+selection of each group; leaving it empty removes those links. A person already
+linked is kept even if later deactivated, and a document already linked is kept
+even if withdrawn. The form marks them.
+A new choice of a deactivated person or a withdrawn document is refused.
+
+To record which record a lesson comes from, choose **at most one** of **Origen: no
+conformidad** (nonconformity), **Origen: hallazgo de auditoría** (audit
+finding), **Origen: mejora** (improvement) and **Origen: acción de revisión por
+la dirección** (management review action). Leave the others empty.
+To change the type of source, empty the previous one in the same save.
+This optional link is also accepted on **organizational knowledge**; it is not
+lost if you change its classification. **Origen** remains independent free text.
+It is recorded by hand and nothing is created automatically.
+
+The page shows the links and lets you open the cited records. Training opens its
+PDF; a requirement opens the list of requirements of its role. A link grants no
+extra permissions: a restricted source or a document you cannot see does not
+reveal its data. Cited records are not changed by linking them.
+
+Changes to the selections are audited on the knowledge item itself. Retiring it
+keeps all the links and still protects the cited records against deletion; to
+delete one of them, remove the link first. Cited experts cannot be deleted
+either: deactivate them. Deleting a knowledge item with no incoming citations
+removes its own links, not the records they point to.
+
+## Communication plan
+
+In **Apoyo → Plan de comunicación** (communication plan, `/comunicaciones/`),
+plan the communications of clause 7.4. **The plan does not prove that the
+communication took place. The application sends nothing.** Record each
+communication made separately, with its date and evidence.
+
+Every role reads. Administrador and Auditor create, edit and retire; only
+Administrador deletes entries that nothing cites. MCP never deletes.
+
+1. Press **Nueva comunicación planificada** (new planned communication) and write
+   the **Asunto** (subject, up to 200 characters) and **Contenido o propósito**
+   (content or purpose), both mandatory.
+2. Choose the **Ámbito** (scope): **Interna** (internal), **Externa** (external)
+   or **Ambas** (both). Select existing **Partes interesadas destinatarias**
+   (recipient interested parties), **Clientes destinatarios** (recipient
+   customers), **Proveedores destinatarios** (recipient providers) or **Personas
+   destinatarias** (recipient people) and, if you wish, add a free-text
+   **Descripción de destinatarios** (description of recipients). At least one
+   link or a description is mandatory: **Indica al menos un destinatario o una
+   descripción de destinatarios.** You can combine all the groups.
+3. Choose the **Canal** (channel): **correo** (e-mail), **reunión** (meeting),
+   **teléfono** (telephone), **tablón o intranet** (notice board or intranet),
+   **web** or **otro** (other). **Detalle del canal** (channel detail) is
+   optional text.
+4. Choose **Quién comunica** (who communicates): an active person, mandatory.
+   Write the **Frecuencia o desencadenante** (frequency or trigger) and the
+   **Próxima fecha** (next date), both mandatory. The date is valid for the whole
+   of that day; the next day it shows **Vencida** (overdue). It is not
+   recalculated automatically and no sending is scheduled.
+5. Save. The page shows all the data and links the recipients. **Editar
+   comunicación planificada** (edit planned communication) changes them or marks
+   it **Retirada** (retired) when it is no longer used. It stays readable and
+   never appears as overdue.
+   The **Plan de contingencia** (contingency plan) box marks the plan as a
+   contingency one (see [Communication to customers in a contingency
+   (8.2.1 e)](#communication-to-customers-in-a-contingency-821-e)).
+   The page and the list show the mark.
+
+The list hides retired entries by default. Filter by **Ámbito**, **Canal**,
+**Vencimiento** (due date), **Estado** (state) and **Plan de contingencia**
+(**Todos** all, **Solo planes de contingencia** contingency plans only or **Sin
+marca de contingencia** without the contingency mark); press **Filtrar**
+(filter). **Retiradas** shows only those entries and **Todas** (all), both
+states. The selection is kept when you change page.
+
+Hold Ctrl (Cmd on macOS) to select or remove several options. Saving replaces
+each selected group; emptying it removes those links, as long as another
+recipient or a description remains. New links require active people and
+providers that are not blocked. People already chosen, including the one who
+communicates, are kept even if deactivated; providers already linked are kept
+even if blocked. Customers and interested parties have no active state.
+
+Cited recipients and the person who communicates cannot be deleted, also after
+the plan is retired. People are deactivated; to remove another record, delete its
+links first. The selections are audited with the plan; saving without changes
+adds no audit entry and a refusal changes nothing.
+
+### Recording a communication made
+
+On the page of an entry in use, Administrador and Auditor can press **Registrar
+comunicación** (record communication):
+
+1. Give the **Fecha de comunicación** (communication date), mandatory and never
+   in the future. To keep the order of the history, a date before the last
+   communication recorded for that entry is not accepted; the same day is.
+2. Choose **Quién comunicó** (who communicated), an active person. The form
+   suggests the person of the plan; if they have been deactivated, choose another
+   active one. Give the **Canal utilizado** (channel used) and, if you wish, its
+   detail and the actual **Destinatarios de la comunicación** (recipients of the
+   communication). The channel, detail and recipients start with those of the
+   plan, but you can change them. You can add free text and select **Partes
+   interesadas que recibieron la comunicación** (interested parties that received
+   the communication) from the 4.2 register; these actual selections are not
+   copied from the plan.
+3. If you wish, add a **Resumen de lo comunicado** (summary of what was
+   communicated). You must write the **Evidencia o referencia** (evidence or
+   reference): for example, the minutes, the e-mail reference or the attendance
+   list. It is text, not a file upload.
+4. You must choose the **Nueva próxima fecha** (new next date), later than the
+   communication date. It starts empty: it is not calculated from the frequency
+   or copied from the previous one. On saving, it is applied to the plan in the
+   same transaction, and both the change to the plan and the new record are
+   audited.
+
+The **Historial de comunicaciones** (communication history) on the page shows the
+most recent dates first; in ties, the one recorded last. It keeps the actual
+channel and recipients, the summary, the evidence and the next date chosen at the
+time.
+Records **are not changed or deleted**, neither from the web nor from MCP: to
+correct one, record another communication explaining the correction.
+
+**Registro de comunicaciones** (communications log, `/comunicaciones/registro`),
+reachable from the plan or its page, lets every role filter by **Entrada del
+plan** (plan entry), **Quién comunicó**, **Desde** (from) and **Hasta** (to),
+both dates inclusive. It includes the history of retired entries and deactivated
+people. The selections are kept when you change page.
+
+A retired entry keeps its history but accepts no new records. An entry with
+communications made cannot be deleted: retire it. The person who communicated is
+protected against deletion even if they no longer appear in the plan or the entry
+is retired; you can deactivate them.
+A refusal changes neither the plan nor the log nor the audit trail.
+
+### Disseminating the quality policy
+
+1. Create or reuse a communication plan with scope **Externa**, with the subject
+   **política de la calidad** (quality policy), recipients from the 4.2 register
+   and the intended channel.
+2. After communicating, press **Registrar comunicación**. Select the **Revisión
+   de la política difundida (opcional)** (revision of the policy disseminated,
+   optional) and the **Partes interesadas que recibieron la comunicación**, as
+   well as the date, channel, evidence and new next date. Select the actual
+   recipients even if they differ from the plan.
+3. Save and check the **Comunicación registrada** (recorded communication) link
+   from the history. The page of the policy document lists the disseminations of
+   all its revisions, next to its public publication state; the page of each
+   interested party shows only the disseminations that name it as an actual
+   recipient. All three pages link the record, the policy and the interested
+   parties.
+
+The citation must be of category `POLITICA_CALIDAD` and have been in force on the
+date communicated: `effective_from ≤ date < obsolete_from` (no upper limit if it
+has not become obsolete). The date it came into force is included; the date it
+became obsolete is excluded, also when the document is withdrawn. Drafts,
+revisions in review or approved but not published, other categories and revisions
+without an effective date are not accepted. Being the current revision does not
+allow citing it before it came into force. A revision already obsolete can be
+cited for a historical communication within its period of validity, respecting
+the chronological order of the 7.4 log.
+
+Both fields are optional for other communications. The selections are audited and
+immutable once the record is created: they are not edited or deleted. Cited
+interested parties and revisions are protected against deletion; a cited policy
+cannot change category. Publishing the policy does not by itself record or carry
+out a dissemination, and a dissemination does not by itself prove understanding:
+the organization communicates and keeps the evidence.
 
 ## Signing in and your account
 
@@ -776,6 +1421,161 @@ the closing or cancellation date (with the reason), and a table of its
 corrective actions with their dates, status and verification (result, date,
 verifier and evidence).
 
+## Read confirmations
+
+**Confirmaciones de lectura** (read confirmations, `/confirmaciones/`), under
+**Apoyo**, keeps evidence of reading for clauses 5.1, 5.2 and 7.3. Every role
+reads and creates them, for themselves or for another person. **Documento**
+(document) confirmations are immutable, old ones included: they are not edited or
+deleted. **Objetivos de calidad** (quality objectives) confirmations can still be
+edited by every role, and only an administrator deletes them, on the web. Every
+change keeps authorship and audit history.
+
+1. Press **+ Nueva confirmación** (new confirmation) and choose the **Persona**
+   (person), active when selected.
+2. Choose the **Tipo** (type): **Documento** requires the **Revisión del
+   documento** (document revision) currently in force, of any category and of a
+   document in use. Drafts, revisions in review, approved but unpublished ones,
+   obsolete ones and withdrawn documents are refused. You cannot confirm the same
+   revision twice for the same person while a confirmation that is not annulled
+   exists. **Objetivos de calidad** requires the revision to be left empty. No
+   list of objectives is frozen: you can explain what was communicated in
+   **Notas** (notes).
+3. Give the **Fecha de confirmación** (confirmation date; today by default, never
+   in the future) and optional **Notas**; press **Crear** (create).
+
+The list filters by person, type and revision; it shows the most recent dates
+first and, in ties, the entry recorded last. Unknown values do not filter. The
+confirmation's page offers **Editar** (edit) and, for administrators,
+**Eliminar** (delete) for objectives only. A cited person cannot be deleted; the
+RESTRICT foreign keys also keep the cited revision.
+
+To correct a document confirmation, an Administrador on the web presses
+**Anular** (annul) and gives the mandatory **Motivo de anulación** (reason for
+annulment). The annulment is not changed or repeated: the original and the reason
+stay visible as **Anulada** (annulled). It does not count towards the status and
+allows another correct confirmation to be recorded.
+MCP creates and reads confirmations, but never annuls.
+
+### Documents that require confirmation and status per person
+
+On the page of any document, a web Administrador presses **Requerir confirmación
+de lectura** (require read confirmation) or **Desactivar requisito de lectura**
+(turn off the reading requirement). The mark starts cleared, also for existing
+documents. It is an explicit and audited action; it does not change the content
+or publish a revision, and it is not available through MCP.
+
+Each person's page shows **Estado de lectura de documentos requeridos** (reading
+status of required documents): **Confirmada** (confirmed) if they have a
+confirmation that is not annulled for the revision in force, and **Pendiente**
+(pending) if not. A new revision in force requires confirming again without
+losing the earlier history. Only documents visible to the person reading are
+listed; without a revision in force it says **Sin revisión vigente** (no revision
+in force), never the draft.
+**Historial de confirmaciones** (confirmation history) also keeps annulled and
+old ones, even if the person is later deactivated. The document page shows the
+**Lecturas de la revisión vigente** (readings of the revision in force), with
+person, date and a link to the confirmation.
+
+A policy is recorded as a document of category **Política de Calidad**.
+Historical rows keep their revisions and possible duplicates unaltered; the rules
+on being in force and uniqueness apply to new confirmations. It is not an
+electronic signature or automatic proof of understanding, and it does not change
+the visibility of the document text.
+
+When PostgreSQL is upgraded, the migration adds the document categories that were
+missing. Undoing it removes the confirmations, but keeps the values added to the
+native enumeration so as not to put existing documents at risk.
+
+## Awareness sessions
+
+**Sensibilización** (awareness, `/sensibilizacion/`), under **Apoyo**, records
+the sessions of clause 7.3. Every role reads, creates, edits and closes sessions
+on the web; only administrators delete drafts. Every change keeps authorship and
+audit, the attendees' results included.
+
+1. Press **+ Nueva sesión** (new session), give the date and **Impartida por**
+   (delivered by; an active person).
+2. Tick at least one topic from the fixed list: a) the quality policy; b) the
+   relevant objectives; c) contribution to the effectiveness of the QMS and the
+   benefits of improved performance; d) the implications of not conforming with
+   its requirements; and culture of quality and ethical behaviour (without a
+   letter). Earlier sessions do not have this last topic marked.
+3. Select at least one active attendee and, optionally, exact document revisions.
+   Any existing revision is accepted; unlike new document read confirmations, it
+   need not be in force. Their identifiers give no access to the text.
+   If the session communicated the responsibilities and authorities of one or
+   more roles (clause 5.3), choose them in **Roles cuyas responsabilidades y
+   autoridades se comunicaron (opcional)** (roles whose responsibilities and
+   authorities were communicated, optional). Like the document revisions, the
+   roles can be changed and removed only while the session is a draft, and are
+   fixed when it is closed; earlier sessions cite none. An unknown role is
+   refused (**El campo «role_ids» no corresponde a ningún rol.**).
+   Add the evidence or reference, such as minutes or an attendance list.
+4. On the session's page, press **Registrar resultado** (record result) for each
+   attendee: **Comprende** (understands) or **Requiere refuerzo** (needs
+   reinforcement), checked by **Pregunta** (question), **Cuestionario**
+   (questionnaire) or **Observación** (observation). If they need reinforcement,
+   give the action that will be taken.
+5. Press **Cerrar sesión** (close session). Evidence, attendees and a complete
+   result for each one are required. Closing is irreversible: the session,
+   attendees, results, documents and objective snapshot cannot be edited or
+   deleted, not even through MCP. A session with reinforcement can be closed if
+   it gives the action.
+
+If b) was covered, closing copies the objectives whose state is **Activo**
+(active) at that moment: title, identifier, target, unit and direction (greater
+than or equal / less than or equal). The objectives model has no separate code.
+«Vigentes» (current) means here the active state, without filtering by period
+dates; it does not include achieved, not achieved or cancelled ones. The
+snapshot is shown on the page and does not change if an objective is later
+edited, cancelled or deleted. Without b), it stays empty.
+Existing read confirmations are not changed and do not get this snapshot.
+
+The list filters by state and by the person who delivered the session; unknown
+values are ignored. Cited people and revisions cannot be deleted, nor can cited
+roles (see [Roles and responsibilities](#roles-and-responsibilities)); people
+deactivated later keep their historical citations.
+The session page shows its roles, or **Sin roles citados.** (no roles cited). The
+record does not assess understanding automatically or keep the referenced files.
+
+### Status per person
+
+From the session list, press **Estado por persona** (status per person,
+`/sensibilizacion/estado`). Every role reads this list of active people, sorted
+by name: the last **closed** session each person attended (date and link), their
+result, status and pending reason. Delivering a session without attending does
+not count. The last one is the one with the most recent date; in ties, the one
+with the highest identifier. Drafts do not count, even if they have results.
+
+| Status | Reason |
+|---|---|
+| **Pendiente** (pending) | **Sin sesión**: they have no closed session as attendee |
+| **Pendiente** | **Requiere refuerzo**: that is their result in the last closed session |
+| **Pendiente** | **Antigüedad mayor que la periodicidad** (older than the period): the last closed session is before the cut-off date |
+| **Al día** (up to date) | Their last closed session has the result **Comprende** and is not before the cut-off date |
+
+If reinforcement and age coincide, **Requiere refuerzo** is shown. A new closed
+session with the result **Comprende** and within the period brings the person up
+to date. Filter by **Estado** (status) and **Motivo pendiente** (pending reason)
+and press **Buscar** (search); both combine and unknown values are ignored.
+**Limpiar** (clear) restores the list. Each person's page also shows their status
+and their sessions with date, state, result and link, drafts included and
+identified as such. Inactive people keep that information on their page, but do
+not appear in the coverage list. Reading these screens changes no records.
+
+**Server period:** `AWARENESS_PERIOD_MONTHS` is a positive integer, with a
+default of **12**, defined in `app/config.py`. Administration can set it with the
+environment variable of the same name before starting the application; it is not
+changed from these screens. Both read the same setting. The cut-off date is today
+in the organization's time zone minus that number of **calendar months**,
+adjusted to the last day of the target month if the original day does not exist.
+A session on the cut-off date is still up to date; only an earlier one is pending
+for age. For example, on 30/11/2026, with 12 months, the cut-off is 30/11/2025;
+with 9 months, it is 28/02/2026. On 29/02/2024, with 12 months, it is
+28/02/2023. The organization decides on a suitable period, holds the sessions,
+checks understanding and keeps the referenced evidence.
+
 ## Document control
 
 **Documentos** (`/documents/`, ISO 9001:2026 clause 7.5) controls the
@@ -815,7 +1615,7 @@ Press **+ Nuevo documento** and fill in:
   **Instrucción de Trabajo**, **Plan de Acción Correctiva**, **Plan de Acción
   Preventiva**, **Registro de Calidad**, **Informe de Revisión por la
   Dirección**, **Política de Seguridad y Salud Ocupacional**, **Indicador de
-  Desempeño**, **Plan de Capacitación** or **Otro**;
+  Desempeño**, **Plan de Capacitación**, **Política de Calidad** or **Otro**;
 - **Propietario** (owner, a person, required);
 - **Próxima revisión** (next periodic review date, optional);
 - **Autor de la revisión 1** and **Contenido** (the text of revision 1).
@@ -858,6 +1658,37 @@ and a change is refused.
 6. **Discard.** **Descartar borrador** deletes a later draft and its file.
    Revision 1 of a document that has never been in force cannot be discarded:
    withdraw the document instead.
+
+### Publishing the policy for external interested parties
+
+1. Create a document of category **Política de Calidad** and bring its approved
+   revision to **Vigente** (in force) by following the revision workflow.
+2. As administrator, open its page and press **Activar publicación pública**
+   (turn on public publication) under **Publicación externa** (external
+   publication). This action is attributed and audited; it is not available to
+   auditors, operativo users or MCP.
+3. Share the URL shown on the page: `/politica-calidad`. It needs no sign-in and
+   does not include the internal navigation or user menu.
+
+The public sees only the title, revision number, effective date, text and file
+download link of the revision **Vigente** of the policies whose publication has
+been turned on. They do not see drafts, obsolete revisions, other documents,
+authors, approvers, internal notes or the audit trail. The file is exactly the
+verified attachment of that revision; no new PDF is generated if there is no
+attachment.
+
+**Activar publicación pública** does not bring a draft into force: without a
+revision in force no content is shown. A new revision that comes into force
+automatically replaces the previous one on the public page and its previous
+download link stops being available. **Desactivar publicación pública** (turn off
+public publication) removes public access to the text and the file; withdrawal
+also hides them. Public responses are not cached, although copies someone has
+already downloaded cannot be recalled. Turn publication off before changing the
+category of the document. When there are no policies available, the page shows a
+neutral message, without saying whether internal policies exist.
+
+Public availability does not by itself record to whom the policy has been
+disseminated, or prove that it was understood.
 
 ### Attachments
 
@@ -1817,6 +2648,220 @@ MCP server (see [Agents and API tokens](#agents-and-api-tokens)).
 The changes of the period are also a management review input (see
 [Inputs (9.3.2)](#inputs-932)).
 
+## Design and development
+
+**Operación → Diseño y desarrollo** (design and development, `/diseno/`) records
+the design projects for products and services (8.3). Every role reads;
+Administrador and Auditor create and maintain projects, stages, inputs, outputs
+and planned controls, and record immutable evidence of review, verification and
+validation. Approved outputs are kept by version; authorized changes open new
+drafts. Only an Administrador with a linked person different from the project's
+responsible person approves outputs, authorizes or rejects changes and approves
+the closure. These decisions are not available through MCP.
+
+1. Press **Nuevo proyecto** (new project). Write the **Título** (title, up to 200
+   characters) and **Producto o servicio que se diseña** (product or service
+   being designed), both mandatory.
+2. Choose an active **Responsable** (responsible person), mandatory. Add, if
+   appropriate, a **Cliente** (customer), several **Procesos vinculados** (linked
+   processes), **Inicio previsto** (planned start) and **Fin previsto** (planned
+   end). If you give both dates, the end cannot be before the start. A saved
+   responsible person is kept even if later deactivated.
+   Choose also, if appropriate, several **Partes interesadas que participan**
+   (interested parties that take part; those of the 4.2 register) and write
+   **Participación de las partes interesadas** (how they take part): a single
+   text for the whole project on how they participate (8.3.2). Both fields are
+   optional and can be changed or emptied while the project is in **borrador**
+   (draft), **planificado** (planned) or **en curso** (in progress); on a
+   completed or cancelled project they are read-only, like the other fields. The
+   project page links each cited party.
+3. Tick **Crear etapas iniciales** (create initial stages) only if you want the
+   editable sequence Planificación, Entradas, Diseño, Revisión, Verificación,
+   Validación and Cierre (planning, inputs, design, review, verification,
+   validation and closure). All start pending, with the project's responsible
+   person. Without it, the project starts with no stages.
+4. Save. On the project page, **Añadir etapa** (add stage) records the **Nombre**
+   (name), an active **Responsable** and an optional **Fecha prevista** (planned
+   date). **Editar / ordenar** (edit / reorder) changes these data and the
+   **Posición** (position, from 1); a new stage without a position goes last. You
+   cannot move a stage to another project.
+5. To finish a stage, mark **Finalizada** (finished) and give the **Fecha de
+   finalización** (completion date), mandatory only when finishing and never in
+   the future. A finished stage is not edited, reordered or deleted; nor can you
+   shift it by inserting, moving or deleting an earlier stage.
+
+### Project lifecycle
+
+| State | Action on the page | Result |
+|---|---|---|
+| **borrador** | **Planificar** (plan), with at least one stage | **planificado** |
+| **planificado** | **Iniciar** (start) | **en curso** |
+| **borrador**, **planificado** or **en curso** | **Cancelar proyecto** (cancel project), with a non-empty **Motivo de cancelación** (reason) | **cancelado** (cancelled), keeps the reason |
+
+Administrador and Auditor perform these actions on the web only. The state is not
+chosen in the form. The closure **en curso → completado** (completed) requires
+the independent approval described below. A cancelled or completed project and
+its stages, inputs, outputs, controls and changes are read-only, with no
+reopening. Only Administrador deletes a **draft project without stages, inputs,
+outputs or controls** (its interested party citations are deleted with it);
+Administrador and Auditor can delete pending stages when no control cites them
+and no finished stage is shifted.
+
+The list filters by **Estado** (state), **Responsable** and **Cliente**. The list
+and the page show whether 8.3 applies according to the approved scope and its
+justification when it does not. **This module changes neither the scope nor its
+exclusions**; creating a project does not decide whether it applies to the
+organization.
+
+MCP agents can read, create and update projects with the `design_projects`
+module, including `stakeholder_ids` and `stakeholder_participation`, and outputs
+with `design_outputs` (see [`mcp.md`](mcp.md)); MCP never deletes, approves,
+authorizes or completes.
+
+### Design inputs and outputs (DD2)
+
+The project page shows **Entradas del diseño** (design inputs, 8.3.3) and
+**Salidas del diseño** (design outputs, 8.3.5). Press **Añadir entrada** (add
+input) or **Añadir salida** (add output), choose the **Tipo** (type) and write the
+**Texto** (text), both mandatory. Outputs also need non-empty **Criterios de
+aceptación** (acceptance criteria). Each section can be filtered by type.
+
+- Input types: **funcional o de desempeño** (functional or performance), **legal
+  o reglamentario** (legal or regulatory), **conocimiento previo** (previous
+  knowledge), **consecuencias de fallo** (consequences of failure), **otro**
+  (other).
+- Output types: **especificación** (specification), **plano o dibujo** (plan or
+  drawing), **procedimiento o instrucción** (procedure or instruction),
+  **prototipo o muestra** (prototype or sample), **software**, **información para
+  el uso previsto** (the information that the product or service needs to be used
+  as intended, 8.3.5), **otro**. **Información para el uso previsto** goes through
+  versions, acceptance criteria and independent approval like the other types.
+- You may choose an optional **Revisión de documento controlado** (controlled
+  document revision): it must be approved or in force and you must be able to read
+  it. Drafts, revisions in review, unknown ones or ones you cannot read are not
+  accepted.
+- The link cites that exact revision, not the document or its latest version. The
+  link opens the text of that revision. If it later becomes obsolete, the link is
+  kept and you can save other changes without losing it. Choose **Sin revisión**
+  (no revision) to remove it. Cited revisions are protected against deletion by
+  RESTRICT; document control only discards drafts, which cannot be cited here.
+- Every role reads the items, but only sees links and data of the revisions they
+  may read. Otherwise **Revisión vinculada** (linked revision) appears, without
+  code, title or link. MCP returns only the revision identifier, like other links
+  between records.
+- Administrador and Auditor can edit **draft** inputs and outputs while the
+  project is neither cancelled nor completed. They cannot move them to another
+  project. Inputs and first draft versions can be deleted from the web; versions
+  opened by a change are kept even as drafts. MCP creates and edits drafts, never
+  deletes or approves. Inputs have no versions.
+
+Cited responsible people, customers, processes and interested parties are
+protected against deletion by RESTRICT foreign keys; to remove an optional link,
+edit the project first. An interested party cited by a design project cannot be
+deleted: **No se puede eliminar una parte interesada que citan proyectos de
+diseño: quita la cita de los proyectos que aún se pueden editar; los proyectos
+completados o cancelados la conservan como evidencia.** Changes to processes and
+interested parties are audited with the project. Every write keeps attribution
+and audit; saving without changes writes nothing and a refusal changes neither
+data nor audit. MCP reads, creates and edits the ordinary fields, never
+transitions or deletions.
+
+### Design controls (DD3)
+
+On the project page, **Controles del diseño** (design controls) separates what is
+planned from the evidence. Every role reads; Administrador and Auditor plan, edit
+pending plans, retire them with a justification and record controls performed.
+
+1. Press **Planificar control** (plan control). Choose the **Tipo** (type):
+   **revisión** (review), **verificación** (verification) or **validación**
+   (validation). Write the **Descripción o propósito** (description or purpose)
+   and choose an active **Responsable**; both are mandatory. You may add an
+   **Etapa** (stage) of the same project and a **Fecha prevista**. Plans are
+   maintained on **borrador**, **planificado** or **en curso** projects, while
+   they are pending.
+2. On a **planificado** or **en curso** project, press **Registrar control**
+   (record control). Choose the type and the active responsible person, give the
+   **Fecha del control** (date of the control; mandatory, never in the future),
+   the **Resultado** (result) and a non-empty **Evidencia o referencia**. It is
+   text, not a file upload. If the result is **conforme con observaciones**
+   (conforming with observations) or **no conforme** (nonconforming), also write
+   the **Acciones** (actions); with **conforme** (conforming) they are optional.
+   You may link a stage and a planned control of the same project; the plan must
+   be of the same type as the record.
+3. You can record several controls of the same type, date or plan, also earlier
+   controls recorded later. The history shows the most recent dates first; in
+   ties, the one recorded last. **Records are not edited or deleted**, neither on
+   the web nor through MCP. To correct one, add another record and explain the
+   correction in its evidence.
+
+**Plan resolution:** it shows **Resuelto** (resolved) if it has at least one
+linked record that is **conforme** or **conforme con observaciones**, or if it is
+retired with a justification. **no conforme** does not resolve it; a later
+nonconforming record does not undo an earlier resolution. A record not linked to
+the plan does not resolve it. Resolution is calculated, not marked by hand; it
+does not approve or complete the project; closure requires an independent
+approval.
+
+To skip a pending plan, write the **Justificación de la retirada** (justification
+for retiring it) and press **Retirar control planificado** (retire planned
+control). An empty justification is not accepted. The plan is **Retirado**
+(retired), keeps its reason and counts as resolved. Plans are not deleted: that
+way every omission is justified. A resolved plan no longer changes or is
+reactivated. A plan still pending with nonconforming records can be edited or
+retired, but cannot change type if a record cites it.
+Saving an edit form without changes creates no audit entry.
+
+Responsible people and stages cited by plans or records cannot be deleted, not
+even after the plan is retired; deactivate the people. Nor is a project with
+controls deleted. Cancelled or completed projects accept no writes to controls.
+Refusals are explained and change neither data nor audit.
+
+### Approving outputs, authorizing changes and completing (8.3.5–8.3.6)
+
+1. Under **Salidas del diseño**, review the content and acceptance criteria. As an
+   independent Administrador, press **Aprobar** (approve). The person and the date
+   are recorded: that version is no longer edited or deleted, not even through
+   MCP.
+2. To modify it, press **Proponer cambio** (propose change) under **Cambios del
+   diseño** (design changes). Give a non-empty **Motivo** (reason), **Impacto**
+   (impact) and **Acciones**. Select at least one **Salida afectada** (affected
+   output): it must be a current approved version of the same project. You may
+   leave the **Revisión** (review) pending when proposing, but it is mandatory to
+   authorize. Administrador and Auditor can edit proposals on the web.
+3. An Administrador other than the responsible person presses **Autorizar**
+   (authorize), or writes a **Motivo del rechazo** (reason for rejection) and
+   presses **Rechazar** (reject). The authorization keeps person and date. A
+   decision is not changed or deleted; rejections are kept too. If the outputs
+   change while a proposal is being reviewed, update its links before authorizing
+   it.
+4. Administrador or Auditor presses **Aplicar cambio: abrir nuevas versiones**
+   (apply change: open new versions). It is a single operation for all the
+   affected outputs: it copies their text, criteria and exact document citation
+   into new numbered drafts. The change stays immutable and is applied only once.
+   If another authorization has already opened a later version of some output,
+   this application is refused as a whole; propose a new change on the current
+   versions, without deleting the earlier one.
+   Edit and approve the new drafts. **Historial de versiones** (version history)
+   keeps earlier versions readable; numbering belongs to each original output.
+5. When the project is **en curso**, look at **Completar proyecto** (complete
+   project). The page shows each pending condition. To complete you need **at
+   least one output**, all its current versions approved, all planned controls
+   resolved, no **propuesto** (proposed) change and no **authorized change not yet
+   applied**: apply each authorized change and approve its new versions before
+   closing. The independent Administrador presses **Completar proyecto**: person
+   and date are saved under **Aprobación final** (final approval) and the whole
+   project becomes read-only, including submissions without changes. Evidence is
+   never deleted.
+
+The separation compares the person linked to the user with the responsible
+person, not the name or the numeric identifier of the user. If you have no linked
+person, it is refused with **Tu usuario debe tener una persona vinculada para
+aprobar.** Link the user from **Personas** before approving. The forms accept no
+files or extraneous fields; a refusal changes neither data nor audit.
+
+Through MCP you can read the whole history and propose changes, but not edit
+proposals, approve outputs, authorize, reject, apply or complete.
+
 ## External providers
 
 **Proveedores** (`/proveedores/`, menu **Operación**) is the register of external
@@ -2087,9 +3132,11 @@ the period, next to its comment:
   owner, the most overdue first. Each list shows ten at most and says when
   there are more (**Se muestran los 10 más recientes de …**);
 - **d)** training: sessions, hours and topics;
-- **e)** the effectiveness of actions on risks and opportunities: each action
-  records its own (see [Actions](#actions)), but the review does not summarize
-  it yet, so the comment covers it;
+- **e)** the **Eficacia de las acciones de riesgos y oportunidades**
+  (effectiveness of actions on risks and opportunities, 9.1.3 e): actions
+  completed in the period, effective, not effective and not assessed, with a row
+  for risks and one for opportunities and the list of ineffective actions, next
+  to the comment;
 - **f)** improvements implemented in the period.
 
 The figures count the period up to its end, or up to today when the end is
@@ -2152,119 +3199,205 @@ decision:
   completion date and result;
 - the date the minutes were generated.
 
-## Measuring equipment and calibrations
+## Customers, complaints and satisfaction
 
-**Equipos y calibraciones** (measuring equipment, `/equipos/`), in the
-**Apoyo** menu, supports clause 7.1.5. Every role reads it; administrators and
-auditors create and edit equipment and record checks; only administrators delete
-equipment that has no checks yet.
+### Customers (8.2)
 
-The list shows each equipment's state (**Apto**, **No apto · fuera de
-servicio**, **Vencido**, **Sin comprobar** or **Retirado**) and filters by code
-and by state. The dashboard card **Equipos de seguimiento y medición** counts the
-equipment in use that is overdue, unfit or never checked.
+**Clientes** (customers, `/clientes/`), under **Operación**, opens the register
+by name, with search and pages. An administrator or auditor records **Nombre**
+(name), **NIF** (tax id), **Persona de contacto** (contact person), **Correo
+electrónico** (e-mail), **Teléfono** (telephone) and **Notas** (notes). The name
+is mandatory and unique. The NIF is optional and unique when given: it is stored
+in upper case, without spaces or hyphens, with between 8 and 10 letters or
+digits. The e-mail is validated and stored in lower case.
 
-Each equipment record has a unique **Código**, **Nombre**, **Número de serie**,
-**Ubicación**, **Uso previsto** and **Responsable**, plus two optional texts:
+Every role reads the customer's page. Only an administrator deletes customers; if
+there are surveys or complaints attached, the system prevents it with a warning.
+The page links the customer's surveys and complaints. This register does not
+replace a review of requirements, orders or contracts (8.2.2–8.2.4).
 
-- **Identificación del estado de calibración** (how the calibration status is
-  identified: which label the equipment carries and where it is placed).
-- **Medidas de protección** (how it is protected against adjustment, damage or
-  deterioration: storage, handling, seals).
+### Communication to customers in a contingency (8.2.1 e)
 
-You set and change them wherever the other fields can be changed. An empty value
-is shown as «Sin registrar».
+The application has no separate register for what is communicated to customers
+when a contingency occurs: record it as a **communication plan** (section
+[Communication plan](#communication-plan)) marked **Plan de contingencia** and
+with the affected customers as recipients. The application sends nothing.
 
-Each calibration or verification is recorded from the equipment page with
-**Registrar comprobación**. Besides the date, type, result, who performed it and
-the traceability reference, every new check answers **Etiqueta de estado
-actualizada** (status label updated) and **Protección intacta** (protection
-intact) with **Sí** or **No**. Both answers are required. If either is **No**, the
-**Observación** is required too. The answers do not change the result, the next
-date, the impact evaluation, the cited standard or the certificate rules.
+1. Under **Apoyo → Plan de comunicación**, press **Nueva comunicación
+   planificada**. In **Asunto** (subject) and **Contenido o propósito** (content
+   or purpose), write what is communicated to the customers and why (for example,
+   the service interruption, the expected time or the measures taken).
+2. Choose the scope **Externa**, select the customers under **Clientes
+   destinatarios** (or describe the recipients) and tick **Plan de
+   contingencia**.
+3. After communicating it, press **Registrar comunicación** on the plan and save
+   the date and the evidence (for example, the e-mail or minutes reference).
 
-Checks cannot be edited or deleted, so a wrong answer is corrected with a new
-check. Checks recorded before these answers existed keep them empty and show
-«No registrado»; nothing is filled in afterwards.
+The mark can be cleared and set again when the plan is edited. The list of plans
+filters by **Plan de contingencia** and the plan page shows the mark.
+Existing plans start unmarked. In MCP, the `communication` module accepts the
+`contingency` field and filter.
 
-The organization remains responsible for applying the label and the protection
-in practice, for deciding which measures are enough for each item, and for
-acting on the observations. The application records what was done; it does not
-verify it.
+### Complaints (9.1.2)
 
-## Leadership evidence and awareness sessions
+**Reclamaciones** (complaints, `/reclamaciones/`) filters by customer, state and
+channel. Every role can record and edit a complaint while it is not closed or
+cancelled: **Cliente** (customer), **Fecha de recepción** (date of receipt; today
+by default, never in the future), **Descripción** (description), optional
+**Canal** (channel) and optional **No conformidad relacionada** (related
+nonconformity). The channels are Teléfono, Correo electrónico, Presencial, Web,
+Escrito and Otro (telephone, e-mail, in person, web, written and other). The link
+to a nonconformity neither creates it nor changes its origin.
 
-**Liderazgo** (leadership, `/liderazgo/`, clause 5.1) keeps immutable evidence of
-top management's commitment. Every role reads it; administrators and auditors
-record it, and only an administrator can annul an entry, with a reason, from
-the web. Each entry has a date, a person of top management, an **Apartado**
-(item), a description and an optional reference. The items are **5.1.1 a** to
-**5.1.1 j**, **Promover la cultura de la calidad y el comportamiento ético**
-(promote a culture of quality and ethical behaviour; stored as `5.1.1 cultura`)
-and **5.1.2 a** to **5.1.2 c**, in that order. The culture item has no letter
-because its lettering in the Spanish standard text has not been confirmed. The
-coverage page lists all fourteen items with their count of evidence, and the
-list filters by item and person.
+On the complaint's page, the operations are:
 
-**Sensibilización** (awareness, `/sensibilizacion/`, clause 7.3) records
-awareness sessions. A session needs at least one topic from a fixed list: a)
-the quality policy, b) the relevant quality objectives, c) the person's
-contribution to the effectiveness of the QMS, d) the implications of not
-conforming, and **Cultura de la calidad y comportamiento ético** (quality
-culture and ethical behaviour), which has no letter for the same reason. It can
-be the only topic of a session. Sessions recorded before this topic existed do
-not have it marked.
+| Current state | Operation | Result |
+|---|---|---|
+| Recibida (received) | **Registrar respuesta** (record response), with a non-empty response | Respondida (answered); stores the response and today's date, not before the receipt |
+| Respondida | **Cerrar** (close) | Cerrada (closed); stores today's date, not before the response |
+| Recibida | **Cancelar reclamación** (cancel complaint), with a reason | Cancelada (cancelled); an answered complaint is closed, never cancelled |
+| Cerrada | **Reabrir** (reopen), administrator only | Respondida; clears the closing date and keeps the response |
+| Cancelada | **Reabrir**, administrator only | Recibida; clears the cancellation reason |
 
-A session may also cite the roles whose responsibilities and authorities it
-communicated (clause 5.3), in **Roles cuyas responsabilidades y autoridades se
-comunicaron (opcional)**. Like its document revisions, the roles can be
-changed and removed only while the session is a draft, and are fixed when it
-is closed; earlier sessions cite none. An unknown role is refused (**El campo
-«role_ids» no corresponde a ningún rol.**). The session's page lists them, or
-shows **Sin roles citados.**; the role's page shows, for each person who holds
-it, the latest closed session citing it that they attended (see [Roles and
-responsibilities](#roles-and-responsibilities)).
+Answering, closing and cancelling are available to every role; reopening, to
+administrators only. The states and their dates are not edited in the form. The
+audit log keeps the previous values. These operations are done on the web only,
+never through MCP.
 
-## Design and development
+### Satisfaction surveys (9.1.2)
 
-**Diseño y desarrollo** (design and development, `/diseno/`, clause 8.3) records
-design projects. Every role reads; administrators and auditors maintain
-projects, stages, inputs, outputs and planned controls. Approving outputs,
-authorizing changes and closing a project are decisions of an administrator
-other than the project owner, on the web only.
+**Satisfacción** (satisfaction, `/satisfaccion_cliente/`) picks a **Cliente**
+(customer) from the register, not a free-text name. **Tipo de encuesta** (survey
+type: Postventa after-sales, Periódica periodic, Puntual one-off or Otra other),
+**Canal** (channel), **Fecha de Encuesta** (survey date) and **Puntuación
+(1-10)** (score) are mandatory. **Comentarios** (comments) is optional. The lists
+filter by customer, type, channel and minimum score; the PDF shows these data
+too. Specific targets are recorded in **Metas de satisfacción** (satisfaction
+targets), without replacing the quality objectives.
 
-Press **Nuevo proyecto** and fill in **Título** and **Producto o servicio que
-se diseña** (both required), **Responsable** (an active person, required) and,
-optionally, **Cliente**, **Procesos vinculados**, **Inicio previsto** and
-**Fin previsto**. Two optional fields record who takes part in the design
-(clause 8.3.2):
+When the database is upgraded, each distinct non-empty old name creates a
+customer and its surveys are linked to it, with type Otra and channel Otro. No
+authorship is attributed to those historical customers. Empty names must be
+corrected before migrating; no customer is invented and no survey is discarded.
+The reverse migration recovers the names, but removes the data of the new
+registers; it is refused if a name in use exceeds the 100 characters of the old
+field, to avoid truncating it. Make a backup before migrating.
 
-- **Partes interesadas que participan**: the interested parties of the
-  register of clause 4.2 (see [Interested parties](#interested-parties)) that
-  take part in the project. Several can be chosen.
-- **Participación de las partes interesadas**: one free text for the whole
-  project on how they take part, not one text per party.
+### Satisfaction targets (9.1.2)
 
-Both can be changed or cleared while the project is in **borrador**,
-**planificado** or **en curso**, like its other fields; a completed or
-cancelled project keeps them as read-only evidence. The project's page links
-every cited party, and each party's page lists the projects citing it. A draft
-project that is deleted takes its citations with it. A party that a project
-cites cannot be deleted: **No se puede eliminar una parte interesada que citan
-proyectos de diseño: quita la cita de los proyectos que aún se pueden editar;
-los proyectos completados o cancelados la conservan como evidencia.**
+In **Evaluación del desempeño → Metas de satisfacción** (satisfaction targets,
+`/metas-satisfaccion/`), every role can read, create, edit and retire targets.
+Press **+ Nueva meta** (new target) and give:
 
-The outputs of a project (clause 8.3.5) have a type: **especificación**,
-**plano o dibujo**, **procedimiento o instrucción**, **prototipo o muestra**,
-**software**, **información para el uso previsto** (the information that the
-product or service needs to be used as intended), or **otro**. They all need
-acceptance criteria and go through versions and independent approval in the
-same way; **información para el uso previsto** is not treated differently.
+- **Inicio del periodo** and **Fin del periodo** (start and end of the period),
+  both dates inclusive. A single day is allowed; an earlier end is refused: **El
+  fin del periodo no puede ser anterior al inicio.**
+- **Indicador** (indicator): **Puntuación media de encuestas** (average survey
+  score), **Número de reclamaciones** (number of complaints) or **Plazo medio de
+  respuesta a reclamaciones** (average complaint response time).
+- **Valor objetivo** (target value): a score between 1 and 10, a non-negative
+  whole number of complaints or a non-negative time in days. Finite numbers with
+  up to eight integer digits are accepted, rounded to four decimals.
+- **Sentido** (direction): **Mínimo** (minimum) requires actual value ≥ target;
+  **Máximo** (maximum), actual value ≤ target. Equality meets the target in both
+  directions.
+- Optional **Responsable** (responsible person), active when chosen. It is kept
+  if they are later deactivated; a cited person is not deleted. **Notas** (notes)
+  is optional.
 
-MCP agents can read, create and update projects with the `design_projects`
-module, including `stakeholder_ids` and `stakeholder_participation`, and
-outputs with `design_outputs` (see [`mcp.md`](mcp.md)); MCP never deletes,
-approves, authorizes or completes.
+The list filters by indicator, state and responsible person, ignoring unknown
+values; by default it includes current and retired targets. **Editar** allows
+marking **Retirada** (retired). There is no deletion: a retired target keeps its
+data, authorship and audit and stops being compared. Targets remain editable; no
+immutable history of results is created. Saving without changes adds no audit
+entry and a refusal changes nothing.
+
+### Satisfaction analysis (9.1.2)
+
+**Evaluación del desempeño → Análisis de satisfacción** (satisfaction analysis,
+`/analisis-satisfaccion/`), also reachable from **Reclamaciones**, lets every
+role choose a start and an end and press **Analizar** (analyse). By default it
+covers the calendar year up to today. A reversed period or an invalid date shows
+a warning without calculating results.
+
+The figures are calculated when you read them, without changing the source
+records. Only the management review keeps a snapshot when it is held:
+
+| Metric | Definition |
+|---|---|
+| Number and average score of surveys | Surveys whose `fecha_encuesta` falls in the inclusive period; arithmetic mean of `puntuacion`, scale 1–10 |
+| Complaints received | Complaints whose `fecha_recepcion` falls in the period, cancelled ones included |
+| Currently open | Among those received in the period, current state `recibida` or `respondida` |
+| Currently closed | Among those received in the period, current state `cerrada` |
+| Currently cancelled | Among those received in the period, current state `cancelada`; they count neither as open nor as closed |
+| Responses in the period and average response time | Complaints with `fecha_respuesta` within the period, even if received earlier; mean of calendar days from `fecha_recepcion` to `fecha_respuesta`, not to `fecha_cierre` |
+
+The breakdown by customer repeats the metrics and includes customers with
+surveys, receipts or responses in the period. The states are the current ones,
+not a historical reconstruction at the end of the period. The response time may
+include complaints not counted as received; a response on the day of receipt has
+a time of zero.
+
+Only targets that are not retired and whose period matches the analysed one or
+fully contains it are compared. Each shows the target, the actual value and
+**cumplida** (met), **no cumplida** (not met) or **sin datos** (no data).
+Averages are compared before rounding for display. Without surveys or responses,
+the average is **Sin datos**. If there are no complaints received, the count is
+zero, but the target on the number of complaints shows **sin datos**, never met
+for lack of observations.
+The existing survey screens and PDF, the previous average of the review and the
+monthly chart keep their calculations. The same analysis is added to the
+[review inputs](#inputs-932) and the [monthly report](#monthly-quality-report),
+for their respective periods.
+
+## Improvements
+
+**Mejoras** (improvements), in the **Mejora** menu (`/mejoras/`), records the
+improvements of clause 10.1 (continual improvement). Every role reads, creates
+and edits them; only administrators delete them. The list keeps the order in
+which they were added, shows ten records per page and filters by state, origin
+and responsible person.
+
+1. Press **Nueva mejora** (new improvement) and enter the **Descripción**
+   (description) and **Fecha de identificación** (date identified; both
+   mandatory, and the date cannot be in the future).
+2. Choose the **Responsable** (responsible person), if appropriate, and the
+   **Origen** (origin). If you change the origin, press **Actualizar origen**
+   (update origin) to show its selector: nonconformity, audit finding,
+   management review action, opportunity or quality objective. The link is
+   optional and only accepts records of the chosen origin; **Otro** (other) has
+   no link. Add the **Beneficio esperado** (expected benefit).
+3. Save and open the page from the description to record its handling.
+
+| Action on the page | Required state | Result and evidence |
+|---|---|---|
+| **Aprobar** (approve) | Propuesta (proposed) | Aprobada (approved); person linked to your user and approval date |
+| **Registrar implantación** (record implementation) | Aprobada | Implantada (implemented); actual date, not in the future nor before the approval |
+| **Revisar eficacia** (review effectiveness) | Implantada | Eficacia revisada (effectiveness reviewed); result, date and reviewing person other than the responsible one |
+| **Cancelar mejora** (cancel improvement) | Propuesta or Aprobada | Cancelada (cancelled); mandatory reason and date; keeps the approval if there was one |
+
+These actions are available to every role, on the web only. To approve or review
+effectiveness, your user must be linked to a person. The review cannot be before
+the implementation nor in the future; **No eficaz** (not effective) requires a
+comment. The implementation date stays empty until the actual implementation is
+recorded: only those improvements feed the input of the management review for
+their period.
+
+**Proposing an improvement** (**Proponer mejora**). On the page of a
+nonconformity, an audit finding, a management review action, an opportunity or an
+objective, the **Proponer mejora** button creates the linked improvement in one
+step, with the record's description, its origin, today's date and, if the user is
+linked to an active person, that person as the responsible one, and opens it for
+editing. It is not offered on cancelled or discarded records.
+
+**Effectiveness trend.** Below the list, a table by quarter and year shows the
+improvements implemented, the effective ones, the ineffective ones, those pending
+review and the effectiveness rate (effective over reviewed); it also appears
+among the management review inputs.
+
+MCP and the JSON API allow creating and editing the ordinary data, never changing
+the state or the lifecycle evidence. Cited people cannot be deleted; they must be
+deactivated if they stop taking part.
 
 ## Other registers
 
@@ -2276,8 +3409,7 @@ rules.
 | Register | Clause | Where | Fields |
 |---|---|---|---|
 | **Capacitaciones** (training) | 7.2 | Menu **Apoyo** | **Tema** (topic), **Fecha**, **Personal** and **Persona**, **Duración en Horas**, **Evaluación Final** |
-| **Mejoras** (improvements) | 10.1 | Menu **Mejora** | **No conformidad** (required), **Acción correctiva**, **Acción preventiva**; the **Implantada** date is set when the improvement is recorded |
-| **Satisfacción** (customer satisfaction) | 9.1.2 | Menu **Evaluación del desempeño** | **Cliente**, **Fecha de Encuesta**, **Puntuación (1-10)**, **Comentarios** |
+| **Satisfacción** (customer satisfaction) | 9.1.2 | Menu **Evaluación del desempeño** | **Cliente** (picker), **Tipo de encuesta**, **Canal**, **Fecha de Encuesta**, **Puntuación (1-10)**, **Comentarios** |
 
 Notes:
 
@@ -2291,47 +3423,10 @@ Notes:
   training), the evaluator and a comment. A result other than "Pendiente" needs
   the date and the evaluator. The earlier free text is shown as "Evaluación
   final (texto heredado)" (legacy text) and can no longer be edited.
-- **Satisfacción** filters by **Cliente** and **Puntuación mínima** (minimum
-  score), and each survey has a **PDF** (**Encuesta de satisfacción**).
-- **Mejoras** lists ten improvements per page.
-- **Proponer mejora** (propose an improvement). On the page of a
-  nonconformity, an audit finding, a management review action, an opportunity
-  or an objective, the **Proponer mejora** button creates the linked
-  improvement in one step, with the record's description, its origin, today's
-  date and, when the user is linked to an active person, that person as the
-  owner, and opens it for editing. It is not offered on cancelled or
-  discarded records.
-- **Effectiveness trend.** Below the list, a table by quarter and year shows
-  the improvements implemented, the effective ones, the ineffective ones, those
-  pending review and the effectiveness rate (effective over reviewed); it also
-  appears among the management review inputs.
+- **Satisfacción** filters by **Cliente**, **Tipo de encuesta**, **Canal** and
+  **Puntuación mínima** (minimum score), and each survey has a **PDF** (**Encuesta de satisfacción**).
 - Every role records training, improvements and surveys; only administrators
   delete them.
-
-### Communication to customers in a contingency (8.2.1 e)
-
-The application has no separate register for what is communicated to customers
-when a contingency occurs: record it as a **communication plan** (the **Plan de
-comunicación** register, clause 7.4) marked **Plan de contingencia** and
-addressed to the customers concerned. The application sends nothing.
-
-1. Under **Apoyo → Plan de comunicación**, press **Nueva
-   comunicación planificada**. In **Asunto** (subject) and **Contenido o
-   propósito** (content or purpose), write what is communicated to the
-   customers and why (for example the service interruption, the expected
-   time to recover or the measures taken).
-2. Choose the scope **Externa**, select the customers under **Clientes
-   destinatarios** (or describe the recipients) and tick **Plan de
-   contingencia**.
-3. After communicating it, press **Registrar comunicación** on the plan and
-   save the date and the evidence (for example the e-mail or minutes
-   reference).
-
-The mark can be cleared and set again when the plan is edited. The list of
-plans filters by **Plan de contingencia** (**Todos**, **Solo planes de
-contingencia** or **Sin marca de contingencia**), and the plan page shows the
-mark. Existing plans start unmarked. In MCP, the `communication` module accepts
-the `contingency` field and filter.
 
 ### Training resources
 
