@@ -605,7 +605,7 @@ class _Seeder:
             "beneficio": "Preparaciones más cortas."}, today=self.today)
 
     def _audits(self) -> None:
-        held = self.ago(75)
+        held = self.ago(98)
         programme = self.new(audit_programmes, self.auditor, {
             "anio": held.year,
             "objetivos": "Comprobar la eficacia de los procesos del SGC.",
@@ -626,7 +626,7 @@ class _Seeder:
             "criterios": "ISO 9001 y procedimientos internos.",
             "resultado": "Proceso conforme con una observación en los registros de "
                          "apriete.",
-            "conclusion": "con_observaciones", "fecha_informe": self.ago(72),
+            "conclusion": "con_observaciones", "fecha_informe": self.ago(95),
             "informado_a_id": self.people["diego"]}, today=self.today)
         audits.create(self.session, self.auditor, {
             "area_auditada": "Compras y proveedores", "fecha": self.ago(-5),

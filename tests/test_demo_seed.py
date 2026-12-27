@@ -261,9 +261,6 @@ class ScreensTestCase(SeedBase):
         self.assertEqual("application/pdf", response.mimetype)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class TimelineTestCase(SeedBase):
     def test_a_lot_is_ordered_and_produced_before_its_nonconformity(self) -> None:
@@ -329,3 +326,34 @@ class IndependentProbesTestCase(SeedBase):
             found = {(row.actor_label, row.channel)
                      for row in db.session.query(m.AuditLog)}
         self.assertEqual({(name, "web") for name in USERS}, found)
+
+
+class CalendarTestCase(SeedBase):
+    def test_the_seed_runs_on_any_day_of_the_year(self) -> None:
+        """Dates are relative to the run day, so year and month ends must not break it."""
+        for day in (date(2026, 1, 1), date(2026, 1, 31), date(2026, 3, 1),
+                    date(2024, 2, 29), date(2025, 12, 31)):
+            with self.subTest(day=day.isoformat()):
+                with self.app.app_context():
+                    db.drop_all()
+                    db.create_all()
+                with patch("app.demo.seed.local_today", return_value=day):
+                    result = self.seed(PASSWORD)
+                self.assertEqual(0, result.exit_code, result.output)
+
+    def test_an_audit_finding_is_recorded_after_its_audit(self) -> None:
+        self.assertEqual(0, self.seed(PASSWORD).exit_code)
+        with self.app.app_context():
+            audits = [audit.fecha for audit in db.session.query(m.Auditoria)
+                      if audit.estado.name == "COMPLETADA"]
+            found = [nonconformity.fecha_detectada
+                     for nonconformity in db.session.query(m.NoConformidad)
+                     if nonconformity.origen.name == "auditoria"]
+            self.assertTrue(found)
+            for detected in found:
+                self.assertTrue(
+                    any(held <= detected for held in audits), detected)
+
+
+if __name__ == "__main__":
+    unittest.main()

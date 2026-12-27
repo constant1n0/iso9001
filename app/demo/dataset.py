@@ -213,7 +213,7 @@ NONCONFORMITIES = (
     ("plano", 9, "proceso", "observacion", "tecnica",
      "Se ha mecanizado con una revisión anterior del plano; sin piezas entregadas.",
      None, None, None, None, ()),
-    ("aceite", 3, "auditoria", "observacion", "mantenimiento",
+    ("aceite", 3, "proceso", "observacion", "mantenimiento",
      "Fuga de taladrina junto al torno sin parte de avería abierto.",
      "Zona limpiada y señalizada.", None, None, None, ()),
 )
