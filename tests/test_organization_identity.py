@@ -243,6 +243,22 @@ class IdentityTestCase(StorageBase):
         self.assertIn("sustituyen a «ISO 9001» en la pantalla de acceso y en los informes en PDF", text)
         self.assertNotIn("«ISO 9001» en la barra lateral", text)
 
+    def test_a_logo_without_a_name_shows_alone_with_a_text_alternative(self) -> None:
+        self.save(PNG)
+        stored = self.fetch(OrganizationSettings, 1).logo_archivo
+        self.login(RoleEnum.OPERATIVO)
+        card = self.company_card()
+        self.assertIn(f'<img class="org-card__avatar" src="{LOGO_URL}?v={stored}" '
+                      'alt="Logotipo de la organización">', card)
+        self.assertNotIn("org-card__name", card)
+
+    def test_a_name_without_letters_or_digits_shows_no_empty_circle(self) -> None:
+        self.save(razon_social="---")
+        self.login(RoleEnum.OPERATIVO)
+        card = self.company_card()
+        self.assertNotIn("org-card__avatar", card)
+        self.assertIn('<span class="org-card__name">---</span>', card)
+
     def test_initials_take_the_first_letter_of_up_to_two_words(self) -> None:
         for name, initials in (("Talleres Norte S.L.", "TN"), ("acme", "A"), ("  la  huerta ", "LH"),
                                ("3M España", "3E"), ("«Ñandú» Textil", "ÑT"), ("", ""), (None, "")):
