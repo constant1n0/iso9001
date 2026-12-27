@@ -1,0 +1,265 @@
+"""The ``seed-demo`` command: fictional data for an empty installation."""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import tempfile
+import unittest
+from datetime import date, timedelta
+from unittest.mock import patch
+
+import test_auth_bootstrap as bootstrap
+from celery.app.task import Task
+from werkzeug.security import check_password_hash
+
+from app import models as m
+from app.extensions import db, mail
+
+USERS = {
+    "admin.demo": m.RoleEnum.ADMINISTRADOR,
+    "auditor.demo": m.RoleEnum.AUDITOR,
+    "operativo.demo": m.RoleEnum.OPERATIVO,
+}
+PASSWORD = "Demo-Pass-1234"
+# Every model the command fills; the guard tests compare their row counts.
+SEEDED_MODELS = (
+    m.User, m.OrganizationSettings, m.Person, m.RolResponsabilidad,
+    m.ProcesoOperacion, m.Document, m.DocumentRevision, m.NoConformidad,
+    m.AccionCorrectiva, m.Riesgo, m.Oportunidad, m.AccionRiesgo,
+    m.ObjetivoCalidad, m.MedicionObjetivo, m.AccionObjetivo,
+    m.SatisfaccionCliente, m.Cliente, m.RevisionDireccion, m.AccionRevision,
+    m.CompetenceRequirement, m.CompetenceRecord, m.AuditLog,
+    m.CuestionContexto, m.ParteInteresada, m.AlcanceSGC, m.LeadershipEvidence,
+    m.CambioSGC, m.RecursoCapacitacion, m.ElementoInfraestructura,
+    m.CondicionAmbiente, m.EquipoMedicion, m.KnowledgeItem,
+    m.Capacitacion, m.AwarenessSession, m.ConfirmacionLectura,
+    m.CommunicationPlan, m.ControlOperacional, m.CustomerOrder,
+    m.DesignProject, m.Proveedor, m.ProductionOrder, m.ProductRelease,
+    m.MetaSatisfaccion, m.Reclamacion, m.Auditoria, m.ProgramaAuditoria,
+    m.Mejora,
+)
+
+
+class SeedBase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.storage = tempfile.mkdtemp(prefix="iso9001-demo-test-")
+        self.addCleanup(shutil.rmtree, self.storage, ignore_errors=True)
+        self.app = bootstrap.build_app(DOCUMENT_STORAGE_DIR=self.storage)
+        self.runner = self.app.test_cli_runner()
+        with self.app.app_context():
+            db.create_all()
+        environment = patch.dict(os.environ)
+        environment.start()
+        self.addCleanup(environment.stop)
+        os.environ.pop("ISO9001_DEMO_PASSWORD", None)
+
+    def tearDown(self) -> None:
+        with self.app.app_context():
+            db.session.remove()
+            db.drop_all()
+
+    def seed(self, password: str | None = None):
+        if password is not None:
+            os.environ["ISO9001_DEMO_PASSWORD"] = password
+        return self.runner.invoke(args=["seed-demo"])
+
+    def counts(self) -> dict[str, int]:
+        with self.app.app_context():
+            return {model.__name__: db.session.query(model).count()
+                    for model in SEEDED_MODELS}
+
+    def passwords_match(self, password: str) -> None:
+        with self.app.app_context():
+            users = db.session.query(m.User).all()
+            self.assertEqual(3, len(users))
+            for user in users:
+                self.assertTrue(check_password_hash(user.password, password),
+                                user.username)
+
+    def stored_files(self) -> list[str]:
+        return [name for _, _, files in os.walk(self.storage) for name in files]
+
+
+class SeedContentTestCase(SeedBase):
+    def test_empty_database_is_filled_with_the_demo_company(self) -> None:
+        result = self.seed()
+        self.assertEqual(0, result.exit_code, result.output)
+        for username in USERS:
+            self.assertIn(username, result.output)
+        self.assertIn("/login", result.output)
+        counts = self.counts()
+        for name, minimum in (("Person", 8), ("ProcesoOperacion", 6),
+                              ("NoConformidad", 8), ("Riesgo", 10),
+                              ("Oportunidad", 3), ("ObjetivoCalidad", 3),
+                              ("Document", 5), ("SatisfaccionCliente", 6)):
+            self.assertGreaterEqual(counts[name], minimum, name)
+        self.assertEqual([], [name for name, total in counts.items() if not total])
+        with self.app.app_context():
+            self.assertEqual(
+                USERS, {u.username: u.role for u in db.session.query(m.User).all()})
+            settings = db.session.query(m.OrganizationSettings).one()
+            self.assertEqual("Talleres Ejemplo, S.L.", settings.razon_social)
+            self.assertEqual("Talleres Ejemplo", settings.nombre_comercial)
+            self.assertIsNone(settings.nif)
+            self.assertIsNone(settings.telefono)
+            self.assertIsNotNone(settings.logo_archivo)
+            self.assert_nonconformities()
+            self.assert_documents()
+            self.assert_held_review()
+            self.assert_measurements()
+
+    def assert_nonconformities(self) -> None:
+        found = db.session.query(m.NoConformidad).all()
+        self.assertEqual(set(m.EstadoNoConformidad), {nc.estado for nc in found})
+        oldest = min(nc.fecha_detectada for nc in found)
+        self.assertLessEqual(oldest, date.today() - timedelta(days=150))
+        complete = [
+            nc for nc in found
+            if nc.contencion and nc.causa_raiz
+            and len(actions := db.session.query(m.AccionCorrectiva)
+                    .filter_by(no_conformidad_id=nc.id).all()) == 2
+            and sum(a.resultado_verificacion is m.ResultadoVerificacion.eficaz
+                    for a in actions) == 1
+        ]
+        self.assertEqual(1, len(complete))
+
+    def assert_documents(self) -> None:
+        revisions: dict[int, list] = {}
+        for revision in db.session.query(m.DocumentRevision).order_by(
+                m.DocumentRevision.numero):
+            revisions.setdefault(revision.document_id, []).append(revision.estado)
+        three = [states for states in revisions.values() if len(states) == 3]
+        self.assertEqual(
+            [[m.EstadoRevision.obsoleto, m.EstadoRevision.obsoleto,
+              m.EstadoRevision.vigente]], three)
+        self.assertIn([m.EstadoRevision.en_revision], revisions.values())
+        overdue = db.session.query(m.Document).filter(
+            m.Document.next_review_date < date.today()).count()
+        self.assertGreaterEqual(overdue, 1)
+
+    def assert_held_review(self) -> None:
+        review = db.session.query(m.RevisionDireccion).one()
+        self.assertIs(m.EstadoRevisionDireccion.celebrada, review.estado)
+        self.assertTrue(review.conclusiones)
+        self.assertTrue(review.datos_entrada)
+        actions = db.session.query(m.AccionRevision).all()
+        self.assertTrue(any(a.fecha_limite < date.today()
+                            and a.estado is m.EstadoAccionRevision.pendiente
+                            for a in actions))
+
+    def assert_measurements(self) -> None:
+        below = []
+        for objective in db.session.query(m.ObjetivoCalidad):
+            values = db.session.query(m.MedicionObjetivo).filter_by(
+                objetivo_id=objective.id).order_by(m.MedicionObjetivo.fecha).all()
+            self.assertEqual(6, len(values), objective.titulo)
+            last = values[-1].valor
+            if objective.sentido is m.SentidoObjetivo.mayor_igual:
+                below.append(last < objective.meta)
+        self.assertIn(True, below)
+
+
+class GuardTestCase(SeedBase):
+    def assert_refused(self, result, before: dict[str, int]) -> None:
+        self.assertNotEqual(0, result.exit_code)
+        self.assertIsInstance(result.exception, SystemExit)
+        self.assertIn("account already exists", result.output)
+        self.assertEqual(before, self.counts())
+
+    def test_a_database_with_a_user_is_left_untouched(self) -> None:
+        with self.app.app_context():
+            db.session.add(m.User(username="ana", password="x",
+                                  role=m.RoleEnum.OPERATIVO))
+            db.session.commit()
+        before = self.counts()
+        self.assert_refused(self.seed(), before)
+        self.assertEqual([], self.stored_files())
+
+    def test_a_second_run_refuses(self) -> None:
+        self.assertEqual(0, self.seed().exit_code)
+        before, files = self.counts(), self.stored_files()
+        self.assert_refused(self.seed(), before)
+        self.assertEqual(files, self.stored_files())
+
+    def test_a_failure_half_way_saves_nothing_and_can_be_retried(self) -> None:
+        with patch("app.services.management_reviews.hold",
+                   side_effect=RuntimeError("boom")):
+            result = self.seed()
+        self.assertNotEqual(0, result.exit_code)
+        self.assertIsInstance(result.exception, SystemExit)
+        self.assertIn("nothing was saved", result.output)
+        self.assertEqual(set(self.counts().values()), {0})
+        self.assertEqual([], self.stored_files())
+        self.assertEqual(0, self.seed().exit_code)
+
+
+class PasswordTestCase(SeedBase):
+    def test_the_environment_password_is_used_and_never_printed(self) -> None:
+        result = self.seed(PASSWORD)
+        self.assertEqual(0, result.exit_code, result.output)
+        self.assertNotIn(PASSWORD, result.output)
+        self.passwords_match(PASSWORD)
+
+    def test_a_short_environment_password_is_refused_before_writing(self) -> None:
+        for short in ("", "1234567"):
+            with self.subTest(short=short):
+                result = self.seed(short)
+                self.assertNotEqual(0, result.exit_code)
+                self.assertIn("at least 8 characters", result.output)
+                self.assertEqual(set(self.counts().values()), {0})
+                self.assertEqual([], self.stored_files())
+
+    def test_a_generated_password_is_printed_once_and_works(self) -> None:
+        result = self.seed()
+        self.assertEqual(0, result.exit_code, result.output)
+        (password,) = re.findall(r"^Password: (\S+)$", result.output, re.MULTILINE)
+        self.assertEqual(1, result.output.count(password))
+        self.passwords_match(password)
+
+
+class NoMailTestCase(SeedBase):
+    def test_no_mail_no_task_and_no_mail_server(self) -> None:
+        with patch.object(mail, "send") as send, \
+                patch.object(Task, "apply_async") as enqueue:
+            result = self.seed()
+        self.assertEqual(0, result.exit_code, result.output)
+        send.assert_not_called()
+        enqueue.assert_not_called()
+        with self.app.app_context():
+            settings = db.session.query(m.OrganizationSettings).one()
+            for column in ("smtp_servidor", "smtp_puerto", "smtp_usuario",
+                           "smtp_password_cifrada", "remitente_email"):
+                self.assertIsNone(getattr(settings, column), column)
+
+
+class ScreensTestCase(SeedBase):
+    def test_the_administrator_opens_the_eight_screens(self) -> None:
+        self.assertEqual(0, self.seed(PASSWORD).exit_code)
+        with self.app.app_context():
+            nc_id = db.session.query(m.AccionCorrectiva.no_conformidad_id).filter(
+                m.AccionCorrectiva.resultado_verificacion.is_not(None),
+                m.AccionCorrectiva.no_conformidad_id.in_(
+                    db.session.query(m.NoConformidad.id).filter(
+                        m.NoConformidad.estado
+                        == m.EstadoNoConformidad.en_verificacion))).first()[0]
+            document_id = db.session.query(m.DocumentRevision.document_id).filter(
+                m.DocumentRevision.numero == 3).one()[0]
+            review_id = db.session.query(m.RevisionDireccion.id).one()[0]
+        client = self.app.test_client()
+        response = client.post(
+            "/login", data={"username": "admin.demo", "password": PASSWORD})
+        self.assertEqual(302, response.status_code)
+        for path in ("/dashboard/", f"/no_conformidades/{nc_id}",
+                     f"/documents/{document_id}", "/riesgos/",
+                     "/competencias/matriz", "/registro-auditoria/",
+                     "/configuracion/", f"/revisiones-direccion/{review_id}/pdf"):
+            with self.subTest(path=path):
+                response = client.get(path)
+                self.assertEqual(200, response.status_code)
+        self.assertEqual("application/pdf", response.mimetype)
+
+
+if __name__ == "__main__":
+    unittest.main()

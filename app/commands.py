@@ -5,6 +5,7 @@ from __future__ import annotations
 import getpass
 import os
 import re
+import secrets
 import time
 from datetime import datetime, timezone
 
@@ -15,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import generate_password_hash
 
+from . import demo
 from .extensions import db
 from .models import (
     CompetenceCertificate,
@@ -325,9 +327,61 @@ def _clean_orphans(base, listing, referenced, cutoff, dry_run, *, prefix, noun):
     return failed
 
 
+@click.command("seed-demo")
+@with_appcontext
+def seed_demo() -> None:
+    """Fill an empty database with the fictional company Talleres Ejemplo.
+
+    Refuses when any account exists: records are never deleted, so fictional
+    data must not reach a system in use. The three demo accounts take the
+    password in ISO9001_DEMO_PASSWORD, or a random one that is printed once.
+    """
+    try:
+        if _user_exists():
+            raise click.ClickException(
+                "An account already exists; the demo data was not loaded. It can "
+                "only be loaded into a new, empty database."
+            )
+    except SQLAlchemyError as error:
+        db.session.rollback()
+        raise click.ClickException(
+            "Existing accounts could not be checked."
+        ) from error
+
+    password = os.environ.get("ISO9001_DEMO_PASSWORD")
+    generated = password is None
+    if generated:
+        password = secrets.token_urlsafe(12)
+    username, _, _ = demo.ACCOUNTS[0]
+    _validate_admin_input(username, f"{username}@example.com", password, password)
+
+    try:
+        demo.load(db.session, password)
+    except Exception as error:
+        # A database error is only named: its text carries the statement's values.
+        detail = error.message if isinstance(error, DomainError) else type(error).__name__
+        raise click.ClickException(
+            f"The demo data could not be loaded, so nothing was saved: {detail}"
+        ) from error
+
+    click.echo("Demo data loaded: Talleres Ejemplo, S.L. (fictional).")
+    click.echo("Users: " + ", ".join(
+        f"{name} ({role.lower()})" for name, role, _ in demo.ACCOUNTS))
+    if generated:
+        click.echo(f"Password: {password}")
+        click.echo("Copy it now: it is shown only once. All three users share it.")
+    else:
+        click.echo("All three users take the password in ISO9001_DEMO_PASSWORD.")
+    click.echo(
+        "Sign in at the /login page of this installation "
+        "(http://localhost:8000/login with Docker Compose)."
+    )
+
+
 def register_commands(app: Flask) -> None:
     """Register local administration commands on the application."""
     app.cli.add_command(create_admin)
+    app.cli.add_command(seed_demo)
     app.cli.add_command(cleanup_document_files)
     app.cli.add_command(create_api_token)
     app.cli.add_command(list_api_tokens)
