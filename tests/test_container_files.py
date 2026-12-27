@@ -123,6 +123,16 @@ class IndependentProbesTestCase(unittest.TestCase):
         for name in (".git", "venv", "instance", "logs", "odd", ".atl", ".codegraph"):
             self.assertIn(name, patterns)
 
+    def test_compose_files_stay_out_of_the_build_context(self) -> None:
+        """The guide tells operators to keep extra settings in a compose override."""
+        patterns = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+        for name in ("compose*.yaml", "compose*.yml"):
+            self.assertIn(name, patterns)
+
+    def test_the_web_health_check_waits_for_the_migrations(self) -> None:
+        text = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+        self.assertIn("start_period: 300s", text)
+
     def test_compose_sends_the_gunicorn_logs_to_the_container_output(self) -> None:
         text = (ROOT / "compose.yaml").read_text(encoding="utf-8")
         for name in ("GUNICORN_ACCESS_LOG", "GUNICORN_ERROR_LOG"):

@@ -103,7 +103,9 @@ services:
       interval: 10s
       timeout: 10s
       retries: 12
-      start_period: 30s
+      # Covers the migrations, which run before Gunicorn listens: failures do
+      # not count during this period, and the first success ends it.
+      start_period: 300s
 
   # worker, beat and mcp wait for a healthy web: the secret key and the
   # database schema exist by then.
@@ -117,6 +119,8 @@ services:
       - --loglevel=info
       - --concurrency=1
       - --hostname=iso9001@%h
+    # Time for a running task to finish when the service stops or is recreated.
+    stop_grace_period: 60s
     environment: *app-environment
     depends_on:
       web:

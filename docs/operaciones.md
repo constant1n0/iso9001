@@ -180,7 +180,11 @@ El servidor de correo saliente no necesita variables: se guarda en
   **`docker compose down -v` borra los volúmenes, es decir, todos los datos.**
 - Para actualizar, obtenga el código nuevo y repita
   `docker compose up -d --build --wait`; las migraciones se aplican al
-  arrancar `web`.
+  arrancar `web`. Si una migración tarda más de unos siete minutos, la orden
+  termina con error antes de arrancar `worker` y `beat`: repítala cuando `web`
+  haya terminado.
+- `compose.override.yaml` no entra en la imagen, de modo que lo que escriba en
+  él no queda guardado en ella.
 
 ### Servidor MCP (opcional)
 
