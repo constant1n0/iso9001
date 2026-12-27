@@ -16,6 +16,9 @@
 import multiprocessing
 import os
 
+# Logs and the PID file default to paths next to this file
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 # Dirección y puerto
 bind = os.environ.get('GUNICORN_BIND', '0.0.0.0:5000')
 
@@ -39,14 +42,15 @@ max_requests = 1000
 max_requests_jitter = 50
 
 # Logging
-accesslog = '/home/dcm/work/iso9001/logs/gunicorn-access.log'
-errorlog = '/home/dcm/work/iso9001/logs/gunicorn-error.log'
+# "-" sends a log to the process output (containers)
+accesslog = os.environ.get('GUNICORN_ACCESS_LOG') or os.path.join(_BASE_DIR, 'logs', 'gunicorn-access.log')
+errorlog = os.environ.get('GUNICORN_ERROR_LOG') or os.path.join(_BASE_DIR, 'logs', 'gunicorn-error.log')
 loglevel = 'info'
 access_log_format = '%(h)s %(t)s %(s)s %(b)s "%(a)s" %(D)s'
 
 # Proceso
 daemon = False
-pidfile = '/home/dcm/work/iso9001/gunicorn.pid'
+pidfile = os.environ.get('GUNICORN_PID_FILE') or os.path.join(_BASE_DIR, 'gunicorn.pid')
 
 # Seguridad
 limit_request_line = 4094

@@ -1,0 +1,161 @@
+# Quick install: PostgreSQL, Redis, the web application and the scheduled tasks.
+#
+#   docker compose up -d --build     then open http://localhost:8000
+#
+# Settings for the operator (environment or a .env file next to this one):
+#   ISO9001_HTTP_BIND         address the web port listens on (127.0.0.1)
+#   ISO9001_HTTP_PORT         web port (8000)
+#   ISO9001_GUNICORN_WORKERS  Gunicorn worker processes (2)
+#   ISO9001_SECRET_KEY        secret key; generated in the data volume if unset
+#   ISO9001_TRUSTED_PROXIES   reverse proxies in front (see the operations guide)
+#   POSTGRES_PASSWORD         database password, fixed when its volume is created
+#
+# Only these names are interpolated, so a development .env with SECRET_KEY or
+# DATABASE_URI does not reach the containers.
+#
+# The session cookie is Secure: use http://localhost, or put HTTPS in front.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+# The application image and what all its services share.
+x-app: &app
+  image: iso9001-qms:local
+  build: .
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  volumes:
+    - app-data:/data
+  logging: *logging
+
+x-app-environment: &app-environment
+  # Empty means: use the key generated in /data (docker/entrypoint.sh).
+  SECRET_KEY: ${ISO9001_SECRET_KEY:-}
+  # The default password is acceptable only because the database publishes no
+  # port and is reachable from the compose network alone. The entrypoint builds
+  # DATABASE_URI from it.
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-iso9001-internal-only}
+  CELERY_BROKER_URL: redis://redis:6379/0
+  RATELIMIT_STORAGE_URI: redis://redis:6379/2
+  DOCUMENT_STORAGE_DIR: /data/documents
+  SECURITY_LOG_FILE: /data/logs/security.log
+  TRUSTED_PROXIES: ${ISO9001_TRUSTED_PROXIES:-}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: iso9001
+      POSTGRES_DB: iso9001
+      # Same default and same reason as in x-app-environment above.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-iso9001-internal-only}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # -h: the temporary server of the first initialisation has no TCP socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "iso9001", "-d", "iso9001"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  # web generates the secret key and migrates the database (docker/entrypoint.sh).
+  web:
+    <<: *app
+    command: ["gunicorn", "-c", "gunicorn.conf.py", "wsgi:app"]
+    environment:
+      <<: *app-environment
+      GUNICORN_WORKERS: ${ISO9001_GUNICORN_WORKERS:-2}
+      GUNICORN_ACCESS_LOG: "-"
+      GUNICORN_ERROR_LOG: "-"
+      GUNICORN_PID_FILE: /tmp/gunicorn.pid
+    ports:
+      - "${ISO9001_HTTP_BIND:-127.0.0.1}:${ISO9001_HTTP_PORT:-8000}:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # GET /login is not rate limited (only its POST is) and reads the database.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/login', timeout=5)"
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+
+  # worker, beat and mcp wait for a healthy web: the secret key and the
+  # database schema exist by then.
+  worker:
+    <<: *app
+    command:
+      - celery
+      - -A
+      - celery_worker.celery
+      - worker
+      - --loglevel=info
+      - --concurrency=1
+      - --hostname=iso9001@%h
+    environment: *app-environment
+    depends_on:
+      web:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  beat:
+    <<: *app
+    command:
+      - celery
+      - -A
+      - celery_worker.celery
+      - beat
+      - --loglevel=info
+      - --schedule=/data/celerybeat-schedule
+    environment: *app-environment
+    depends_on:
+      web:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Optional MCP server: docker compose --profile mcp up -d (see docs/mcp.md).
+  # It listens on every interface of its container; the port is published on
+  # the host loopback only, which also matches its default allowed Host values.
+  mcp:
+    <<: *app
+    profiles: ["mcp"]
+    command: ["python", "-m", "app.mcp_server", "--transport", "http", "--host", "0.0.0.0", "--port", "8765"]
+    environment: *app-environment
+    ports:
+      - "127.0.0.1:8765:8765"
+    depends_on:
+      web:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  app-data:
+  db-data:

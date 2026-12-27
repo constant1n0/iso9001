@@ -72,3 +72,29 @@ jobs:
         env:
           TEST_POSTGRES_URI: postgresql://iso9001:ci-only-password@localhost:5432/iso9001_test
         run: python -m unittest discover -s tests -p 'test_*.py' -v
+
+  quick-install:
+    name: Docker Compose quick install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build and start the stack
+        # --wait fails unless every service runs and the health checks pass.
+        run: docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Check the sign-in page
+        run: curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8000/login
+
+      - name: Show the service logs
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes

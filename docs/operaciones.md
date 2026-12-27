@@ -17,6 +17,7 @@ al control de versiones.
 
 - [Requisitos](#requisitos)
 - [Instalación](#instalación)
+- [Instalación con Docker Compose](#instalación-con-docker-compose)
 - [Configuración](#configuración)
 - [PostgreSQL y migraciones](#postgresql-y-migraciones)
 - [Redis y Celery](#redis-y-celery)
@@ -81,6 +82,87 @@ migraciones (véase [PostgreSQL y migraciones](#postgresql-y-migraciones)) y
 cree el primer administrador (véase
 [Usuarios y el primer administrador](#usuarios-y-el-primer-administrador)).
 
+## Instalación con Docker Compose
+
+La forma más rápida de probar la aplicación. `compose.yaml` levanta
+PostgreSQL (`db`), Redis (`redis`), la aplicación web (`web`), el *worker*
+(`worker`) y el *beat* (`beat`) de Celery. Necesita Docker con el complemento
+Compose; no hace falta instalar Python ni escribir ningún secreto.
+
+1. Clone el repositorio y arranque los servicios:
+
+   ```bash
+   git clone https://github.com/constant1n0/iso9001.git
+   cd iso9001
+   docker compose up -d --build --wait
+   ```
+
+   La orden termina cuando `web` responde en `/login`. En el primer arranque,
+   `web` genera la clave secreta y aplica las migraciones.
+
+2. En una instalación vacía, elija **una** de estas dos órdenes.
+
+   Para usar el sistema, cree el primer administrador:
+
+   ```bash
+   docker compose exec web flask --app run.py create-admin
+   ```
+
+   Para verlo con una empresa ficticia, cargue los datos de demostración (la
+   orden muestra los usuarios creados y su contraseña):
+
+   ```bash
+   docker compose exec web flask --app run.py seed-demo
+   ```
+
+3. Abra `http://localhost:8000` e inicie sesión.
+
+La cookie de sesión es `Secure`, de modo que por HTTP sin cifrar solo se puede
+iniciar sesión desde el propio equipo, en `http://localhost:8000` con Chrome o
+Firefox; Safari no envía esa cookie por HTTP. Para acceder desde otros equipos,
+ponga delante un [proxy inverso](#proxy-inverso) que termine HTTPS.
+
+### Ajustes
+
+Defínalos en el entorno o en un fichero `.env` situado junto a
+`compose.yaml`. Compose solo toma de ese fichero las variables de esta tabla,
+por lo que un `.env` de desarrollo no traslada `SECRET_KEY` ni `DATABASE_URI`
+a los contenedores, y ningún `.env` se copia en la imagen.
+
+| Variable | Valor por defecto | Significado |
+|---|---|---|
+| `ISO9001_HTTP_BIND` | `127.0.0.1` | Dirección del equipo en la que se publica la web |
+| `ISO9001_HTTP_PORT` | `8000` | Puerto del equipo en el que se publica la web |
+| `ISO9001_GUNICORN_WORKERS` | `2` | Número de procesos *worker* de Gunicorn |
+| `ISO9001_SECRET_KEY` | se genera | Clave secreta. Si no se define, `web` genera una en el primer arranque y la guarda en el volumen de datos con modo `600` |
+| `ISO9001_TRUSTED_PROXIES` | vacío | Valor de `TRUSTED_PROXIES` cuando haya un proxy inverso delante |
+| `POSTGRES_PASSWORD` | `iso9001-internal-only` | Contraseña de la base de datos, que solo es accesible desde la red de Compose. Se fija al crear el volumen: cambiarla después impide la conexión. En `.env`, escríbala entre comillas simples si contiene `$` |
+
+### Datos, registros y parada
+
+- Los datos están en dos volúmenes: `db-data` (PostgreSQL) y `app-data`,
+  montado en `/data` (documentos adjuntos, registro de seguridad, estado de
+  *beat* y clave secreta). Inclúyalos en las copias de seguridad.
+- Los registros de Gunicorn van a la salida de los contenedores:
+  `docker compose logs -f web`.
+- `docker compose down` detiene los servicios y conserva los datos.
+  **`docker compose down -v` borra los volúmenes, es decir, todos los datos.**
+- Para actualizar, obtenga el código nuevo y repita
+  `docker compose up -d --build --wait`; las migraciones se aplican al
+  arrancar `web`.
+
+### Servidor MCP (opcional)
+
+El perfil `mcp` añade el [servidor MCP](mcp.md), publicado solo en
+`http://127.0.0.1:8765/mcp`:
+
+```bash
+docker compose --profile mcp up -d --build --wait
+docker compose exec web flask --app run.py create-api-token --user <username> --name <token-name> --scope read
+```
+
+Para detenerlo todo, incluya el perfil: `docker compose --profile mcp down`.
+
 ## Configuración
 
 La aplicación lee su configuración de variables de entorno. `app/config.py`
@@ -117,6 +199,9 @@ contrástelo con las tablas siguientes, que proceden del código.
 | `GUNICORN_BIND` | `0.0.0.0:5000` | La lee `gunicorn.conf.py`: dirección y puerto en los que escucha Gunicorn |
 | `GUNICORN_WORKERS` | `2 × CPUs + 1` | La lee `gunicorn.conf.py`: número de procesos *worker* |
 | `GUNICORN_THREADS` | `2` | La lee `gunicorn.conf.py`: hilos por *worker* |
+| `GUNICORN_ACCESS_LOG` | `logs/gunicorn-access.log`, junto a `gunicorn.conf.py` | La lee `gunicorn.conf.py`: registro de acceso; `-` lo envía a la salida del proceso |
+| `GUNICORN_ERROR_LOG` | `logs/gunicorn-error.log`, junto a `gunicorn.conf.py` | La lee `gunicorn.conf.py`: registro de errores; `-` lo envía a la salida del proceso |
+| `GUNICORN_PID_FILE` | `gunicorn.pid`, junto a `gunicorn.conf.py` | La lee `gunicorn.conf.py`: fichero PID |
 | `UPTIME_ALERT_TO` | el valor de `MAIL_DEFAULT_SENDER` | [Aviso de disponibilidad](#aviso-de-disponibilidad): destinatarios de los correos, separados por comas |
 | `UPTIME_WEB_URL` | la dirección de `GUNICORN_BIND` (`0.0.0.0` se comprueba en `127.0.0.1`) | Aviso de disponibilidad: URL base de la aplicación web, en la que se comprueba `/login` |
 | `UPTIME_MCP_URL` | `http://<MCP_HOST>:<MCP_PORT>/mcp` (`127.0.0.1:8765`; `0.0.0.0` se comprueba en `127.0.0.1`) | Aviso de disponibilidad: URL del servidor MCP |
@@ -438,9 +523,10 @@ venv/bin/gunicorn -c gunicorn.conf.py wsgi:app
   y las cabeceras;
 - `preload_app = True`: una recarga con `HUP` no carga el código nuevo, así
   que reinicie el servicio después de un despliegue;
-- el registro de acceso, el registro de errores y el fichero PID en rutas
-  absolutas, dentro del directorio `logs/` y en la raíz de la copia de trabajo
-  de producción; cámbielas para otra organización de directorios;
+- el registro de acceso y el registro de errores en el directorio `logs/`, y
+  el fichero PID, junto al propio `gunicorn.conf.py`, sea cual sea la ruta de
+  la copia de trabajo; `GUNICORN_ACCESS_LOG`, `GUNICORN_ERROR_LOG` y
+  `GUNICORN_PID_FILE` permiten cambiarlos;
 - un formato de registro de acceso sin la ruta de la petición, la cadena de
   consulta ni el Referer (véase
   [Monitorización y registros](#monitorización-y-registros)).

@@ -1,0 +1,23 @@
+# Secrets: environment files and client configuration with tokens never enter
+# the image.
+**/.env
+**/.env.*
+.mcp.json
+.claude
+
+# Version control, local environments and runtime data
+.git
+venv
+.venv
+instance
+logs
+**/*.log
+celerybeat-schedule*
+gunicorn.pid
+**/__pycache__
+**/*.py[cod]
+
+# Project tracking and local tool indexes
+odd
+.atl
+.codegraph
