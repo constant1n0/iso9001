@@ -1082,6 +1082,34 @@ página de los PDF muestra la **Razón social** (o, si falta, el nombre
 comercial). Sin datos guardados, todo se ve como siempre. El logotipo es
 público, porque la pantalla de acceso lo muestra antes de iniciar sesión.
 
+**Servidor de correo**: el servidor por el que salen los avisos, los informes
+y los enlaces para restablecer la contraseña. Se guarda con **Guardar servidor
+de correo**.
+
+- **Servidor de correo (SMTP)**: un nombre como `smtp.ejemplo.es` o una
+  dirección IP. Si se deja en blanco, el correo sale con la configuración del
+  servidor de la aplicación, y la pantalla lo indica.
+- **Puerto**, **Seguridad** y **Correo del remitente** son obligatorios cuando
+  hay servidor. La seguridad puede ser **STARTTLS** (normalmente el puerto
+  587), **SSL/TLS** (normalmente el 465) o **Sin cifrado**, solo para un
+  servidor de la red interna. La aplicación comprueba el certificado del
+  servidor.
+- **Usuario** y **Contraseña** son los de la cuenta de correo. La contraseña
+  no vuelve a mostrarse nunca: déjala en blanco para conservar la guardada o
+  marca **Borrar la contraseña guardada**. Se guarda cifrada y no aparece en el
+  registro de auditoría, que solo anota cuándo cambió.
+- **Nombre del remitente**: si se deja en blanco, los correos salen a nombre
+  de la empresa (nombre comercial o razón social).
+- Si la pantalla avisa de que la contraseña guardada no se puede leer, el
+  técnico ha cambiado la clave de la instalación (`SECRET_KEY`): vuelve a
+  escribirla y guarda.
+
+**Enviar correo de prueba** manda un mensaje a tu propia dirección (la de
+**Mi perfil**) con la configuración guardada y dice si ha salido. Si falla,
+indica si el servidor rechazó el usuario o la contraseña o si no se pudo
+conectar; el detalle queda en el registro de la aplicación. Se pueden enviar
+hasta 10 pruebas por hora.
+
 ## Personas y competencia
 
 Estos módulos registran quién trabaja bajo el SGC, qué roles desempeña, la

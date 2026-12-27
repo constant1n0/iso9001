@@ -876,6 +876,26 @@ class CompanyForm(BaseForm):
     quitar_logo = BooleanField('Quitar el logotipo')
 
 
+# The outgoing mail server of the installation (company-settings S3). The password
+# is write-only: the page never fills it back in, and a blank one keeps the saved one.
+MAIL_SECURITY_CHOICES = [
+    ('starttls', 'STARTTLS (normalmente el puerto 587)'),
+    ('ssl', 'SSL/TLS (normalmente el puerto 465)'),
+    ('ninguna', 'Sin cifrado (solo en una red interna)'),
+]
+
+
+class MailServerForm(BaseForm):
+    smtp_servidor = StringField('Servidor de correo (SMTP)', validators=[Optional(), Length(max=253)])
+    smtp_puerto = IntegerField('Puerto', validators=[Optional(), NumberRange(min=1, max=65535)])
+    smtp_seguridad = SelectField('Seguridad', choices=MAIL_SECURITY_CHOICES, default='starttls')
+    smtp_usuario = StringField('Usuario', validators=[Optional(), Length(max=255)])
+    smtp_password = PasswordField('Contraseña', validators=[Optional()])
+    quitar_password = BooleanField('Borrar la contraseña guardada')
+    remitente_email = EmailField('Correo del remitente', validators=[Optional(), Length(max=255)])
+    remitente_nombre = StringField('Nombre del remitente', validators=[Optional(), Length(max=120)])
+
+
 # People and competence (ISO 9001 clauses 5.3 and 7.2). The routes fill the
 # choices from the services, which have the last word on every value; an
 # empty choice means "none" (``optional_id``). Enum selects use member names.

@@ -47,8 +47,10 @@ al control de versiones.
   los contadores de los límites de peticiones. La aplicación web funciona sin
   él.
 - **Una cuenta SMTP** para el correo electrónico: los enlaces de
-  restablecimiento de contraseña y las notificaciones programadas. El servidor
-  de correo está fijado en el código (véase
+  restablecimiento de contraseña y las notificaciones programadas. Un
+  administrador puede indicar el servidor de la empresa en **Administración ›
+  Configuración**; si no lo hace, se usa el servidor fijado en el código con
+  las credenciales del entorno (véase
   [Ajustes fijados en el código](#ajustes-fijados-en-el-código)).
 - **Las bibliotecas del sistema que usa WeasyPrint** para los PDF. En Ubuntu,
   la integración continua instala:
@@ -93,13 +95,13 @@ contrástelo con las tablas siguientes, que proceden del código.
 
 | Variable | Valor por defecto | Significado |
 |---|---|---|
-| `SECRET_KEY` | ninguno (obligatoria) | Firma las sesiones, los tokens CSRF y los enlaces de restablecimiento de contraseña, y es la clave de los hashes de los tokens de API. La aplicación no arranca sin ella. Cambiarla cierra la sesión de todos los usuarios e invalida todos los tokens de API |
+| `SECRET_KEY` | ninguno (obligatoria) | Firma las sesiones, los tokens CSRF y los enlaces de restablecimiento de contraseña, es la clave de los hashes de los tokens de API y de ella se deriva la clave que cifra la contraseña del correo guardada en **Configuración**. La aplicación no arranca sin ella. Cambiarla cierra la sesión de todos los usuarios, invalida todos los tokens de API y obliga a volver a escribir esa contraseña |
 | `DATABASE_URI` | ninguno (obligatoria) | URL de SQLAlchemy de la base de datos PostgreSQL, por ejemplo `postgresql://<user>:<password>@<host>:5432/<database>`. La aplicación no arranca sin ella |
 | `FLASK_DEBUG` | `False` | `true`, `1` o `yes` activa el modo de depuración. En modo de depuración, la cookie de sesión no se marca como `Secure` y no se envía HSTS. No la active nunca en producción |
 | `APP_TIMEZONE` | `Europe/Madrid` | Zona horaria de «hoy» (fechas de aprobación, publicación y cierre, comprobación de vencimientos, periodos de los informes) y del calendario de Celery |
-| `MAIL_USERNAME` | ninguno | Usuario de SMTP |
-| `MAIL_PASSWORD` | ninguno | Contraseña de SMTP |
-| `MAIL_DEFAULT_SENDER` | ninguno | Dirección del remitente de todos los correos |
+| `MAIL_USERNAME` | ninguno | Usuario de SMTP, si no hay un servidor guardado en **Configuración** |
+| `MAIL_PASSWORD` | ninguno | Contraseña de SMTP, si no hay un servidor guardado en **Configuración** |
+| `MAIL_DEFAULT_SENDER` | ninguno | Dirección del remitente de todos los correos, si no hay un servidor guardado en **Configuración**. Con un nombre comercial o una razón social guardados, los correos salen a nombre de la empresa |
 | `PASSWORD_RESET_BASE_URL` | ninguno | Origen HTTPS raíz con el que se construyen los enlaces de restablecimiento de contraseña, por ejemplo `https://qms.example.com`. Véase [Enlaces de restablecimiento de contraseña](#enlaces-de-restablecimiento-de-contraseña) |
 | `TRUSTED_PROXIES` | vacío | Proxies inversos cuyas cabeceras `X-Forwarded-For` y `X-Forwarded-Proto` se respetan: direcciones o redes CIDR separadas por comas. Vacío significa ninguno. `*` o una entrada no válida detienen el arranque. Véase [Proxy inverso](#proxy-inverso) |
 | `RATELIMIT_STORAGE_URI` | `memory://` | Almacenamiento de los contadores de los límites de peticiones, compartido por la aplicación web y el servidor MCP. En producción, use Redis, por ejemplo `redis://:<password>@127.0.0.1:6379/2`, en un índice de base de datos distinto del de Celery |
@@ -135,9 +137,15 @@ Flask 3 ya no lee `FLASK_ENV`; use `FLASK_DEBUG`.
 Se definen en `app/config.py`, no en el entorno:
 
 - Correo: `MAIL_SERVER = smtp.gmail.com`, `MAIL_PORT = 587`, `MAIL_USE_TLS = True`.
-  Otro proveedor de SMTP requiere un cambio en el código. El aviso de
-  disponibilidad (`ops/uptime_check.py`) repite el servidor y el puerto porque
-  no carga la aplicación; una prueba comprueba que coinciden.
+  Son los valores que se usan mientras ningún administrador guarde un servidor
+  en **Administración › Configuración**; el servidor guardado allí (servidor,
+  puerto, seguridad, usuario, contraseña y remitente) los sustituye en el
+  siguiente envío, sin reiniciar nada. Toda conexión SMTP comprueba el
+  certificado del servidor y se abandona a los 30 segundos sin respuesta. El
+  aviso de disponibilidad (`ops/uptime_check.py`) usa siempre estos valores y
+  las credenciales del entorno, porque no carga la aplicación y tiene que
+  avisar aunque la aplicación o su base de datos estén caídas; una prueba
+  comprueba que coinciden con `app/config.py`.
 - La cookie de sesión es `HttpOnly`, `SameSite=Lax` y `Secure` salvo que
   `FLASK_DEBUG` esté activado, y no lleva fecha de caducidad: termina al
   cerrar el navegador. Una sesión iniciada termina además tras 8 horas sin
@@ -713,7 +721,12 @@ indican `GUNICORN_BIND`, `MCP_HOST` y `MCP_PORT` (por ejemplo, porque un
 - **Secretos**: `.env` contiene `SECRET_KEY` y las credenciales de la base de
   datos, Redis y SMTP. Git lo ignora; manténgalo con modo `600`. Rotar
   `SECRET_KEY` cierra la sesión de todos los usuarios e invalida todos los
-  tokens de API y los enlaces de restablecimiento.
+  tokens de API y los enlaces de restablecimiento; la contraseña del correo
+  guardada en **Configuración** deja de poder leerse (la pantalla lo avisa) y
+  hay que volver a escribirla. Esa contraseña se guarda cifrada (Fernet, con
+  una clave derivada de `SECRET_KEY`), nunca vuelve a mostrarse y no aparece
+  en el registro de auditoría; una copia de la base de datos sin `.env` no
+  permite leerla.
 - **Modo de depuración**: no active nunca `FLASK_DEBUG` en producción; quita
   el atributo `Secure` de las cookies y elimina HSTS.
 - **Sesiones**: la cookie de sesión termina al cerrar el navegador. Además,

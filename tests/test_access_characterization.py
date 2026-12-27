@@ -425,6 +425,10 @@ ENDPOINTS = [
     Endpoint("SETTINGS", "read", "GET", "/configuracion/", 200),
     Endpoint("SETTINGS", "update", "POST", "/configuracion/empresa", 302,
              dict(razon_social="Talleres Norte S.L.")),
+    Endpoint("SETTINGS", "update", "POST", "/configuracion/correo", 302,
+             dict(smtp_servidor="", smtp_seguridad="starttls")),
+    # Without a sender anywhere, the test message answers with a flash: nothing is mailed.
+    Endpoint("SETTINGS", "update", "POST", "/configuracion/correo/prueba", 302),
     # Person 1 and competence record 1 are seeded; nothing cites requirement 1
     # or person 2, so the deletes succeed.
     *_html("PEOPLE", "/personas/", ("nueva", PERSON), ("1/editar", PERSON), "2/eliminar"),

@@ -36,6 +36,7 @@ from .models import Auditoria, Document, EstadoAuditoriaEnum, Person, RoleEnum, 
 from .services import document_revisions, documents, people
 from .services.actor import Actor
 from .utils import reports
+from .utils.outgoing_mail import default_sender
 
 logger = logging.getLogger(__name__)
 
@@ -242,7 +243,7 @@ def _deliver(
     attachment: tuple[str, str, bytes] | None = None,
 ) -> int:
     """Send each ``(user, body)``; keep going on failures, then raise if any failed."""
-    sender = current_app.config.get("MAIL_DEFAULT_SENDER")
+    sender = default_sender()  # the saved sender or MAIL_DEFAULT_SENDER, named after the company
     sent = 0
     failed: list[str] = []
 
