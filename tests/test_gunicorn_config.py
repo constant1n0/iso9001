@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import os
 import runpy
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -59,6 +62,27 @@ class GunicornPathTestCase(unittest.TestCase):
         config = load_config(GUNICORN_ACCESS_LOG="-", GUNICORN_ERROR_LOG="-")
         self.assertEqual(config["accesslog"], "-")
         self.assertEqual(config["errorlog"], "-")
+
+class GunicornServiceLoadTestCase(unittest.TestCase):
+    """The way iso9001.service loads the file: from its directory, by relative name."""
+
+    def test_a_relative_path_and_empty_variables_give_absolute_defaults(self) -> None:
+        root = CONFIG_PATH.parent
+        code = (
+            "import json, runpy; settings = runpy.run_path('gunicorn.conf.py'); "
+            "print(json.dumps([settings[name] for name in "
+            "('accesslog', 'errorlog', 'pidfile')]))"
+        )
+        environment = dict(
+            os.environ, GUNICORN_ACCESS_LOG="", GUNICORN_ERROR_LOG="", GUNICORN_PID_FILE="")
+        output = subprocess.run(
+            [sys.executable, "-c", code], cwd=root, env=environment,
+            capture_output=True, text=True, check=True).stdout
+        self.assertEqual(
+            [str(root / "logs" / "gunicorn-access.log"),
+             str(root / "logs" / "gunicorn-error.log"),
+             str(root / "gunicorn.pid")],
+            json.loads(output))
 
 
 if __name__ == "__main__":

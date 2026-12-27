@@ -115,6 +115,19 @@ class ImageTestCase(unittest.TestCase):
             self.assertIn(pattern, patterns)
         self.assertFalse([p for p in patterns if p.startswith("!") and ".env" in p])
 
+class IndependentProbesTestCase(unittest.TestCase):
+    """Probes of the independent verification, kept as regression tests."""
+
+    def test_runtime_and_tracking_directories_stay_out_of_the_build_context(self) -> None:
+        patterns = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+        for name in (".git", "venv", "instance", "logs", "odd", ".atl", ".codegraph"):
+            self.assertIn(name, patterns)
+
+    def test_compose_sends_the_gunicorn_logs_to_the_container_output(self) -> None:
+        text = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+        for name in ("GUNICORN_ACCESS_LOG", "GUNICORN_ERROR_LOG"):
+            self.assertIn(f'{name}: "-"', text)
+
 
 if __name__ == "__main__":
     unittest.main()

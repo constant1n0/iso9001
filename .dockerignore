@@ -2,6 +2,8 @@
 # the image.
 **/.env
 **/.env.*
+**/*.env
+.envrc
 .mcp.json
 .claude
 
@@ -16,6 +18,17 @@ celerybeat-schedule*
 gunicorn.pid
 **/__pycache__
 **/*.py[cod]
+
+# Database dumps
+**/*.dump
+**/*.sql.gz
+
+# Not needed to run the application
+docs
+tests
+tools
+sql
+.github
 
 # Project tracking and local tool indexes
 odd

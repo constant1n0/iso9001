@@ -91,6 +91,15 @@ jobs:
       - name: Check the sign-in page
         run: curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8000/login
 
+      - name: Load the demo data
+        # A throwaway password keeps the generated one out of the job log.
+        run: |
+          docker compose exec -T -e ISO9001_DEMO_PASSWORD="$(openssl rand -hex 16)" \
+            web flask --app run.py seed-demo
+
+      - name: Check that a second load is refused
+        run: "! docker compose exec -T web flask --app run.py seed-demo"
+
       - name: Show the service logs
         if: failure()
         run: docker compose logs --no-color --tail 200

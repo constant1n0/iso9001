@@ -108,19 +108,29 @@ Compose; no hace falta instalar Python ni escribir ningún secreto.
    docker compose exec web flask --app run.py create-admin
    ```
 
-   Para verlo con una empresa ficticia, cargue los datos de demostración (la
-   orden muestra los usuarios creados y su contraseña):
+   Para verlo con una empresa ficticia, cargue los
+   [datos de ejemplo](#datos-de-ejemplo) (la orden muestra los tres usuarios
+   que crea y su contraseña, una sola vez):
 
    ```bash
    docker compose exec web flask --app run.py seed-demo
    ```
 
+   Las dos órdenes solo funcionan en una instalación sin cuentas. Para pasar
+   de la empresa ficticia a un sistema real, borre los volúmenes con
+   `docker compose down -v` y empiece de nuevo.
+
+   Escriba `flask` tal cual: dentro del contenedor, esa orden recibe la clave
+   secreta y la conexión a la base de datos; `python -m flask` no.
+
 3. Abra `http://localhost:8000` e inicie sesión.
 
-La cookie de sesión es `Secure`, de modo que por HTTP sin cifrar solo se puede
-iniciar sesión desde el propio equipo, en `http://localhost:8000` con Chrome o
-Firefox; Safari no envía esa cookie por HTTP. Para acceder desde otros equipos,
-ponga delante un [proxy inverso](#proxy-inverso) que termine HTTPS.
+La cookie de sesión es `Secure`. Sin HTTPS, el navegador solo la conserva en
+el propio equipo: use `http://localhost:8000` (comprobado con Chrome). Con otro
+nombre o dirección por HTTP, la sesión no se mantiene y vuelve a aparecer la
+pantalla de inicio de sesión; lo mismo ocurre si su navegador no admite esa
+cookie en `localhost`. Para acceder desde otros equipos, ponga delante un
+[proxy inverso](#proxy-inverso) que termine HTTPS.
 
 ### Ajustes
 
@@ -135,8 +145,29 @@ a los contenedores, y ningún `.env` se copia en la imagen.
 | `ISO9001_HTTP_PORT` | `8000` | Puerto del equipo en el que se publica la web |
 | `ISO9001_GUNICORN_WORKERS` | `2` | Número de procesos *worker* de Gunicorn |
 | `ISO9001_SECRET_KEY` | se genera | Clave secreta. Si no se define, `web` genera una en el primer arranque y la guarda en el volumen de datos con modo `600` |
-| `ISO9001_TRUSTED_PROXIES` | vacío | Valor de `TRUSTED_PROXIES` cuando haya un proxy inverso delante |
+| `ISO9001_TRUSTED_PROXIES` | vacío | Valor de `TRUSTED_PROXIES` cuando haya un proxy inverso delante: direcciones o redes CIDR. Un proxy que se ejecuta en el propio equipo llega a `web` con la dirección de la puerta de enlace de la red de Compose (véala con `docker network inspect`). Con un valor que no sea una dirección, `web` no arranca |
 | `POSTGRES_PASSWORD` | `iso9001-internal-only` | Contraseña de la base de datos, que solo es accesible desde la red de Compose. Se fija al crear el volumen: cambiarla después impide la conexión. En `.env`, escríbala entre comillas simples si contiene `$` |
+
+El resto de las [variables de entorno](#variables-de-entorno) no llega a los
+contenedores. Para definir alguna, cree junto a `compose.yaml` un fichero
+`compose.override.yaml`, que Compose lee automáticamente, y añádala a los
+servicios `web`, `worker` y `beat`. Por ejemplo, para una empresa de Canarias:
+
+```yaml
+services:
+  web:
+    environment:
+      APP_TIMEZONE: Atlantic/Canary
+  worker:
+    environment:
+      APP_TIMEZONE: Atlantic/Canary
+  beat:
+    environment:
+      APP_TIMEZONE: Atlantic/Canary
+```
+
+El servidor de correo saliente no necesita variables: se guarda en
+**Administración › Configuración**.
 
 ### Datos, registros y parada
 
@@ -182,6 +213,7 @@ contrástelo con las tablas siguientes, que proceden del código.
 | `DATABASE_URI` | ninguno (obligatoria) | URL de SQLAlchemy de la base de datos PostgreSQL, por ejemplo `postgresql://<user>:<password>@<host>:5432/<database>`. La aplicación no arranca sin ella |
 | `FLASK_DEBUG` | `False` | `true`, `1` o `yes` activa el modo de depuración. En modo de depuración, la cookie de sesión no se marca como `Secure` y no se envía HSTS. No la active nunca en producción |
 | `APP_TIMEZONE` | `Europe/Madrid` | Zona horaria de «hoy» (fechas de aprobación, publicación y cierre, comprobación de vencimientos, periodos de los informes) y del calendario de Celery |
+| `AWARENESS_PERIOD_MONTHS` | `12` | Sensibilización (7.3): la cobertura figura como pendiente cuando la última sesión cerrada es anterior a ese número de meses naturales. Entero positivo |
 | `MAIL_USERNAME` | ninguno | Usuario de SMTP, si no hay un servidor guardado en **Configuración** |
 | `MAIL_PASSWORD` | ninguno | Contraseña de SMTP, si no hay un servidor guardado en **Configuración** |
 | `MAIL_DEFAULT_SENDER` | ninguno | Dirección del remitente de todos los correos, si no hay un servidor guardado en **Configuración**. Con un nombre comercial o una razón social guardados, los correos salen a nombre de la empresa |
@@ -340,6 +372,12 @@ de mecanizado y montaje. Es una orden opcional que nunca se ejecuta sola:
 
 ```bash
 venv/bin/flask --app run.py seed-demo
+```
+
+Con [Docker Compose](#instalación-con-docker-compose):
+
+```bash
+docker compose exec web flask --app run.py seed-demo
 ```
 
 - **Solo en una instalación de prueba.** La orden se niega a ejecutarse en
