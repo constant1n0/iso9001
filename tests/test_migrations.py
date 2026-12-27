@@ -46,7 +46,8 @@ LATER_AUDITED_TABLES = frozenset(
      'production_control_records', 'production_preservation_records', 'production_changes',
      'customer_property', 'property_incidents', 'post_delivery_activities',
      'product_releases', 'release_verifications', 'customer_orders', 'customer_order_revisions',
-     'stakeholder_requirements', 'programa_procesos', 'disposiciones_revision'}
+     'stakeholder_requirements', 'programa_procesos', 'disposiciones_revision',
+     'configuracion_organizacion'}
 )
 
 

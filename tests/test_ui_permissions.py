@@ -736,6 +736,7 @@ class UiPermissionsTestCase(unittest.TestCase):
         expected = {"/auditorias/": {ADMIN, AUDITOR}, "/programas-auditoria/": {ADMIN, AUDITOR},
                     "/documents/": set(RoleEnum), "/no_conformidades/": set(RoleEnum),
                     "/usuarios/": {ADMIN, AUDITOR},
+                    "/configuracion/": {ADMIN},
                     "/documents/?categoria=POLITICA_CALIDAD": set(RoleEnum),
                     "/personas/": set(RoleEnum), "/competencias/requisitos/": set(RoleEnum),
                     "/competencias/matriz": set(RoleEnum),

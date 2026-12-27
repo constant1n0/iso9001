@@ -421,6 +421,10 @@ ENDPOINTS = [
     # action answers with a flash on the list, so nothing is mailed.
     *[Endpoint("USERS", "update", "POST", f"/usuarios/3/{action}", 302)
       for action in ("desactivar", "reactivar", "enviar-enlace")],
+    # One settings row per installation: read the page, save the company data.
+    Endpoint("SETTINGS", "read", "GET", "/configuracion/", 200),
+    Endpoint("SETTINGS", "update", "POST", "/configuracion/empresa", 302,
+             dict(razon_social="Talleres Norte S.L.")),
     # Person 1 and competence record 1 are seeded; nothing cites requirement 1
     # or person 2, so the deletes succeed.
     *_html("PEOPLE", "/personas/", ("nueva", PERSON), ("1/editar", PERSON), "2/eliminar"),
@@ -579,6 +583,7 @@ ALLOWED = {
     "AUDITS": (ADMIN_AUDITOR, ADMIN_AUDITOR, {ADMIN}),
     "DOCUMENTS": (ALL, ADMIN_AUDITOR, set()),  # DC4 and DC6 of document-control
     "USERS": (ADMIN_AUDITOR, {ADMIN}, set()),  # nobody deletes; test_policy pins it
+    "SETTINGS": ({ADMIN}, {ADMIN}, set()),  # D1 of company-settings
     "AUDIT_INDICATORS": JSON_REGISTER,
     "ROLES_RESPONSIBILITIES": JSON_REGISTER,
     "RISKS_OPPORTUNITIES": JSON_REGISTER,

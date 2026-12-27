@@ -67,6 +67,7 @@
   (None, 'Administración', [
     ('users', 'users.list_users', 'Usuarios', '5.3', can('read', 'users'), None),
     ('audit_log', 'audit_log.list_entries', 'Registro de auditoría', '7.5.3', can('read', 'audit_log'), None),
+    ('settings', 'settings.show', 'Configuración', None, can('read', 'settings'), None),
   ]),
 ] -%}
 {#- The chapter titles of the UNE-EN ISO 9001:2026 index, for the guide's map. -#}

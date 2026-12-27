@@ -22,7 +22,7 @@ PRINCIPLES = ("Enfoque al cliente", "Liderazgo", "Compromiso de las personas",
 CHAPTERS = ("4 Contexto de la organización", "5 Liderazgo", "6 Planificación", "7 Apoyo",
             "8 Operación", "9 Evaluación del desempeño", "10 Mejora")
 # Sidebar links outside chapters 4 to 10: the Panel, the guide itself and administration.
-NOT_IN_MAP = {"/dashboard/", GUIDE, "/usuarios/", "/registro-auditoria/"}
+NOT_IN_MAP = {"/dashboard/", GUIDE, "/usuarios/", "/registro-auditoria/", "/configuracion/"}
 NAV_LINK = re.compile(r'class="nav__link" href="([^"]+)"')
 
 

@@ -29,6 +29,7 @@ Documentación técnica:
 - [Panel de control](#panel-de-control)
 - [Usuarios](#usuarios)
 - [Registro de auditoría](#registro-de-auditoría)
+- [Configuración](#configuración)
 - [Infraestructura y mantenimiento](#infraestructura-y-mantenimiento)
 - [Ambiente de los procesos](#ambiente-de-los-procesos)
 - [Equipos y calibraciones](#equipos-y-calibraciones)
@@ -745,7 +746,7 @@ soporte. Solo aparecen las opciones que su rol puede consultar.
 | **8 Operación** | **Controles operacionales** 8.1, **Clientes** 8.2, **Pedidos y contratos** 8.2, **Diseño y desarrollo** 8.3, **Proveedores** 8.4, **Producción y servicio** 8.5, **Liberación** 8.6 |
 | **9 Evaluación del desempeño** | **Indicadores de auditoría** 9.1, **Reclamaciones** 9.1.2, **Satisfacción** 9.1.2, **Metas de satisfacción** 9.1.2, **Análisis de satisfacción** 9.1.2, **Auditorías** 9.2, **Programas de auditoría** 9.2.2, **Revisión por la dirección** 9.3 |
 | **10 Mejora** | **Mejoras** 10.1, **No conformidades** 10.2 |
-| **Administración** | **Usuarios** 5.3, **Registro de auditoría** 7.5.3 |
+| **Administración** | **Usuarios** 5.3, **Registro de auditoría** 7.5.3, **Configuración** (solo el Administrador) |
 
 **Guía ISO 9001** (`/guia-iso-9001/`) explica con palabras propias los
 capítulos 0 a 3 de la norma, que no contienen requisitos (introducción,
@@ -1034,7 +1035,7 @@ de solo consulta: nadie puede cambiar ni borrar una entrada.
   anterior y el nuevo; la de un alta o una baja, el contenido completo del
   registro en ese momento.
 - Las contraseñas y los tokens nunca se muestran, y las entradas de los tokens
-  de API solo las ve el Administrador.
+  de API y de la [Configuración](#configuración) solo las ve el Administrador.
 - **Motivo del borrado**: borrar un registro de forma definitiva sigue siendo
   cosa de los administradores, pero el botón **Eliminar** pide siempre el
   **Motivo del borrado** (obligatorio, hasta 500 caracteres); sin motivo no se
@@ -1048,6 +1049,27 @@ de solo consulta: nadie puede cambiar ni borrar una entrada.
   pero nunca crearlas, modificarlas ni borrarlas. Las entradas de los tokens de
   API no se devuelven por MCP, tampoco al Administrador (véase la
   [guía del servidor MCP](mcp.md)).
+
+## Configuración
+
+**Administración › Configuración** (`/configuracion/`) guarda los datos de la
+empresa que usa esta instalación. Solo el rol Administrador ve el enlace y abre
+la pantalla; ningún agente MCP puede leerla ni cambiarla. Cada instalación
+atiende a una sola empresa.
+
+**Datos de la empresa**: **Razón social**, **Nombre comercial**, **NIF**,
+**Dirección**, **Código postal**, **Localidad**, **Provincia**, **País**,
+**Teléfono**, **Correo electrónico de contacto** y **Web**. Todos son
+opcionales; dejar un campo en blanco y guardar borra el valor guardado.
+
+- El **NIF** se guarda en mayúsculas y sin espacios, puntos ni guiones
+  («b-1234 5678» queda «B12345678»); solo admite letras y números.
+- El **Teléfono** admite números, espacios y los signos + - ( ) .
+- La **Web** tiene que ser una dirección `http` o `https`; si se escribe sin
+  `https://`, se añade al guardar. Admite dominios con ñ o tildes.
+- Cada cambio queda en el **Registro de auditoría** con su valor anterior y
+  el nuevo; esas entradas solo las ve el Administrador, ni los auditores ni
+  los agentes MCP. Guardar sin cambiar nada no escribe nada.
 
 ## Personas y competencia
 
