@@ -236,6 +236,13 @@ class IdentityTestCase(StorageBase):
         self.assertIn('<span class="org-card__name">Talleres Norte, S.L.</span>', card)
         self.assertNotIn("<img", card)
 
+    def test_the_settings_screen_says_where_the_company_shows(self) -> None:
+        self.login(RoleEnum.ADMINISTRADOR)
+        text = " ".join(self.client.get(URL).get_data(as_text=True).split())
+        self.assertIn("aparecen al pie de la barra lateral, con el logotipo en un círculo", text)
+        self.assertIn("sustituyen a «ISO 9001» en la pantalla de acceso y en los informes en PDF", text)
+        self.assertNotIn("«ISO 9001» en la barra lateral", text)
+
     def test_initials_take_the_first_letter_of_up_to_two_words(self) -> None:
         for name, initials in (("Talleres Norte S.L.", "TN"), ("acme", "A"), ("  la  huerta ", "LH"),
                                ("3M España", "3E"), ("«Ñandú» Textil", "ÑT"), ("", ""), (None, "")):
