@@ -433,6 +433,8 @@ ul, ol { padding-left: var(--space-5); }
 .table-wrap th { background: var(--ink-1); position: sticky; top: 0; }
 .table-wrap tr:last-child td { border-bottom: 0; }
 .table__actions { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: var(--space-2); white-space: nowrap; }
+/* A second line of actions in the same cell. */
+.table__actions + .table__actions { margin-top: var(--space-2); }
 td.num, th.num { text-align: right; font-family: var(--font-mono); }
 td.date { font-family: var(--font-mono); font-size: 13px; color: var(--bone-dim); white-space: nowrap; }
 
