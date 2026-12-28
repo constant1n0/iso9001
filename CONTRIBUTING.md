@@ -18,7 +18,9 @@ no trabajará en algo que luego no encaje en el proyecto.
 ## Preparar el entorno
 
 1. Instale la aplicación como indica la guía de operaciones en
-   [Ejecución en desarrollo](docs/operaciones.md#ejecución-en-desarrollo).
+   [Ejecución en desarrollo](docs/operaciones.md#ejecución-en-desarrollo). Si
+   solo quiere verla en marcha, basta con
+   [Docker Compose](docs/operaciones.md#instalación-con-docker-compose).
 2. Ejecute las pruebas:
 
    ```bash
@@ -44,9 +46,12 @@ no trabajará en algo que luego no encaje en el proyecto.
 | `app/mcp_server/` | El servidor MCP para agentes de IA, otro adaptador sobre los mismos servicios |
 | `app/models.py`, `migrations/` | Los modelos y las migraciones de Alembic |
 | `app/static/` | La hoja de estilos, las tipografías y Chart.js, servidos desde el propio servidor |
+| `app/demo/` | Los datos de ejemplo que carga `flask seed-demo` |
 | `tests/` | Las pruebas |
 | `celery_worker.py` | Las tareas programadas |
 | `wsgi.py`, `gunicorn.conf.py`, `iso9001*.service` | El punto de entrada de producción y las unidades de systemd |
+| `Dockerfile`, `compose.yaml`, `docker/` | La instalación con Docker Compose |
+| `tools/screenshots/` | La herramienta que toma las capturas del README |
 | `docs/` | La documentación |
 | `odd/tasks/` | Los seguimientos de cada cambio, en inglés: decisiones, comprobaciones y despliegues |
 
@@ -72,6 +77,14 @@ inglés).
 - **Nada de datos reales.** No incluya datos de una empresa real, datos
   personales ni credenciales en el código, las pruebas, las capturas o los
   registros que adjunte.
+
+## Capturas del README
+
+Las imágenes de `docs/img/` salen de la aplicación con los datos de ejemplo.
+Si cambia una pantalla que aparece en el README, o los datos de `app/demo/`,
+vuelva a tomarlas como explica
+[`tools/screenshots/README.md`](tools/screenshots/README.md) (en inglés) y
+revise cada imagen antes de incluirla.
 
 ## Idioma
 
