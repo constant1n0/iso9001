@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import test_auth_bootstrap as bootstrap
 from celery.app.task import Task
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash
 
 from app import models as m
@@ -193,6 +194,47 @@ class GuardTestCase(SeedBase):
         self.assertEqual(set(self.counts().values()), {0})
         self.assertEqual([], self.stored_files())
         self.assertEqual(0, self.seed().exit_code)
+
+
+class DatabaseFailureTestCase(SeedBase):
+    """A database failure is named by what the driver reports, never by its text.
+
+    The text of a database error carries the statement and its values, among
+    them the hash of the demo password.
+    """
+
+    def test_a_refused_statement_names_the_constraint_and_no_value(self) -> None:
+        class Diagnostics:
+            constraint_name, table_name, column_name = "uq_users_username", "users", None
+
+        class UniqueViolation(Exception):
+            """Stands for the error of the PostgreSQL driver."""
+
+            pgcode, diag = "23505", Diagnostics()
+
+        refused = IntegrityError(
+            "INSERT INTO users (username, password) VALUES (%(username)s, %(password)s)",
+            {"username": "lucia", "password": "hash-of-the-demo-password"},
+            UniqueViolation('duplicate key value violates unique constraint "uq_users_username"\n'
+                            "DETAIL:  Key (username)=(lucia) already exists."),
+        )
+        with patch("app.commands.demo.load", side_effect=refused):
+            result = self.seed()
+        self.assertNotEqual(0, result.exit_code)
+        self.assertIn("nothing was saved: IntegrityError (UniqueViolation, SQLSTATE 23505, "
+                      "constraint uq_users_username, table users)", result.output)
+        for value in ("lucia", "hash-of-the-demo-password", "INSERT INTO", "DETAIL"):
+            self.assertNotIn(value, result.output)
+
+    def test_a_database_without_its_tables_says_what_kind_of_error_stopped_the_check(self) -> None:
+        with self.app.app_context():
+            db.drop_all()
+        result = self.seed()
+        self.assertNotEqual(0, result.exit_code)
+        self.assertIn("Existing accounts could not be checked: OperationalError (OperationalError).",
+                      result.output)
+        for value in ("SELECT", "no such table"):
+            self.assertNotIn(value, result.output)
 
 
 class PasswordTestCase(SeedBase):

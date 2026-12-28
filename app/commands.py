@@ -68,6 +68,26 @@ def _user_exists() -> bool:
     return db.session.query(User.id).first() is not None
 
 
+def _database_error_summary(error: SQLAlchemyError) -> str:
+    """Name a database error without its text, which carries the statement's values.
+
+    Only what identifies the failure is kept: the kind of error, the SQLSTATE
+    code and the constraint, table or column that the driver reports.
+    """
+    original = getattr(error, "orig", None)
+    details = [type(original).__name__] if original is not None else []
+    code = getattr(original, "pgcode", None)
+    if code:
+        details.append(f"SQLSTATE {code}")
+    diagnostics = getattr(original, "diag", None)
+    for label in ("constraint", "table", "column"):
+        name = getattr(diagnostics, f"{label}_name", None)
+        if name:
+            details.append(f"{label} {name}")
+    kind = type(error).__name__
+    return f"{kind} ({', '.join(details)})" if details else kind
+
+
 @click.command("create-admin")
 @with_appcontext
 def create_admin() -> None:
@@ -345,7 +365,7 @@ def seed_demo() -> None:
     except SQLAlchemyError as error:
         db.session.rollback()
         raise click.ClickException(
-            "Existing accounts could not be checked."
+            f"Existing accounts could not be checked: {_database_error_summary(error)}."
         ) from error
 
     password = os.environ.get("ISO9001_DEMO_PASSWORD")
@@ -358,8 +378,12 @@ def seed_demo() -> None:
     try:
         demo.load(db.session, password)
     except Exception as error:
-        # A database error is only named: its text carries the statement's values.
-        detail = error.message if isinstance(error, DomainError) else type(error).__name__
+        if isinstance(error, DomainError):
+            detail = error.message
+        elif isinstance(error, SQLAlchemyError):
+            detail = _database_error_summary(error)
+        else:
+            detail = type(error).__name__
         raise click.ClickException(
             f"The demo data could not be loaded, so nothing was saved: {detail}"
         ) from error
