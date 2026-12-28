@@ -106,6 +106,15 @@ jobs:
           test "$status" -ne 0
           grep --quiet "An account already exists" <<< "$output"
 
+      - name: Check that a database with another password accepts the application again
+        # PostgreSQL keeps the password its data volume was created with.
+        run: |
+          docker compose exec -T db psql -q -U iso9001 -d iso9001 \
+            -c "ALTER ROLE iso9001 PASSWORD 'not-the-stored-one'"
+          docker compose down
+          docker compose up -d --wait --wait-timeout 300
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8000/login
+
       - name: Show the service logs
         if: failure()
         run: docker compose logs --no-color --tail 200

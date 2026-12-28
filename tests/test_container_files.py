@@ -125,12 +125,13 @@ class CredentialsTestCase(ComposeCase):
                 self.assertIn("service_completed_successfully", " ".join(waited))
 
     def test_only_the_secrets_service_can_write_the_passwords(self) -> None:
-        for name in ("db", "redis", "web", "worker", "beat", "mcp"):
+        for name in ("db", "db-password", "redis", "web", "worker", "beat", "mcp"):
             with self.subTest(service=name):
                 self.assertIn("secrets-data:/run/iso9001:ro", self.mounts(name))
         self.assertEqual(self.mounts("secrets"), ["secrets-data:/run/iso9001"])
         names = [line.strip().rstrip(":") for line in self.services if re.match(r"  \S", line)]
-        self.assertEqual(sorted(names), ["beat", "db", "mcp", "redis", "secrets", "web", "worker"])
+        expected = ["beat", "db", "db-password", "mcp", "redis", "secrets", "web", "worker"]
+        self.assertEqual(sorted(names), expected)
 
     def test_no_redis_url_without_credentials(self) -> None:
         self.assertNotRegex("\n".join(code_lines(self.text)), r"redis://(?![^/\s]*@)")
@@ -224,6 +225,71 @@ class SecretsGeneratorTestCase(ComposeCase):
         (self.directory / "tmpleftover").write_text("half a password")
         self.generate()
         self.assertEqual(self.listing(), sorted(self.NAMES))
+
+
+class DatabasePasswordTestCase(ComposeCase):
+    """PostgreSQL reads its password file only when it creates the data volume.
+
+    A data volume older than its password file would lock the application out,
+    so db-password gives the role the stored password on every start.
+    """
+
+    def apply(self, password: str | None, psql_status: int = 0) -> tuple[int, Path]:
+        """Runs the command of db-password against a stand-in psql."""
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        directory = Path(temporary.name)
+        if password is not None:
+            (directory / "postgres_password").write_text(password)
+        psql = directory / "psql"
+        psql.write_text(
+            "#!/bin/sh\n"
+            f'printf "%s\\n" "$@" > {directory}/arguments\n'
+            f"cat > {directory}/input\n"
+            f"exit {psql_status}\n"
+        )
+        psql.chmod(0o755)
+        body = block(self.service("db-password"), "command", 4)[1:]
+        script = textwrap.dedent("\n".join(body)).replace("/run/iso9001", str(directory))
+        env = {"PATH": f"{directory}:{os.environ['PATH']}"}
+        return subprocess.run(["sh", "-c", script], env=env, capture_output=True).returncode, directory
+
+    def test_psql_reads_the_password_itself(self) -> None:
+        # A command line is visible to every account of the host.
+        status, directory = self.apply("stored secret")
+        self.assertEqual(status, 0)
+        self.assertNotIn("stored secret", (directory / "arguments").read_text())
+        statements = (directory / "input").read_text()
+        self.assertNotIn("stored secret", statements)
+        self.assertIn(f"\\set password `cat {directory}/postgres_password`", statements)
+        self.assertIn("ALTER ROLE iso9001 PASSWORD :'password';", statements)
+
+    def test_an_empty_password_is_never_applied(self) -> None:
+        # PostgreSQL would clear the password of the role.
+        for password in ("", None):
+            with self.subTest(password=password):
+                status, directory = self.apply(password)
+                self.assertNotEqual(status, 0)
+                self.assertFalse((directory / "arguments").exists())
+
+    def test_a_refused_change_stops_the_start(self) -> None:
+        status, _ = self.apply("stored secret", psql_status=3)
+        self.assertNotEqual(status, 0)
+
+    def test_it_needs_no_earlier_password(self) -> None:
+        # Inside the network of db, the image trusts connections from 127.0.0.1.
+        self.assertIn("network_mode: service:db", [line.strip() for line in self.service("db-password")])
+        _, directory = self.apply("stored secret")
+        arguments = (directory / "arguments").read_text().splitlines()
+        self.assertEqual(arguments[arguments.index("-h") + 1], "127.0.0.1")
+
+    def test_it_runs_between_a_healthy_database_and_web(self) -> None:
+        service = self.service("db-password")
+        self.assertIn('restart: "no"', [line.strip() for line in service])
+        database = block(block(service, "depends_on", 4), "db", 6)
+        self.assertIn("service_healthy", " ".join(database))
+        web = block(block(self.service("web"), "depends_on", 4), "db-password", 6)
+        self.assertIn("service_completed_successfully", " ".join(web))
 
 
 class RedisServiceTestCase(ComposeCase):

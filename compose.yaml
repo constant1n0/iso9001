@@ -13,6 +13,7 @@
 #
 # No credential has a default: the secrets service generates the database and
 # Redis passwords on the first start and keeps them in the secrets-data volume.
+# On every start, db-password makes the database accept the stored one.
 #
 # Only these names are interpolated, so a development .env with SECRET_KEY or
 # DATABASE_URI does not reach the containers.
@@ -127,6 +128,45 @@ services:
       retries: 20
     logging: *logging
 
+  # One shot, on every start: gives the database role the stored password.
+  # PostgreSQL reads POSTGRES_PASSWORD_FILE only when it creates its data
+  # directory, so a data volume older than its password file (created before
+  # the passwords were generated, or kept after the secrets volume was lost)
+  # would lock the application out. The file is the source of truth.
+  #
+  # It shares the network of db, where the image trusts connections from
+  # 127.0.0.1, so it needs no earlier password. psql reads the file itself: a
+  # command line would show the password to every account of the host.
+  db-password:
+    image: postgres:17-alpine
+    restart: "no"
+    network_mode: service:db
+    user: "10001:10001"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - secrets-data:/run/iso9001:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -eu
+        if [ ! -s /run/iso9001/postgres_password ]; then
+          echo "The password file /run/iso9001/postgres_password is missing or empty." >&2
+          exit 1
+        fi
+        psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U iso9001 -d iso9001 <<'SQL'
+        \set password `cat /run/iso9001/postgres_password`
+        ALTER ROLE iso9001 PASSWORD :'password';
+        SQL
+        echo "The database accepts the stored password."
+    logging: *logging
+
   # An unpublished port is still reachable from the host: Redis needs its
   # password. The image entrypoint drops to the redis user for this command.
   redis:
@@ -170,6 +210,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      db-password:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     healthcheck:
