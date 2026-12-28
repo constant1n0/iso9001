@@ -114,12 +114,12 @@ Baseline at `339a9a8`: 1,632 tests. Migrations are tested on PostgreSQL (`TEST_P
 
 ## Production deployment (2026-10-25)
 
-`main@63a1596` runs on `vulcano`. The user authorized this deployment over SSH as `dcm`, with no `sudo` by the agent.
+`main@63a1596` runs on `prod-host`. The user authorized this deployment over SSH as `user`, with no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `a5fd807`, clean, migration `e4a6c8b0d2f5`; the four services active and the database healthy; 0 nonconformities, 0 risks and 0 review actions stored |
-| Backups | `~/work/backups/calidad-*-pre-63a1596.dump` (`pg_dump -Fc`, 460 entries listed by `pg_restore -l`) and `iso9001-code-*-pre-63a1596.tar.gz` (without `instance/documents`), both mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-63a1596.dump` (`pg_dump -Fc`, 460 entries listed by `pg_restore -l`) and `code-pre-63a1596.tar.gz` (without `instance/documents`), both mode 600 |
 | Code | Incremental git bundle `a5fd807..main`, fast-forward to `63a1596`; no dependency changes; `pip check` clean |
 | Database | `flask db upgrade` `e4a6c8b0d2f5` → `29637060aaf0`; `flask db check` clean; 0 changes, 0 tasks |
 | Restart (user, with sudo) | All four services (21:15 CET) |

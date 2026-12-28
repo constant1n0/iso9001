@@ -139,22 +139,22 @@ Remaining, outside this change:
 
 ## Production deployment (2026-10-04)
 
-`main@6935de0` (qms-foundations, api-tokens and mcp-server) runs on `vulcano`. The user authorized this deployment to `vulcano`, over SSH as `dcm`, with no `sudo` by the agent.
+`main@6935de0` (qms-foundations, api-tokens and mcp-server) runs on `prod-host`. The user authorized this deployment to `prod-host`, over SSH as `user`, with no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `b794952`, migration `b7e2c9d41f03`; services active; data: 1 user, 0 domain records |
-| Backups | `~/work/backups/calidad-20261004-pre-6935de0.dump` (`pg_dump -Fc`, verified with `pg_restore -l`) and `iso9001-code-20261004-pre-6935de0.tar.gz`, both mode 600; Traefik route backup `iso9001.yml.bak-20261004` |
+| Backups | `$BACKUP_DIR/db-pre-6935de0.dump` (`pg_dump -Fc`, verified with `pg_restore -l`) and `code-pre-6935de0.tar.gz`, both mode 600; Traefik route backup `iso9001.yml.bak-20261004` |
 | Code | Incremental git bundle `b794952..main`, fast-forward to `6935de0` |
 | Dependencies | `pip install -r requirements.txt`; `pip check` clean; `mcp 2.3.0`, `cryptography 45.0.7`, `cffi 1.17.1` |
 | Database | `flask db upgrade` to `e6b1a4c8d3f7` (`c4d8e1f2a9b7`, `d5a9f3b7c1e2`, `e6b1a4c8d3f7`); `flask db check` clean |
-| Configuration | `.env`: `MCP_ALLOWED_HOSTS=calidad.absolutoffice.com`, `MCP_TRUSTED_PROXIES=172.18.0.0/16` |
+| Configuration | `.env`: `MCP_ALLOWED_HOSTS=qms.example.com`, `MCP_TRUSTED_PROXIES=172.18.0.0/16` |
 | systemd (user, with sudo) | Restarted `iso9001`, `iso9001-celery-worker`, `iso9001-celery-beat`; installed `iso9001-mcp.service` with a drop-in binding `172.18.0.1:8765` (`After/Wants=docker.service`); enabled |
 | Firewall (user, with sudo) | UFW: `172.18.0.0/16 → 172.18.0.1:8765/tcp` |
-| Traefik | Router `iso9001-mcp`: `Host(calidad.absolutoffice.com) && PathPrefix(/mcp)` → `172.18.0.1:8765`, middlewares `vpn-only`, `sec-headers`, `ratelimit` (average 100, burst 50), access log off |
+| Traefik | Router `iso9001-mcp`: `Host(qms.example.com) && PathPrefix(/mcp)` → `172.18.0.1:8765`, middlewares `vpn-only`, `sec-headers`, `ratelimit` (average 100, burst 50), access log off |
 | Smoke tests | All four services active and enabled; from the allowed LAN: `/login` 200 with HSTS; `/mcp` 401 with `WWW-Authenticate: Bearer` without a token and with an invalid token; Traefik container reaches the MCP; Celery worker ready |
 
 Pending after deployment:
-- ~~the administrator issues personal tokens with `flask create-api-token` on `vulcano`~~ done (2026-10-04);
+- ~~the administrator issues personal tokens with `flask create-api-token` on `prod-host`~~ done (2026-10-04);
 - real-client smoke tests per `docs/mcp.md`: **Claude Code works** against production over Streamable HTTP with a personal read/write token (`claude mcp add --transport http --scope user`, reported by the user on 2026-10-06); Codex, OpenCode, Pi and OpenClaw verified against a local server built from `main@69bcfa7` (2026-10-06, see `docs/mcp.md`); Claude Desktop remains untested;
 - users are informed of the permission changes (only ADMIN deletes; OPERATIVO cannot write the JSON registers).

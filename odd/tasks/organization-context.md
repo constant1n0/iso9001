@@ -88,12 +88,12 @@ Baseline at `9edea71`: 1,554 tests. Migrations are tested on PostgreSQL (`TEST_P
 
 ## Production deployment (2026-10-24)
 
-`main@a5fd807` runs on `vulcano`. The user authorized this deployment over SSH as `dcm`, with no `sudo` by the agent.
+`main@a5fd807` runs on `prod-host`. The user authorized this deployment over SSH as `user`, with no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `e256b0c`, clean, migration `d2f4a6c8e1b3`; the four services active; 0 interested parties, 0 risks and 0 opportunities stored |
-| Backups | `~/work/backups/calidad-*-pre-a5fd807.dump` (`pg_dump -Fc`, 425 entries listed by `pg_restore -l`) and `iso9001-code-*-pre-a5fd807.tar.gz` (without `instance/documents`), both mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-a5fd807.dump` (`pg_dump -Fc`, 425 entries listed by `pg_restore -l`) and `code-pre-a5fd807.tar.gz` (without `instance/documents`), both mode 600 |
 | Code | Incremental git bundle `e256b0c..main`, fast-forward to `a5fd807`; `pip check` clean |
 | Database | `flask db upgrade` `d2f4a6c8e1b3` → `c8f2a4e6b0d3` → `e4a6c8b0d2f5`; `flask db check` clean; 0 parties, 0 risks, 0 context issues, 0 scope versions |
 | Restart (user, with sudo) | All four services (14:36 CEST) |

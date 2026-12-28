@@ -22,7 +22,7 @@ Ship a small release that shows the current edition of the standard in the UI, f
 | F2 | The monthly report covers the calendar month of the given date (all counts and the satisfaction average) | Gap-analysis defect |
 | F3 | The dashboard satisfaction chart groups by year and month, last 12 months, labelled `YYYY-MM` (or the existing label style with the year) | Gap-analysis defect |
 | F4 | Token CLI `--user` accepts a username or an email address (case-insensitive email match) | Production incident while issuing the first token |
-| Delivery | One pull request if under about 400 changed lines; merge when CI is green; deploy to `vulcano` with the same procedure (no migrations, no new services; the user restarts web and Celery) | User "ok" (2026-10-04) |
+| Delivery | One pull request if under about 400 changed lines; merge when CI is green; deploy to `prod-host` with the same procedure (no migrations, no new services; the user restarts web and Celery) | User "ok" (2026-10-04) |
 
 ## Scope
 
@@ -68,12 +68,12 @@ Full suite after `94775fc`: `Ran 541 tests`, `OK` (531 + 10), including PostgreS
 | Step | Result |
 |---|---|
 | Pull request | [#67](https://github.com/constant1n0/iso9001/pull/67), CI green, merged as `fc8c913` |
-| Backup | `~/work/backups/iso9001-code-20261004-pre-fc8c913.tar.gz` (mode 600); no database backup needed, no migrations |
-| Code | Incremental git bundle `6935de0..main`, fast-forward to `fc8c913` on `vulcano`; database stays at `e6b1a4c8d3f7` |
+| Backup | `$BACKUP_DIR/code-pre-fc8c913.tar.gz` (mode 600); no database backup needed, no migrations |
+| Code | Incremental git bundle `6935de0..main`, fast-forward to `fc8c913` on `prod-host`; database stays at `e6b1a4c8d3f7` |
 | Restart (user, with sudo) | `iso9001`, `iso9001-celery-worker`, `iso9001-celery-beat`, `iso9001-mcp` |
 | Smoke tests | All four services active; `/login` 200 with HSTS; `/mcp` 401 with `WWW-Authenticate: Bearer` |
 
-The administrator issued their first personal API token on `vulcano` with `flask create-api-token`.
+The administrator issued their first personal API token on `prod-host` with `flask create-api-token`.
 
 ## Next step
 

@@ -8,7 +8,7 @@ Remediate the verified authentication bootstrap, password-reset, and access-log 
 
 ## Problem and why it matters
 
-Before A1, the application permitted the first unauthenticated web registrant to become `ADMINISTRADOR`, with separate empty-table checks that created a race. A1 removed that path. A1, A2a, A2b, and A3 are integrated through PRs #1, #3, #4, and #5. A3 omits the token-bearing request target and referrer from Gunicorn access logging. Post-merge CI passed. On 2026-09-28 `main@b4c460d` (A1–A3 plus the later Celery fix, PR #7) was deployed to production on `vulcano`; the verified scope is recorded under *Production deployment*.
+Before A1, the application permitted the first unauthenticated web registrant to become `ADMINISTRADOR`, with separate empty-table checks that created a race. A1 removed that path. A1, A2a, A2b, and A3 are integrated through PRs #1, #3, #4, and #5. A3 omits the token-bearing request target and referrer from Gunicorn access logging. Post-merge CI passed. On 2026-09-28 `main@b4c460d` (A1–A3 plus the later Celery fix, PR #7) was deployed to production on `prod-host`; the verified scope is recorded under *Production deployment*.
 
 Evidence is recorded in audit memory `#5378`. This document plans only the verified bootstrap and reset findings; other audit sectors remain deferred.
 
@@ -22,7 +22,7 @@ Evidence is recorded in audit memory `#5378`. This document plans only the verif
 | Delivery strategy | `ask-on-risk` selected the two A2 slices and governed A3 delivery. After A2b honestly materialized above budget, the user explicitly selected `size:exception`; A2b is `exception-ok` for its completed local closure only. The exception does not transfer to A2a, A3, publication, or review consent. |
 | Chain strategy | `stacked-to-main`; A1, A2a, A2b, and A3 were integrated sequentially. The original A2b branch started from A2a tip `668e74abfe5db1d2672d088c6373d7c3d3867bef`, and the original A3 commits started from A2b tip `cce12c852327f732edd53fb69a8a23fb063cf885`. The A3 PR-preparation branch instead started from merged `main@77332f52c5c935c0da188d7c1f46bd6cebe7d82e`. |
 | Local authorization | A2a is closed locally at `668e74abfe5db1d2672d088c6373d7c3d3867bef`. A2b behavior `fe3773e98eee80c15f89410dc94e8e87afd09740` and tracking closure `cce12c852327f732edd53fb69a8a23fb063cf885` are closed locally without native approval. The user explicitly authorized bounded A3 local implementation, tests, and commits without RDD, publication, or merging. |
-| Remote operations | A2a PR #3, A2b PR #4, and A3 PR #5 are merged. The user authorized the production deployment to `192.168.101.46` (`vulcano`) on 2026-09-28 with an empty database. |
+| Remote operations | A2a PR #3, A2b PR #4, and A3 PR #5 are merged. The user authorized the production deployment to `192.0.2.10` (`prod-host`) on 2026-09-28 with an empty database. |
 | Review size | The `400` authored changed-line budget remains the default. The user approved `size:exception` for this exact cohesive A2b candidate after its 483-line pre-closure measurement (decision memory `#5511`, topic `delivery/auth-reset-a2b-size-exception`). Necessary tracking may increase the final count. No exception transfers to A2a or A3. |
 
 ## Scope
@@ -138,7 +138,7 @@ Closure verification:
 - Independent functional/security verification: **PASS** after reading all candidate paths, running 10/10 tests, discovering the real Flask CLI under isolated configuration, and finding no candidate-caused blocker.
 - Parent verification: 10/10 tests passed in `0.752s`; `git diff --check` was clean; tracked diff, status, and log were inspected.
 - Closure verification after the documentation-only update: 10/10 tests passed in `0.732s`; `git diff --check` was clean.
-- Native risk assessment command `gentle-ai review assess --cwd /Users/dcm/work/iso9001 --json` was unavailable because it refused undeclared untracked inventory. The assessment is recorded as unavailable and conservatively high; the independent verifier result remains PASS. It was not retried.
+- Native risk assessment command `gentle-ai review assess --cwd /Users/user/work/iso9001 --json` was unavailable because it refused undeclared untracked inventory. The assessment is recorded as unavailable and conservatively high; the independent verifier result remains PASS. It was not retried.
 - RDD remained off. No RDD invocation, receipt, consent, review START, or review status exists.
 - Linux CI verification is recorded in [`odd/tasks/github-actions-ci.md`](github-actions-ci.md): [run 35522042241](https://github.com/constant1n0/iso9001/actions/runs/35522042241) passed 10/10 tests on Python 3.11.16 and Ubuntu 24.04 for head `9f5723c1c431d2f15b3c676fc4058f1dc22cad89`.
 
@@ -425,7 +425,7 @@ Independent closure verification:
 ## Delivery ledger
 
 ```text
-main @ b4c460d (A1, A2a PR #3, A2b PR #4, A3 PR #5, and Celery fix PR #7 integrated; deployed to vulcano)
+main @ b4c460d (A1, A2a PR #3, A2b PR #4, A3 PR #5, and Celery fix PR #7 integrated; deployed to prod-host)
 ```
 
 - Strategy: `stacked-to-main`; `ask-on-risk` governed A3 delivery, while A2b remains historically `exception-ok` under its explicit bounded approval.
@@ -452,7 +452,7 @@ main @ b4c460d (A1, A2a PR #3, A2b PR #4, A3 PR #5, and Celery fix PR #7 integra
 
 ## Production deployment
 
-Deployed on 2026-09-28 to `vulcano` (`192.168.101.46`), served as `https://calidad.absolutoffice.com` through the shared Traefik edge (`vpn-only`, `sec-headers`, `ratelimit`). The previous installation had been down since 2026-02-12 (broken Python 3.10 virtual environment, missing database), so this was a rebuild with an **empty database** by user decision. The old checkout and PostgreSQL 17 data directory were kept untouched as archives.
+Deployed on 2026-09-28 to `prod-host` (`192.0.2.10`), served as `https://qms.example.com` through the shared Traefik edge (`vpn-only`, `sec-headers`, `ratelimit`). The previous installation had been down since 2026-02-12 (broken Python 3.10 virtual environment, missing database), so this was a rebuild with an **empty database** by user decision. The old checkout and PostgreSQL 17 data directory were kept untouched as archives.
 
 | Component | Deployed state |
 |---|---|
@@ -465,7 +465,7 @@ Deployed on 2026-09-28 to `vulcano` (`192.168.101.46`), served as `https://calid
 Verified in production:
 
 - A1: public registration is absent, and the initial administrator was created with the local `create-admin` CLI.
-- A2a: `PASSWORD_RESET_BASE_URL=https://calidad.absolutoffice.com`; session cookies are `Secure; HttpOnly; SameSite=Lax`; HSTS and `X-Frame-Options: DENY` are present; HTTP redirects to HTTPS. SMTP login with the configured account succeeds.
+- A2a: `PASSWORD_RESET_BASE_URL=https://qms.example.com`; session cookies are `Secure; HttpOnly; SameSite=Lax`; HSTS and `X-Frame-Options: DENY` are present; HTTP redirects to HTTPS. SMTP login with the configured account succeeds.
 - A3: a probe `GET /reset_password/<token>` left no token in `logs/gunicorn-access.log`. The Traefik access log did record it, so access logging is disabled for the `iso9001` Traefik router only (`observability.accessLogs: false`); other services are unchanged. A second probe appeared in neither log.
 
 Verified against PostgreSQL (2026-09-29):
@@ -479,7 +479,7 @@ Verified against PostgreSQL (2026-09-29):
 
 End-to-end password reset in production (verified by the maintainer, 2026-10-02):
 
-- Request, e-mail delivery through the configured Gmail account, and the link on the canonical origin `https://calidad.absolutoffice.com/reset_password/…`.
+- Request, e-mail delivery through the configured Gmail account, and the link on the canonical origin `https://qms.example.com/reset_password/…`.
 - Setting the new password and logging in with it.
 - Reopening the same link is rejected with "El enlace de recuperación es inválido o ha expirado."
 - No reset token appears in the Gunicorn access log or in the Traefik access log.
@@ -502,5 +502,5 @@ End-to-end password reset in production (verified by the maintainer, 2026-10-02)
 - A3: INTEGRATED through squash-merged PR #5 at `main@5bfe0ceca4a924791208f8e078f2f455abdf392f`; original behavior `f9a5a64c184ac5a232e05f324339f160666a2722` and tracking closure `211c9d0e17fc666c67f5fc0f4c25b0a4eecb4b1e` were transplanted as `81c2da902763587cdc34330a7cfd894144e6e4f8` and `8d846bc06ad7182c1692024fa33be4e93fcb8752` before integration
 - Post-A3-merge CI: [run 36314382218](https://github.com/constant1n0/iso9001/actions/runs/36314382218) passed the Python 3.11 `Run tests` job on the merge commit. This is not deployment or production verification.
 - Historical mirror gate: the original A3 closure document was mirrored and read back after its tracking commit as observation `#5379`.
-- Production: deployed to `vulcano` at `main@b4c460d` on 2026-09-28; see *Production deployment*.
+- Production: deployed to `prod-host` at `main@b4c460d` on 2026-09-28; see *Production deployment*.
 - **Status:** A1–A3 are deployed and verified in production, including an end-to-end password reset; A2b is also verified under concurrency on PostgreSQL in CI. Other audit sectors remain deferred.

@@ -67,16 +67,16 @@ Baseline at `999df34`: 1,329 tests (PostgreSQL via `TEST_POSTGRES_URI`).
 
 ## Production deployment (2026-10-17)
 
-`main@6b77c96` runs on `vulcano` (it also brings the documentation refresh, PRs #118-#126). The user authorized this deployment over SSH as `dcm`, with no `sudo` by the agent.
+`main@6b77c96` runs on `prod-host` (it also brings the documentation refresh, PRs #118-#126). The user authorized this deployment over SSH as `user`, with no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `60f62c6`, clean, migration `a9c1e3f5d7b2` |
-| Backups | `~/work/backups/calidad-*-pre-6b77c96.dump` (`pg_dump -Fc`, 346 entries listed by `pg_restore -l`) and `iso9001-code-*-pre-6b77c96.tar.gz` (without `instance/documents`), both mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-6b77c96.dump` (`pg_dump -Fc`, 346 entries listed by `pg_restore -l`) and `code-pre-6b77c96.tar.gz` (without `instance/documents`), both mode 600 |
 | Code | Incremental git bundle `60f62c6..main`, fast-forward to `6b77c96`; no dependency or migration changes; `pip check` and `flask db check` clean |
 | Restart (user, with sudo) | All four services. The installed systemd units were not replaced: they differ from the repository only in comments, `Description` (the old "ABSOLUT ISO9001" name) and `Documentation=` |
 | Smoke tests | Services active, no error entries in the journal; `/login` 200; `/` and `/revisiones-direccion/` redirect to the login; the session cookie carries `Secure`, `HttpOnly`, `Path` and `SameSite` and no `Expires` or `Max-Age` (a browser-session cookie); `/mcp` 401 with `WWW-Authenticate: Bearer`; 22 MCP modules. The OPERATIVO dashboard check needs a signed-in OPERATIVO user and is covered by the tests |
 
 ## Next step
 
-**Feature complete and deployed.** Optional for the user: install the updated systemd unit files (`sudo cp ~/work/iso9001/iso9001*.service /etc/systemd/system/ && sudo systemctl daemon-reload`).
+**Feature complete and deployed.** Optional for the user: install the updated systemd unit files (`sudo cp $APP_DIR/iso9001*.service /etc/systemd/system/ && sudo systemctl daemon-reload`).

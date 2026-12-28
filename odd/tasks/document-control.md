@@ -89,18 +89,18 @@ Baseline at `420f499`: 993 tests. Migrations are tested on PostgreSQL (`TEST_POS
 
 ## Production deployment (2026-10-10)
 
-`main@88cd706` runs on `vulcano`. The user authorized this deployment over SSH as `dcm`, with no `sudo` by the agent.
+`main@88cd706` runs on `prod-host`. The user authorized this deployment over SSH as `user`, with no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `420f499`, clean, migration `f8b2d4a6c9e1`; 0 documents stored |
-| Backups | `~/work/backups/calidad-*-pre-88cd706.dump` (`pg_dump -Fc`, 232 entries listed by `pg_restore -l`) and `iso9001-code-*-pre-88cd706.tar.gz`, both mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-88cd706.dump` (`pg_dump -Fc`, 232 entries listed by `pg_restore -l`) and `code-pre-88cd706.tar.gz`, both mode 600 |
 | Code | Incremental git bundle `420f499..main`, fast-forward to `88cd706`; `pip check` clean, no dependency changes |
 | Database | `flask db upgrade` `f8b2d4a6c9e1` → `a7d3f5b9c2e4` → `c3e8a1f6d4b2`; `flask db check` clean; 0 revisions (nothing to convert) |
 | Restart (user, with sudo) | All four services, right after the migration |
 | Smoke tests | Services active, no error entries in the journal; `instance/documents` created with mode 700; the beat schedule includes `document-review-alert-weekly`; `/login` 200; document list and detail redirect to the login; `/mcp` 401 with `WWW-Authenticate: Bearer`; 16 MCP modules |
 
-Pending for the user: add `~/work/iso9001/instance/documents` to the server's backups.
+Pending for the user: add `$APP_DIR/instance/documents` to the server's backups.
 
 ## Next step
 

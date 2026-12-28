@@ -1,6 +1,6 @@
 # Design and Development — Phase 3, fourth delivery (ISO 9001 8.3)
 Branches: one per slice from the then-current main (`feat/design-projects` for DD1) · Baseline: `f82284f` · Delivery: `stacked-to-main` (reused choice; forecast ~3,000+ authored lines, four slices DD1–DD4).
-Runner: `/home/dcm/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v`
+Runner: `/home/user/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v`
 
 ## Specs
 - **S1** — User: «si» to «¿Fusiono el #188 cuando el CI salga en verde y luego empezamos con diseño y desarrollo (8.3)?». Gap analysis `docs/analisis-brechas-iso-9001.md:140`: «No existe una entidad de diseño; solo puede excluirse si la organización lo justifica». `:327`: «La aplicabilidad de 7.1.5, 8.3, 8.5 y 8.6 depende de la actividad de la organización y de sus exclusiones justificadas.»
@@ -39,12 +39,12 @@ Runner: `/home/dcm/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m uni
 
 ## Production deployment (2026-11-13)
 
-`main@b45704b` (PRs #189, #190, #191, #192, #193) runs on `vulcano`. Authorized over SSH to `192.168.101.46` as `dcm`, no `sudo` by the agent.
+`main@b45704b` (PRs #189, #190, #191, #192, #193) runs on `prod-host`. Authorized over SSH to `192.0.2.10` as `user`, no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `f82284f`, clean, migration `b1d3e5f7a9c1`; four services active |
-| Backups | `~/work/backups/calidad-2026-11-13-pre-b45704b.dump` (678 entries, via `docker exec iso9001-db pg_dump`) and `iso9001-code-2026-11-13-pre-b45704b.tar.gz`, mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-b45704b.dump` (678 entries, via `docker exec iso9001-db pg_dump`) and `code-pre-b45704b.tar.gz`, mode 600 |
 | Code | Incremental git bundle `f82284f..main`, fast-forward to `b45704b`; no dependency changes |
 | Database | `flask db upgrade` `b1d3e5f7a9c1` → `c2e4f6a8b0d2` → `d3f5a7b9c1e3` → `e4a6b8c0d2f4` → `f5b7c9d1e3a5`; `flask db check` clean |
 | Restart (user, with sudo) | All four services, 2026-11-13 23:24 CET |

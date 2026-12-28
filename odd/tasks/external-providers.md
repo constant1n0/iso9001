@@ -78,12 +78,12 @@ Baseline at `5739c42`: 1,477 tests. Migrations are tested on PostgreSQL (`TEST_P
 
 ## Production deployment (2026-10-20)
 
-`main@e256b0c` runs on `vulcano`. The user authorized this deployment over SSH as `dcm`, with no `sudo` by the agent.
+`main@e256b0c` runs on `prod-host`. The user authorized this deployment over SSH as `user`, with no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `70dfcd0`, clean, migration `f5a7c9e1b3d6`; 0 nonconformities and 0 processes stored |
-| Backups | `~/work/backups/calidad-*-pre-e256b0c.dump` (`pg_dump -Fc`, 391 entries listed by `pg_restore -l`) and `iso9001-code-*-pre-e256b0c.tar.gz` (without `instance/documents`), both mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-e256b0c.dump` (`pg_dump -Fc`, 391 entries listed by `pg_restore -l`) and `code-pre-e256b0c.tar.gz` (without `instance/documents`), both mode 600 |
 | Code | Incremental git bundle `70dfcd0..main`, fast-forward to `e256b0c`; no dependency changes; `pip check` clean |
 | Database | `flask db upgrade` `f5a7c9e1b3d6` → `d2f4a6c8e1b3`; `flask db check` clean; still 0 nonconformities, 0 providers, 0 evaluations |
 | Restart (user, with sudo) | All four services |

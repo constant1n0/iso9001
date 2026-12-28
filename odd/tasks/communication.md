@@ -1,6 +1,6 @@
 # Communication — Phase 3, third delivery (ISO 9001 7.4)
 Branch: `feat/communication-plan` (CM1), later `feat/communication-log` (CM2) · Baseline: `bcb9e63` · Delivery: `stacked-to-main` (reused from the knowledge delivery choice; forecast ~1,500 authored lines, two slices).
-Runner: `/home/dcm/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v`
+Runner: `/home/user/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v`
 
 ## Specs
 - **S1** — User: «si» to «¿Fusiono el #184 cuando el CI salga en verde y luego empezamos con comunicación (7.4)?». Gap analysis `docs/analisis-brechas-iso-9001.md:134`: «Sin plan de comunicación: qué, cuándo, a quién, cómo y quién comunica».
@@ -27,12 +27,12 @@ Runner: `/home/dcm/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m uni
 
 ## Production deployment (2026-11-11)
 
-`main@f82284f` (PRs #185 and #186) runs on `vulcano`. Authorized over SSH to `192.168.101.46` as `dcm`, no `sudo` by the agent.
+`main@f82284f` (PRs #185 and #186) runs on `prod-host`. Authorized over SSH to `192.0.2.10` as `user`, no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `4467bc4`, clean, migration `f9b1d3e5a7c9`; four services active |
-| Backups | `~/work/backups/calidad-2026-11-11-pre-f82284f.dump` (628 entries, via `docker exec iso9001-db pg_dump`) and `iso9001-code-2026-11-11-pre-f82284f.tar.gz`, mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-f82284f.dump` (628 entries, via `docker exec iso9001-db pg_dump`) and `code-pre-f82284f.tar.gz`, mode 600 |
 | Code | Incremental git bundle `4467bc4..main`, fast-forward to `f82284f`; no dependency changes |
 | Database | `flask db upgrade` `f9b1d3e5a7c9` → `a0c2e4f6b8d0` (communication plan) → `b1d3e5f7a9c1` (communication log); `flask db check` clean |
 | Restart (user, with sudo) | All four services, 2026-11-11 13:52 CET |

@@ -1,6 +1,6 @@
 # Analysis and evaluation (ISO 9001 9.1.3 a and e)
 
-Objective: give management review and the monthly report the analysis of product/service conformity (9.1.3 a) and of the effectiveness of actions taken to address risks and opportunities (9.1.3 e). Branches: one per slice from the then-current main (`feat/conformity-analysis` for T1) · Baseline: `ca3c450` · Delivery: `stacked-to-main` (two slices, each ≤ ~1,000 changed lines) · Runner: `/home/dcm/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m unittest discover -s tests -p '...'` (PostgreSQL tests skip locally; CI runs them).
+Objective: give management review and the monthly report the analysis of product/service conformity (9.1.3 a) and of the effectiveness of actions taken to address risks and opportunities (9.1.3 e). Branches: one per slice from the then-current main (`feat/conformity-analysis` for T1) · Baseline: `ca3c450` · Delivery: `stacked-to-main` (two slices, each ≤ ~1,000 changed lines) · Runner: `/home/user/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m unittest discover -s tests -p '...'` (PostgreSQL tests skip locally; CI runs them).
 
 ## Specs
 
