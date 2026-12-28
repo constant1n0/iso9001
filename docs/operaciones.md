@@ -98,7 +98,8 @@ Compose; no hace falta instalar Python ni escribir ningún secreto.
    ```
 
    La orden termina cuando `web` responde en `/login`. En el primer arranque,
-   `web` genera la clave secreta y aplica las migraciones.
+   un servicio de un solo uso (`secrets`) genera las contraseñas de la base de
+   datos y de Redis, y `web` genera la clave secreta y aplica las migraciones.
 
 2. En una instalación vacía, elija **una** de estas dos órdenes.
 
@@ -146,7 +147,26 @@ a los contenedores, y ningún `.env` se copia en la imagen.
 | `ISO9001_GUNICORN_WORKERS` | `2` | Número de procesos *worker* de Gunicorn |
 | `ISO9001_SECRET_KEY` | se genera | Clave secreta. Si no se define, `web` genera una en el primer arranque y la guarda en el volumen de datos con modo `600` |
 | `ISO9001_TRUSTED_PROXIES` | vacío | Valor de `TRUSTED_PROXIES` cuando haya un proxy inverso delante: direcciones o redes CIDR. Un proxy que se ejecuta en el propio equipo llega a `web` con la dirección de la puerta de enlace de la red de Compose (véala con `docker network inspect`). Con un valor que no sea una dirección, `web` no arranca |
-| `POSTGRES_PASSWORD` | `iso9001-internal-only` | Contraseña de la base de datos, que solo es accesible desde la red de Compose. Se fija al crear el volumen: cambiarla después impide la conexión. En `.env`, escríbala entre comillas simples si contiene `$` |
+| `POSTGRES_PASSWORD` | se genera | Contraseña de la base de datos. Es opcional y solo se lee en el primer arranque; después, cambiarla o quitarla no tiene efecto. Prefiera la generada: la que indique queda visible en `docker compose config` y en `docker inspect` del contenedor `secrets`, así que use la variable solo cuando otra herramienta necesite conocerla de antemano. En `.env`, escríbala entre comillas simples si contiene `$` |
+
+Ninguna credencial tiene un valor conocido de antemano. En el primer arranque
+se genera:
+
+- la clave secreta, en el volumen `app-data`;
+- las contraseñas de la base de datos y de Redis, en el volumen
+  `secrets-data`.
+
+PostgreSQL solo lee su contraseña al crear el volumen `db-data`. Por eso la
+comprobación de estado de `db` exige que la base de datos acepte la contraseña
+guardada en `secrets-data` y, si la rechaza, se la asigna a su usuario: una
+base de datos creada con otra contraseña (por ejemplo, si se pierde el volumen
+`secrets-data` y se conserva `db-data`) vuelve a aceptar a la aplicación en
+unos segundos, y la contraseña anterior deja de valer.
+
+`db` y `redis` no publican ningún puerto, pero eso no los oculta a las demás
+cuentas del mismo equipo: en Linux, cualquiera de ellas puede conectar con la
+dirección de un contenedor en la red de Compose. Por eso ambos exigen
+contraseña.
 
 El resto de las [variables de entorno](#variables-de-entorno) no llega a los
 contenedores. Para definir alguna, cree junto a `compose.yaml` un fichero
@@ -171,20 +191,94 @@ El servidor de correo saliente no necesita variables: se guarda en
 
 ### Datos, registros y parada
 
-- Los datos están en dos volúmenes: `db-data` (PostgreSQL) y `app-data`,
+- Los datos están en tres volúmenes: `db-data` (PostgreSQL), `app-data`,
   montado en `/data` (documentos adjuntos, registro de seguridad, estado de
-  *beat* y clave secreta). Inclúyalos en las copias de seguridad.
+  *beat* y clave secreta), y `secrets-data` (contraseñas de la base de datos y
+  de Redis). La [copia de seguridad](#copia-de-seguridad-con-compose) recoge la
+  base de datos y `app-data`.
 - Los registros de Gunicorn van a la salida de los contenedores:
   `docker compose logs -f web`.
-- `docker compose down` detiene los servicios y conserva los datos.
+- `docker compose down` detiene los servicios y conserva los datos de los tres
+  volúmenes. Redis guarda sus datos solo en memoria: al detener o reiniciar su
+  contenedor (`stop`, `restart` o `down`) se descartan las tareas en cola que
+  ningún *worker* haya recogido y se ponen a cero los contadores del límite de
+  peticiones.
   **`docker compose down -v` borra los volúmenes, es decir, todos los datos.**
-- Para actualizar, obtenga el código nuevo y repita
-  `docker compose up -d --build --wait`; las migraciones se aplican al
-  arrancar `web`. Si una migración tarda más de unos siete minutos, la orden
-  termina con error antes de arrancar `worker` y `beat`: repítala cuando `web`
-  haya terminado.
 - `compose.override.yaml` no entra en la imagen, de modo que lo que escriba en
   él no queda guardado en ella.
+
+### Copia de seguridad con Compose
+
+Haga una copia antes de cada actualización, además de las periódicas. Estas
+órdenes detienen la aplicación, para que la base de datos y los ficheros
+correspondan al mismo momento, y dejan la copia en un directorio nuevo, fuera
+del directorio del proyecto (dentro, podría acabar en la imagen):
+
+```bash
+copia="$HOME/copia-iso9001-$(date +%F-%H%M%S)"
+mkdir -m 700 "$copia"
+docker compose --profile mcp stop mcp web worker beat
+docker compose exec -T db pg_dump -U iso9001 -Fc iso9001 > "$copia/iso9001.dump"
+docker compose exec -T db pg_restore -l < "$copia/iso9001.dump" > /dev/null
+docker compose run --rm -T --no-deps --entrypoint tar web -C /data -cf - . > "$copia/app-data.tar"
+tar -tf "$copia/app-data.tar" > /dev/null
+docker compose up -d --wait
+```
+
+Si usa el servidor MCP, la última orden es
+`docker compose --profile mcp up -d --wait`. Si alguna orden falla, la copia no
+es válida.
+
+La copia consta de `iso9001.dump` (la base de datos) y `app-data.tar` (el
+volumen `app-data`): consérvelos juntos, porque una base de datos restaurada no
+sirve sin la clave secreta (se pierden la contraseña de correo guardada y los
+tokens de API). Si define `ISO9001_SECRET_KEY`, guarde también ese valor. La
+copia contiene credenciales: protéjala.
+
+#### Restauración con Compose
+
+La restauración necesita el volcado, que sustituye al volumen `db-data`, y el
+contenido de `app-data`. No necesita `secrets-data`: la instalación de destino
+usa sus propias contraseñas.
+
+**Se borran la base de datos y los ficheros de la instalación de destino.**
+Ejecute las órdenes en el directorio del proyecto, con el mismo código con el
+que hizo la copia o uno posterior, y detenga la secuencia si alguna falla. En
+la primera línea, indique el directorio de su copia:
+
+```bash
+copia="$HOME/copia-iso9001-AAAA-MM-DD-HHMMSS"
+docker compose up -d --build --wait
+docker compose --profile mcp stop mcp web worker beat
+docker compose exec -T db dropdb -U iso9001 iso9001
+docker compose exec -T db createdb -U iso9001 iso9001
+docker compose exec -T db pg_restore -U iso9001 -d iso9001 --no-owner --exit-on-error < "$copia/iso9001.dump"
+docker compose run --rm -T --no-deps --entrypoint sh web -c 'find /data -mindepth 1 -delete && tar -C /data -xf -' < "$copia/app-data.tar"
+docker compose up -d --wait
+```
+
+Si usa el servidor MCP, la última orden es
+`docker compose --profile mcp up -d --wait`. Después, inicie sesión con los
+usuarios y contraseñas que tenía al hacer la copia.
+
+### Actualización con Compose
+
+Haga antes una [copia de seguridad](#copia-de-seguridad-con-compose). Después,
+detenga `worker`, `beat` y, si lo usa, `mcp`: `web` migra la base de datos al
+arrancar y, mientras tanto, esos servicios seguirían ejecutando el código
+anterior.
+
+```bash
+docker compose --profile mcp stop mcp worker beat
+git pull
+docker compose up -d --build --wait
+```
+
+Si usa el servidor MCP, la última orden es
+`docker compose --profile mcp up -d --build --wait`. Si una migración tarda más
+de unos siete minutos, la orden termina con error antes de arrancar `worker` y
+`beat`: repítala cuando `web` haya terminado. Si la base de datos se creó con
+otra contraseña, no hace falta ningún paso: `db` le asigna la guardada.
 
 ### Servidor MCP (opcional)
 
@@ -399,6 +493,14 @@ docker compose exec web flask --app run.py seed-demo
   ```bash
   read -rs ISO9001_DEMO_PASSWORD && export ISO9001_DEMO_PASSWORD
   venv/bin/flask --app run.py seed-demo
+  unset ISO9001_DEMO_PASSWORD
+  ```
+
+  Con Docker Compose, `-e` pasa la variable de su consola al contenedor:
+
+  ```bash
+  read -rs ISO9001_DEMO_PASSWORD && export ISO9001_DEMO_PASSWORD
+  docker compose exec -e ISO9001_DEMO_PASSWORD web flask --app run.py seed-demo
   unset ISO9001_DEMO_PASSWORD
   ```
 
