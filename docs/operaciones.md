@@ -21,6 +21,7 @@ al control de versiones.
 - [PostgreSQL y migraciones](#postgresql-y-migraciones)
 - [Redis y Celery](#redis-y-celery)
 - [Usuarios y el primer administrador](#usuarios-y-el-primer-administrador)
+- [Datos de ejemplo](#datos-de-ejemplo)
 - [Tokens de API](#tokens-de-api)
 - [Ficheros adjuntos de los documentos](#ficheros-adjuntos-de-los-documentos)
 - [Ejecución en desarrollo](#ejecución-en-desarrollo)
@@ -245,6 +246,44 @@ Las demás cuentas las gestionan los administradores en la web
 electrónico y su rol, desactivarlos y reactivarlos, y enviar enlaces de
 restablecimiento de contraseña. Véase la
 [guía de usuario](guia-de-usuario.md#usuarios).
+
+## Datos de ejemplo
+
+Para probar la aplicación con contenido, `seed-demo` carga en una base de datos
+vacía y ya migrada una empresa **ficticia**, «Talleres Ejemplo, S.L.», un taller
+de mecanizado y montaje. Es una orden opcional que nunca se ejecuta sola:
+
+```bash
+venv/bin/flask --app run.py seed-demo
+```
+
+- **Solo en una instalación de prueba.** La orden se niega a ejecutarse en
+  cuanto existe alguna cuenta y no escribe nada: la aplicación no borra los
+  registros, así que los datos ficticios no deben llegar a un sistema en uso.
+  Tampoco la use en lugar de `create-admin`: para empezar a trabajar, use otra
+  base de datos.
+- Crea tres cuentas, una por rol: `admin.demo` (Administrador), `auditor.demo`
+  (Auditor) y `operativo.demo` (Operativo). Inicie sesión en `/login`.
+- Las tres comparten contraseña. Si no define `ISO9001_DEMO_PASSWORD`, la orden
+  genera una aleatoria y la muestra una sola vez. Si la define, debe tener al
+  menos 8 caracteres y no se muestra. Para no dejarla en el historial de la
+  consola:
+
+  ```bash
+  read -rs ISO9001_DEMO_PASSWORD && export ISO9001_DEMO_PASSWORD
+  venv/bin/flask --app run.py seed-demo
+  unset ISO9001_DEMO_PASSWORD
+  ```
+
+- Carga los datos de la empresa y su logotipo, personas, roles, procesos,
+  documentos, no conformidades, riesgos, objetivos, encuestas, una revisión por
+  la dirección celebrada y algún registro en casi todos los demás módulos. Las
+  fechas son relativas al día en que se ejecuta.
+- Los datos, incluido el registro de auditoría, son inventados. No se envía
+  ningún correo y el servidor de correo saliente queda sin configurar.
+- Se guarda todo en una única transacción. Si algo falla, la orden lo indica
+  con `nothing was saved`, la base de datos queda vacía y puede volver a
+  ejecutarla una vez resuelta la causa.
 
 ## Tokens de API
 
