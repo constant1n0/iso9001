@@ -3,6 +3,9 @@
 # Archivo de servicio systemd para el servidor MCP de ISO9001 QMS
 # (los agentes de IA operan el QMS con un token de API; ver docs/mcp.md)
 #
+# Supone la copia de trabajo en /opt/iso9001 y la cuenta iso9001. Para otra
+# ubicación u otra cuenta, véase «Unidades de systemd» en docs/operaciones.md.
+#
 # Instalación:
 #   sudo cp iso9001-mcp.service /etc/systemd/system/
 #   sudo systemctl daemon-reload
@@ -24,12 +27,12 @@ Wants=postgresql.service
 
 [Service]
 Type=simple
-User=dcm
-Group=dcm
-WorkingDirectory=/home/dcm/work/iso9001
-Environment="PATH=/home/dcm/work/iso9001/venv/bin"
-EnvironmentFile=/home/dcm/work/iso9001/.env
-ExecStart=/home/dcm/work/iso9001/venv/bin/python -m app.mcp_server --transport http --host 127.0.0.1 --port 8765
+User=iso9001
+Group=iso9001
+WorkingDirectory=/opt/iso9001
+Environment="PATH=/opt/iso9001/venv/bin"
+EnvironmentFile=/opt/iso9001/.env
+ExecStart=/opt/iso9001/venv/bin/python -m app.mcp_server --transport http --host 127.0.0.1 --port 8765
 PrivateTmp=true
 Restart=on-failure
 RestartSec=5
@@ -40,7 +43,7 @@ TimeoutStopSec=30
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/home/dcm/work/iso9001
+ReadWritePaths=/opt/iso9001
 
 # Límites
 LimitNOFILE=65536

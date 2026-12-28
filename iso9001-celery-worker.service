@@ -2,6 +2,9 @@
 #
 # Servicio systemd para el worker de Celery de ISO9001 QMS
 #
+# Supone la copia de trabajo en /opt/iso9001 y la cuenta iso9001. Para otra
+# ubicación u otra cuenta, véase «Unidades de systemd» en docs/operaciones.md.
+#
 # Instalación:
 #   sudo cp iso9001-celery-worker.service /etc/systemd/system/
 #   sudo systemctl daemon-reload
@@ -19,12 +22,12 @@ Wants=docker.service
 
 [Service]
 Type=simple
-User=dcm
-Group=dcm
-WorkingDirectory=/home/dcm/work/iso9001
-Environment="PATH=/home/dcm/work/iso9001/venv/bin"
-EnvironmentFile=/home/dcm/work/iso9001/.env
-ExecStart=/home/dcm/work/iso9001/venv/bin/celery -A celery_worker.celery worker --loglevel=info --concurrency=1 --hostname=iso9001@%H
+User=iso9001
+Group=iso9001
+WorkingDirectory=/opt/iso9001
+Environment="PATH=/opt/iso9001/venv/bin"
+EnvironmentFile=/opt/iso9001/.env
+ExecStart=/opt/iso9001/venv/bin/celery -A celery_worker.celery worker --loglevel=info --concurrency=1 --hostname=iso9001@%H
 PrivateTmp=true
 Restart=on-failure
 RestartSec=10
@@ -35,7 +38,7 @@ TimeoutStopSec=30
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/home/dcm/work/iso9001
+ReadWritePaths=/opt/iso9001
 
 [Install]
 WantedBy=multi-user.target

@@ -769,17 +769,28 @@ Comparten el mismo usuario y grupo, `WorkingDirectory` (la copia de trabajo),
 el `PATH` del entorno virtual, `EnvironmentFile` (el `.env` de la copia de
 trabajo), `Restart=on-failure` y el endurecimiento: `PrivateTmp`,
 `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome=read-only` y permiso
-de escritura solo en la copia de trabajo. Contienen la ruta de la copia de
-trabajo y la cuenta de producción: para otra organización de directorios,
-edite `User`, `Group`, `WorkingDirectory`, `PATH`, `EnvironmentFile`,
-`ExecStart` y `ReadWritePaths` y, después, instálelas:
+de escritura solo en la copia de trabajo. Suponen la copia de trabajo en
+`/opt/iso9001` y la cuenta y el grupo `iso9001`. Las órdenes siguientes las
+instalan y sustituyen esos valores por los suyos: indíquelos en las tres
+primeras líneas (la ruta, sin espacios) y ejecútelas en la copia de trabajo.
 
 ```bash
+copia=/opt/iso9001
+cuenta=iso9001
+grupo=iso9001
 sudo cp iso9001*.service iso9001-uptime.timer /etc/systemd/system/
+sudo sed -i \
+  -e "s#/opt/iso9001#$copia#g" \
+  -e "s#^User=iso9001\$#User=$cuenta#" \
+  -e "s#^Group=iso9001\$#Group=$grupo#" \
+  /etc/systemd/system/iso9001*.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now iso9001 iso9001-celery-worker iso9001-celery-beat iso9001-mcp
 sudo systemctl enable --now iso9001-uptime.timer
 ```
+
+Cuando una versión cambie alguna unidad, repita las órdenes hasta
+`daemon-reload` y reinicie los servicios.
 
 Si PostgreSQL o Redis se ejecutan en contenedores, ordene las unidades después
 de `docker.service` (las unidades de Celery ya lo hacen). La unidad MCP escucha
@@ -994,13 +1005,11 @@ con un código distinto de cero, así que la unidad aparece en
 No avisa si el propio servidor se apaga o pierde la red; para eso hace falta
 una comprobación desde fuera.
 
-Instalación y prueba del correo, desde la copia de trabajo (el mensaje de
-prueba no cambia el estado):
+La unidad y su temporizador se instalan con las demás
+[unidades de systemd](#unidades-de-systemd). Prueba del correo, desde la copia
+de trabajo (el mensaje de prueba no cambia el estado):
 
 ```bash
-sudo cp iso9001-uptime.service iso9001-uptime.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now iso9001-uptime.timer
 /usr/bin/python3 ops/uptime_check.py --env-file .env --test-mail
 systemctl list-timers iso9001-uptime.timer
 ```
