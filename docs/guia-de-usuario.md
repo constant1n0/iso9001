@@ -23,6 +23,16 @@ Documentación técnica:
 
 ## Contenido
 
+- [Liderazgo y alta dirección](#liderazgo-y-alta-dirección)
+- [Pedidos y contratos](#pedidos-y-contratos)
+- [Producción y servicio](#producción-y-servicio)
+- [Liberación](#liberación)
+- [Infraestructura y mantenimiento](#infraestructura-y-mantenimiento)
+- [Ambiente de los procesos](#ambiente-de-los-procesos)
+- [Controles operacionales](#controles-operacionales)
+- [Equipos y calibraciones](#equipos-y-calibraciones)
+- [Conocimientos y lecciones](#conocimientos-y-lecciones)
+- [Plan de comunicación](#plan-de-comunicación)
 - [Inicio de sesión y cuenta](#inicio-de-sesión-y-cuenta)
 - [Uso de las pantallas](#uso-de-las-pantallas)
 - [Roles y acceso](#roles-y-acceso)
@@ -30,16 +40,10 @@ Documentación técnica:
 - [Usuarios](#usuarios)
 - [Registro de auditoría](#registro-de-auditoría)
 - [Configuración](#configuración)
-- [Infraestructura y mantenimiento](#infraestructura-y-mantenimiento)
-- [Ambiente de los procesos](#ambiente-de-los-procesos)
-- [Equipos y calibraciones](#equipos-y-calibraciones)
-- [Conocimientos y lecciones](#conocimientos-y-lecciones)
 - [Personas y competencia](#personas-y-competencia)
-- [Liderazgo y alta dirección](#liderazgo-y-alta-dirección)
 - [No conformidades y acciones correctivas](#no-conformidades-y-acciones-correctivas)
 - [Confirmaciones de lectura](#confirmaciones-de-lectura)
 - [Sesiones de sensibilización](#sesiones-de-sensibilización)
-- [Plan de comunicación](#plan-de-comunicación)
 - [Control de documentos](#control-de-documentos)
 - [Programa de auditoría, auditorías y hallazgos](#programa-de-auditoría-auditorías-y-hallazgos)
 - [Contexto de la organización](#contexto-de-la-organización)
@@ -50,12 +54,10 @@ Documentación técnica:
 - [Objetivos de la calidad](#objetivos-de-la-calidad)
 - [Cambios en el SGC](#cambios-en-el-sgc)
 - [Diseño y desarrollo](#diseño-y-desarrollo)
-- [Producción y servicio](#producción-y-servicio)
-- [Liberación](#liberación)
 - [Proveedores externos](#proveedores-externos)
 - [Revisión por la dirección](#revisión-por-la-dirección)
-- [Pedidos y contratos](#pedidos-y-contratos)
 - [Clientes, reclamaciones y satisfacción](#clientes-reclamaciones-y-satisfacción)
+- [Mejoras](#mejoras)
 - [Otros registros](#otros-registros)
 - [Informes y notificaciones por correo electrónico](#informes-y-notificaciones-por-correo-electrónico)
 - [Términos](#términos)
@@ -236,7 +238,7 @@ si necesitas corregir una evidencia, registra otra con la referencia a la anteri
   de esa fecha o anterior; si hay varias, la de mayor identificador. El vencimiento es
   inclusivo. Se respeta la retirada actual, pues no existe historial fechado de retirada.
 - Preservación: en curso o terminada, para documentar también el almacenamiento posterior.
-  Indica fecha no futura, persona activa, condición/descripcion, resultado y aspecto:
+  Indica fecha no futura, persona activa, condición/descripción, resultado y aspecto:
   identificación, manipulación (incluido control de contaminación), embalaje, almacenamiento,
   transporte (incluida transmisión), protección u otro. Puedes enlazar una NC existente.
 - Las órdenes canceladas no admiten registros. Las personas, equipos y NC citados se
@@ -808,8 +810,14 @@ aprobar en cada módulo.
 |---|---|---|---|
 | Usuarios | Consultar, crear, editar, desactivar, reactivar, enviar enlaces de restablecimiento | Consultar | Sin acceso |
 | Perfil propio | Todo | Todo | Todo |
+| Tokens de API propios (en **Mi perfil**) | Consultar y revocar | Consultar y revocar | Consultar y revocar |
+| Registro de auditoría | Consultar, incluidas las entradas de los tokens de API y de la configuración | Consultar, salvo las entradas de los tokens de API y de la configuración | Sin acceso |
+| Configuración (datos de la empresa, logotipo y servidor de correo) | Consultar, editar y enviar un correo de prueba | Sin acceso | Sin acceso |
 | Personas | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar |
 | Ambiente de los procesos | Consultar, crear, editar, retirar; eliminar sin historial; registrar comprobaciones inmutables | Consultar, crear, editar, retirar y registrar comprobaciones inmutables | Consultar |
+| Infraestructura y mantenimiento | Consultar, crear, editar, retirar; eliminar sin historial; registrar mantenimientos inmutables | Consultar, crear, editar, retirar y registrar mantenimientos inmutables | Consultar |
+| Equipos y calibraciones | Consultar, crear, editar, retirar; eliminar sin comprobaciones; registrar comprobaciones inmutables | Consultar, crear, editar, retirar y registrar comprobaciones inmutables | Consultar |
+| Conocimientos y lecciones | Consultar, crear, editar, retirar; eliminar si nada lo cita | Consultar, crear, editar, retirar | Consultar |
 | Competencia (requisitos, competencias acreditadas, matriz) | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar |
 | Capacitaciones | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar, crear, editar |
 | Confirmaciones de lectura | Consultar y crear; anular documentos con motivo solo web; editar y eliminar objetivos | Consultar y crear; editar objetivos | Consultar y crear; editar objetivos |
@@ -818,14 +826,18 @@ aprobar en cada módulo.
 | Registro de comunicaciones | Consultar y registrar; nunca editar ni eliminar | Consultar y registrar; nunca editar ni eliminar | Consultar |
 | No conformidades | Consultar, crear, editar, eliminar; cancelar, cerrar, reabrir | Consultar, crear, editar; cancelar, cerrar | Consultar, crear, editar |
 | Acciones correctivas | Consultar, crear, editar, eliminar; verificar | Consultar, crear, editar; verificar | Consultar, crear, editar |
-| Documentos | Consultar todas las revisiones, crear, editar, enviar a revisión, rechazar, publicar, adjuntar ficheros; aprobar, dar de baja | Consultar todas las revisiones, crear, editar, enviar a revisión, rechazar, publicar, adjuntar ficheros | Consultar la revisión vigente |
+| Documentos | Consultar todas las revisiones, crear, editar, enviar a revisión, rechazar, publicar, adjuntar ficheros; aprobar, dar de baja, registrar la disposición, activar o desactivar la publicación pública y el requisito de confirmación de lectura | Consultar todas las revisiones, crear, editar, enviar a revisión, rechazar, publicar, adjuntar ficheros | Consultar la revisión vigente |
 | Cuestiones del contexto | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar |
 | Alcance del SGC | Consultar; crear, editar y eliminar borradores; aprobar | Consultar; crear, editar y eliminar borradores | Consultar |
+| Liderazgo (evidencias de la alta dirección) | Consultar; registrar evidencias inmutables; anularlas con motivo, solo web | Consultar; registrar evidencias inmutables | Consultar |
 | Programas de auditoría, auditorías y hallazgos | Consultar, crear, editar, eliminar; aprobar programas | Consultar, crear, editar | Sin acceso |
 | Riesgos, oportunidades y sus acciones | Consultar, crear, editar, eliminar; evaluar la eficacia de las acciones | Consultar, crear, editar; evaluar la eficacia de las acciones | Consultar |
 | Objetivos de la calidad y mediciones | Consultar, crear, editar, cambiar el estado, eliminar | Consultar, crear, editar, cambiar el estado | Consultar |
 | Cambios en el SGC y sus tareas | Consultar, crear, editar, eliminar; aprobar, cancelar, registrar la implantación, revisar la eficacia | Consultar, crear, editar; registrar la implantación, revisar la eficacia | Consultar |
-| Diseño y desarrollo | Consultar y mantener proyectos, etapas, entradas, salidas borrador y planes; registrar evidencias, proponer y aplicar cambios; aprobar salidas, autorizar/rechazar cambios y completar como persona distinta del responsable; planificar, iniciar, cancelar; eliminar borradores vacíos y etapas no citadas | Consultar y mantener; registrar evidencias, proponer y aplicar cambios; planificar, iniciar, cancelar; eliminar etapas no citadas; sin aprobaciones | Consultar |
+| Diseño y desarrollo | Consultar y mantener proyectos, etapas, entradas, salidas borrador y planes; registrar evidencias, proponer y aplicar cambios; aprobar salidas, autorizar/rechazar cambios y completar como persona distinta del responsable; planificar, iniciar, cancelar; eliminar proyectos borrador vacíos, etapas pendientes no citadas, entradas y primeras versiones borrador de salidas | Consultar y mantener; registrar evidencias, proponer y aplicar cambios; planificar, iniciar, cancelar; eliminar etapas pendientes no citadas, entradas y primeras versiones borrador de salidas; sin aprobaciones | Consultar |
+| Controles operacionales | Consultar, crear, editar, retirar; eliminar sin historial; registrar ejecuciones inmutables | Consultar, crear, editar, retirar y registrar ejecuciones inmutables | Consultar |
+| Producción y servicio | Consultar; crear, editar, iniciar, terminar y cancelar órdenes; mantener posventa y propiedad de terceros; añadir registros de ejecución, preservación e incidencias; proponer y editar cambios; autorizar o rechazar cambios como persona distinta de los responsables; eliminar órdenes planificadas sin registros ni cambios, posventa pendiente sin órdenes y propiedad en custodia sin órdenes ni incidencias | Consultar; crear, editar, iniciar, terminar y cancelar órdenes; mantener posventa y propiedad de terceros; añadir registros de ejecución, preservación e incidencias; proponer y editar cambios | Consultar |
+| Liberación | Consultar; crear y editar borradores; añadir, editar y eliminar sus verificaciones; autorizar o rechazar como persona distinta del responsable de la orden; eliminar borradores | Consultar; crear y editar borradores; añadir, editar y eliminar sus verificaciones | Consultar |
 | Proveedores externos y sus evaluaciones | Consultar, crear, editar, eliminar; aprobar, condicionar, bloquear | Consultar, crear, editar | Consultar |
 | Revisiones por la dirección y sus acciones | Consultar, crear, editar, eliminar; celebrar, cerrar | Consultar, crear, editar | Sin acceso |
 | Clientes | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar |
@@ -834,10 +846,15 @@ aprobar en cada módulo.
 | Metas de satisfacción | Consultar, crear, editar y retirar; nunca eliminar | Consultar, crear, editar y retirar | Consultar, crear, editar y retirar |
 | Análisis de satisfacción | Consultar | Consultar | Consultar |
 | Mejoras, satisfacción del cliente, partes interesadas | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar, crear, editar |
-| Procesos, roles, recursos de capacitación, indicadores de auditoría | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar |
+| Procesos, roles, recursos de capacitación | Consultar, crear, editar, eliminar | Consultar, crear, editar | Consultar |
+| Indicadores de auditoría (histórico) | Consultar, eliminar | Consultar | Consultar |
 
 - Nadie elimina usuarios ni documentos: los usuarios se desactivan y los
   documentos se dan de baja, de modo que el historial queda completo.
+- Los tokens de API no se emiten desde la web. Se emiten, se listan todos y se
+  revoca cualquiera desde la línea de órdenes del servidor, que no pide una
+  cuenta de la aplicación: quien tiene acceso al servidor actúa como
+  administrador. Desactivar un usuario revoca además sus tokens activos.
 - Otras reglas dependen del estado del registro; cada sección de módulo las
   enumera más abajo.
 - Cada cambio queda registrado en el registro de auditoría con el usuario que
@@ -1523,10 +1540,11 @@ conserva autoría y auditoría, también los resultados de los asistentes.
 
 Si se trató b), el cierre copia los objetivos con estado **Activo** en ese
 momento: título, identificador, meta, unidad y sentido (mayor o igual / menor
-o igual). El modelo de objetivos no tiene código independiente. «Vigentes»
-significa aquí estado activo, sin filtrar por las fechas del periodo; no incluye
-alcanzados, no alcanzados ni cancelados. La foto se muestra en la ficha y no
-cambia al editar, cancelar o eliminar después un objetivo. Sin b), queda vacía.
+o igual). El modelo de objetivos no tiene código independiente. La copia incluye todos los
+objetivos en estado activo, sin filtrar por las fechas del periodo; no incluye
+alcanzados, no alcanzados ni cancelados. La foto se muestra en la ficha, en
+**Objetivos comunicados (foto al cierre)**, y no cambia al editar, cancelar o
+eliminar después un objetivo. Sin b), queda vacía.
 Las confirmaciones de lectura existentes no se modifican ni obtienen esta foto.
 
 La lista permite filtrar por estado y persona que impartió la sesión; los
