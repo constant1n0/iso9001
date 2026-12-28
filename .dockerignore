@@ -1,0 +1,43 @@
+# Secrets: environment files and client configuration with tokens never enter
+# the image.
+**/.env
+**/.env.*
+**/*.env
+.envrc
+.mcp.json
+.claude
+
+# Compose files, the operator's override included: it may carry settings such
+# as a mail password, and the image does not need any of them.
+compose*.yaml
+compose*.yml
+docker-compose*.yaml
+docker-compose*.yml
+
+# Version control, local environments and runtime data
+.git
+venv
+.venv
+instance
+logs
+**/*.log
+celerybeat-schedule*
+gunicorn.pid
+**/__pycache__
+**/*.py[cod]
+
+# Database dumps
+**/*.dump
+**/*.sql.gz
+
+# Not needed to run the application
+docs
+tests
+tools
+sql
+.github
+
+# Project tracking and local tool indexes
+odd
+.atl
+.codegraph

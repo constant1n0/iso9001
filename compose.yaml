@@ -1,0 +1,280 @@
+# Quick install: PostgreSQL, Redis, the web application and the scheduled tasks.
+#
+#   docker compose up -d --build     then open http://localhost:8000
+#
+# Settings for the operator (environment or a .env file next to this one):
+#   ISO9001_HTTP_BIND         address the web port listens on (127.0.0.1)
+#   ISO9001_HTTP_PORT         web port (8000)
+#   ISO9001_GUNICORN_WORKERS  Gunicorn worker processes (2)
+#   ISO9001_SECRET_KEY        secret key; generated in the data volume if unset
+#   ISO9001_TRUSTED_PROXIES   reverse proxies in front (see the operations guide)
+#   POSTGRES_PASSWORD         database password, generated if unset; only read
+#                             on the first start
+#
+# No credential has a default: the secrets service generates the database and
+# Redis passwords on the first start and keeps them in the secrets-data volume.
+# The health check of db makes the database accept the stored one.
+#
+# Only these names are interpolated, so a development .env with SECRET_KEY or
+# DATABASE_URI does not reach the containers.
+#
+# The session cookie is Secure: use http://localhost, or put HTTPS in front.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+# The application image and what all its services share.
+x-app: &app
+  image: iso9001-qms:local
+  build: .
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  volumes:
+    - app-data:/data
+    - secrets-data:/run/iso9001:ro
+  logging: *logging
+
+x-app-environment: &app-environment
+  # Empty means: use the key generated in /data (docker/entrypoint.sh).
+  SECRET_KEY: ${ISO9001_SECRET_KEY:-}
+  DOCUMENT_STORAGE_DIR: /data/documents
+  SECURITY_LOG_FILE: /data/logs/security.log
+  TRUSTED_PROXIES: ${ISO9001_TRUSTED_PROXIES:-}
+
+services:
+  # One shot: creates the passwords of the database and of Redis on the first
+  # start. A password file is never rewritten, unless it is empty; redis.conf
+  # follows the Redis password.
+  #
+  # Least privilege: it runs as the application user with no capability and no
+  # network. The files are owned by that user (uid 10001) and have mode 400: the
+  # application reads them as owner, and the PostgreSQL entrypoint and the Redis
+  # health check as root. Only the Redis server runs as another user, so
+  # redis.conf has mode 440 and the group of `redis` in redis:7-alpine (1000),
+  # which this service joins to be allowed to assign it.
+  secrets:
+    <<: *app
+    restart: "no"
+    network_mode: none
+    group_add:
+      - "1000"
+    volumes:
+      - secrets-data:/run/iso9001
+    environment:
+      # Empty means: generate one.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    entrypoint: ["python", "-c"]
+    command:
+      - |
+        import os, secrets, tempfile
+
+        def read(name):
+            try:
+                with open(f"/run/iso9001/{name}") as file:
+                    return file.read()
+            except FileNotFoundError:
+                return ""
+
+        def write(name, value, mode=0o400, group=-1):
+            # Written aside, flushed to disk and renamed: a file is complete or absent.
+            handle, partial = tempfile.mkstemp(prefix="tmp", dir="/run/iso9001")
+            with os.fdopen(handle, "w") as file:
+                file.write(value)
+                file.flush()
+                os.chown(partial, -1, group)
+                os.chmod(partial, mode)
+                os.fsync(file.fileno())
+            os.replace(partial, f"/run/iso9001/{name}")
+            print(f"Created /run/iso9001/{name}.")
+
+        # An interrupted run can leave a temporary file holding a password.
+        for name in os.listdir("/run/iso9001"):
+            if name.startswith("tmp"):
+                os.remove(f"/run/iso9001/{name}")
+
+        # Hexadecimal: safe in a URL and in a Redis configuration file.
+        if not read("postgres_password"):
+            write("postgres_password", os.environ.get("POSTGRES_PASSWORD") or secrets.token_hex(32))
+        if not read("redis_password"):
+            write("redis_password", secrets.token_hex(32))
+        configuration = f"requirepass {read('redis_password')}\n"
+        if read("redis.conf") != configuration:
+            write("redis.conf", configuration, mode=0o440, group=1000)
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: iso9001
+      POSTGRES_DB: iso9001
+      POSTGRES_PASSWORD_FILE: /run/iso9001/postgres_password
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - secrets-data:/run/iso9001:ro
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+    healthcheck:
+      # Healthy means that the database accepts the stored password over the
+      # network, which is what the application needs. The temporary server of
+      # the first initialisation has no TCP socket, so it is never healthy.
+      #
+      # PostgreSQL reads POSTGRES_PASSWORD_FILE only when it creates its data
+      # directory, so a data volume created with another password (one kept
+      # after the secrets volume was lost, for example) would lock the
+      # application out. When the stored password is refused, the check gives
+      # it to the role through the loopback address, which the image trusts,
+      # and passes if the database accepts it then. The file is the source of
+      # truth, and the earlier password stops working.
+      #
+      # psql gets the password in PGPASSWORD or reads the file itself: a command
+      # line would show it to every account of the host. Statement logging is
+      # off for the change, so a failure cannot write it to the server log.
+      test:
+        - CMD-SHELL
+        - |
+          accepted() {
+            PGPASSWORD="$$(cat /run/iso9001/postgres_password)" \
+              psql -X -w -q -h "$$(hostname)" -U iso9001 -d iso9001 -c "SELECT 1" 2>&1 > /dev/null
+          }
+          case "$$(accepted && echo "password accepted")" in
+            *"password accepted") exit 0 ;;
+            *"password authentication failed"*) ;;
+            *) exit 1 ;;
+          esac
+          [ -s /run/iso9001/postgres_password ] || exit 1
+          psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U iso9001 -d iso9001 > /dev/null 2>&1 <<'SQL' || { echo "The database refuses the stored password and the role could not be changed: see the database log."; exit 1; }
+          SET log_statement = none;
+          SET log_min_duration_statement = -1;
+          SET log_min_error_statement = panic;
+          \set password `cat /run/iso9001/postgres_password`
+          ALTER ROLE iso9001 PASSWORD :'password';
+          SQL
+          accepted > /dev/null && echo "The role iso9001 was given the stored password."
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  # An unpublished port is still reachable from the host: Redis needs its
+  # password. The image entrypoint drops to the redis user for this command.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "/run/iso9001/redis.conf"]
+    volumes:
+      - secrets-data:/run/iso9001:ro
+    # Nothing here is durable. It also replaces the volume the image declares.
+    tmpfs:
+      - /data
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+    healthcheck:
+      # REDISCLI_AUTH keeps the password out of the process list. redis-cli
+      # exits 0 on an error reply, so the answer itself is checked. The second
+      # PING, with no password, fails the check if Redis is open.
+      test:
+        - CMD-SHELL
+        - test "$$(REDISCLI_AUTH="$$(cat /run/iso9001/redis_password)" redis-cli ping)" = PONG && test "$$(redis-cli ping 2>/dev/null)" != PONG
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  # web generates the secret key and migrates the database (docker/entrypoint.sh).
+  web:
+    <<: *app
+    command: ["gunicorn", "-c", "gunicorn.conf.py", "wsgi:app"]
+    # Longer than Gunicorn's graceful_timeout (gunicorn.conf.py).
+    stop_grace_period: 40s
+    environment:
+      <<: *app-environment
+      GUNICORN_WORKERS: ${ISO9001_GUNICORN_WORKERS:-2}
+      GUNICORN_ACCESS_LOG: "-"
+      GUNICORN_ERROR_LOG: "-"
+      GUNICORN_PID_FILE: /tmp/gunicorn.pid
+    ports:
+      - "${ISO9001_HTTP_BIND:-127.0.0.1}:${ISO9001_HTTP_PORT:-8000}:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # GET /login is not rate limited (only its POST is) and reads the database.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/login', timeout=5)"
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      # Covers the migrations, which run before Gunicorn listens: failures do
+      # not count during this period, and the first success ends it.
+      start_period: 300s
+
+  # worker, beat and mcp wait for a healthy web: the secret key and the
+  # database schema exist by then.
+  worker:
+    <<: *app
+    command:
+      - celery
+      - -A
+      - celery_worker.celery
+      - worker
+      - --loglevel=info
+      - --concurrency=1
+      - --hostname=iso9001@%h
+    # Time for a running task to finish when the service stops or is recreated.
+    stop_grace_period: 60s
+    environment: *app-environment
+    depends_on:
+      web:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  beat:
+    <<: *app
+    command:
+      - celery
+      - -A
+      - celery_worker.celery
+      - beat
+      - --loglevel=info
+      - --schedule=/data/celerybeat-schedule
+    environment: *app-environment
+    depends_on:
+      web:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Optional MCP server: docker compose --profile mcp up -d (see docs/mcp.md).
+  # It listens on every interface of its container; the port is published on
+  # the host loopback only, which also matches its default allowed Host values.
+  mcp:
+    <<: *app
+    profiles: ["mcp"]
+    command: ["python", "-m", "app.mcp_server", "--transport", "http", "--host", "0.0.0.0", "--port", "8765"]
+    environment: *app-environment
+    ports:
+      - "127.0.0.1:8765:8765"
+    depends_on:
+      web:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  app-data:
+  db-data:
+  secrets-data:

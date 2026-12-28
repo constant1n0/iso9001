@@ -72,3 +72,59 @@ jobs:
         env:
           TEST_POSTGRES_URI: postgresql://iso9001:ci-only-password@localhost:5432/iso9001_test
         run: python -m unittest discover -s tests -p 'test_*.py' -v
+
+  quick-install:
+    name: Docker Compose quick install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build and start the stack
+        # --wait fails unless every service runs and the health checks pass.
+        run: docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Check the sign-in page
+        run: curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8000/login
+
+      - name: Load the demo data
+        # A throwaway password keeps the generated one out of the job log.
+        run: |
+          docker compose exec -T -e ISO9001_DEMO_PASSWORD="$(openssl rand -hex 16)" \
+            web flask --app run.py seed-demo
+
+      - name: Check that a second load is refused
+        # Any other failure must not pass for a refusal.
+        run: |
+          status=0
+          output=$(docker compose exec -T web flask --app run.py seed-demo 2>&1) || status=$?
+          printf '%s\n' "$output"
+          test "$status" -ne 0
+          grep --quiet "An account already exists" <<< "$output"
+
+      - name: Check that the application starts again after losing the secrets volume
+        # New passwords are generated, and PostgreSQL keeps the one its data
+        # volume was created with.
+        run: |
+          docker compose down
+          docker volume rm "$(docker volume ls --quiet --filter label=com.docker.compose.volume=secrets-data)"
+          docker compose up -d --wait --wait-timeout 300
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8000/login
+
+      - name: Check that the stack restarts
+        run: |
+          docker compose restart
+          docker compose up -d --wait --wait-timeout 300
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8000/login
+
+      - name: Show the service logs
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes
