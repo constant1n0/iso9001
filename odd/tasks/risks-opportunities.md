@@ -90,12 +90,12 @@ Baseline at `24acc63`: 1,353 tests. Migrations are tested on PostgreSQL (`TEST_P
 
 ## Production deployment (2026-10-17)
 
-`main@bd945c6` runs on `vulcano`. The user authorized this deployment over SSH as `dcm`, with no `sudo` by the agent.
+`main@bd945c6` runs on `prod-host`. The user authorized this deployment over SSH as `user`, with no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `6b77c96`, clean, migration `a9c1e3f5d7b2`. The pre-migration row count failed (a quoting error in the agent's query) and the deployment went on without it; the count was taken afterwards from the pre-migration backup |
-| Backups | `~/work/backups/calidad-*-pre-bd945c6.dump` (`pg_dump -Fc`, 346 entries listed by `pg_restore -l`) and `iso9001-code-*-pre-bd945c6.tar.gz` (without `instance/documents`), both mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-bd945c6.dump` (`pg_dump -Fc`, 346 entries listed by `pg_restore -l`) and `code-pre-bd945c6.tar.gz` (without `instance/documents`), both mode 600 |
 | Code | Incremental git bundle `6b77c96..main`, fast-forward to `bd945c6`; no dependency changes; `pip check` clean |
 | Database | `flask db upgrade` `a9c1e3f5d7b2` → `c6e8a2f4b1d9` → `e3b5d7f9a1c4`; `flask db check` clean. The old register had 0 rows in the backup; afterwards 0 risks, 0 opportunities, 0 actions, and `riesgos_oportunidades` is gone |
 | Restart (user, with sudo) | All four services |

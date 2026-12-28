@@ -84,12 +84,12 @@ Single PR.
 
 ## Production deployment (2026-10-31)
 
-`main@1aa6a03` runs on `vulcano`. Authorized over SSH to `192.168.101.46` as `dcm`, no `sudo` by the agent.
+`main@1aa6a03` runs on `prod-host`. Authorized over SSH to `192.0.2.10` as `user`, no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `885012c`, clean, migration `ab4c6e8f0a12`; four services active |
-| Backups | `~/work/backups/calidad-2026-10-31-pre-1aa6a03.dump` (555 entries) and `iso9001-code-2026-10-31-pre-1aa6a03.tar.gz`, mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-1aa6a03.dump` (555 entries) and `code-pre-1aa6a03.tar.gz`, mode 600 |
 | Code | Incremental git bundle `885012c..main`, fast-forward to `1aa6a03`; no dependency changes |
 | Database | `flask db upgrade` `ab4c6e8f0a12` → `c6e8f0a2b4d6` (mejoras restructured); `flask db check` clean |
 | Restart (user, with sudo) | All four services |

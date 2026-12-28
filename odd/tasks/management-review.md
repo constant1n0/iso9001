@@ -80,12 +80,12 @@ Baseline at `e5ecfed`: 1,282 tests. Migrations are tested on PostgreSQL (`TEST_P
 
 ## Production deployment (2026-10-13)
 
-`main@60f62c6` runs on `vulcano`. The user authorized this deployment over SSH as `dcm`, with no `sudo` by the agent.
+`main@60f62c6` runs on `prod-host`. The user authorized this deployment over SSH as `user`, with no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `024828f`, clean, migration `b4d6f8a1c3e5` |
-| Backups | `~/work/backups/calidad-*-pre-60f62c6.dump` (`pg_dump -Fc`, 316 entries listed by `pg_restore -l`) and `iso9001-code-*-pre-60f62c6.tar.gz` (without `instance/documents`), both mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-60f62c6.dump` (`pg_dump -Fc`, 316 entries listed by `pg_restore -l`) and `code-pre-60f62c6.tar.gz` (without `instance/documents`), both mode 600 |
 | Code | Incremental git bundle `024828f..main`, fast-forward to `60f62c6`; `pip check` clean, no dependency changes |
 | Database | `flask db upgrade` `b4d6f8a1c3e5` → `a9c1e3f5d7b2`; `flask db check` clean |
 | Restart (user, with sudo) | All four services |

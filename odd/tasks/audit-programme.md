@@ -86,12 +86,12 @@ Baseline at `88cd706`: 1,126 tests. Migrations are tested on PostgreSQL (`TEST_P
 
 ## Production deployment (2026-10-11)
 
-`main@1b40054` runs on `vulcano`. The user authorized this deployment over SSH as `dcm`, with no `sudo` by the agent.
+`main@1b40054` runs on `prod-host`. The user authorized this deployment over SSH as `user`, with no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `88cd706`, clean, migration `c3e8a1f6d4b2`; 0 audits stored |
-| Backups | `~/work/backups/calidad-*-pre-1b40054.dump` (`pg_dump -Fc`, 254 entries listed by `pg_restore -l`) and `iso9001-code-*-pre-1b40054.tar.gz` (without `instance/documents`), both mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-1b40054.dump` (`pg_dump -Fc`, 254 entries listed by `pg_restore -l`) and `code-pre-1b40054.tar.gz` (without `instance/documents`), both mode 600 |
 | Code | Incremental git bundle `88cd706..main`, fast-forward to `1b40054`; `pip check` clean, no dependency changes |
 | Database | `flask db upgrade` `c3e8a1f6d4b2` → `d7f1b3a5c9e2` → `e9c2a4f6b8d1`; `flask db check` clean |
 | Restart (user, with sudo) | All four services |

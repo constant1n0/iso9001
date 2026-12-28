@@ -1,6 +1,6 @@
 # Organizational Knowledge — Phase 3, second delivery (ISO 9001 7.1.6)
 Branch: `feat/organizational-knowledge` · Baseline: `2a47bc0` · Delivery: ask-on-risk → `stacked-to-main` (forecast ~1,300 authored lines). Slice 1 = KN1 (PR against main); slice 2 = KN2 (new branch from main after slice 1 merges).
-Runner: `/home/dcm/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v`
+Runner: `/home/user/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v`
 
 ## Specs
 - **S1** — User: «si» to starting the next Phase 3 module, «conocimiento (7.1.6)». Gap analysis `docs/analisis-brechas-iso-9001.md:131`: «Sin registro de conocimientos ni de lecciones aprendidas»; `:179` proposes «un registro de conocimientos o de lecciones aprendidas».
@@ -32,12 +32,12 @@ Runner: `/home/dcm/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m uni
 
 ## Production deployment (2026-11-09)
 
-`main@4467bc4` (PRs #182 and #183) runs on `vulcano`. Authorized over SSH to `192.168.101.46` as `dcm`, no `sudo` by the agent.
+`main@4467bc4` (PRs #182 and #183) runs on `prod-host`. Authorized over SSH to `192.0.2.10` as `user`, no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `7fe0a9f`, clean, migration `d7f9a1b3c5e7`; four services active |
-| Backups | `~/work/backups/calidad-2026-11-09-pre-4467bc4.dump` (579 entries, via `docker exec iso9001-db pg_dump`) and `iso9001-code-2026-11-09-pre-4467bc4.tar.gz`, mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-4467bc4.dump` (579 entries, via `docker exec iso9001-db pg_dump`) and `code-pre-4467bc4.tar.gz`, mode 600 |
 | Code | Incremental git bundle `7fe0a9f..main`, fast-forward to `4467bc4`; no dependency changes |
 | Database | `flask db upgrade` `d7f9a1b3c5e7` → `e8a0c2d4f6b8` (knowledge register) → `f9b1d3e5a7c9` (knowledge links); `flask db check` clean |
 | Restart (user, with sudo) | All four services, 2026-11-09 11:30 CET |

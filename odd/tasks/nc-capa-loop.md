@@ -86,12 +86,12 @@ Baseline at `4bd9cdf`: 889 tests. Migrations are tested on PostgreSQL (`TEST_POS
 
 ## Production deployment (2026-10-10)
 
-`main@420f499` runs on `vulcano`. The user authorized this deployment over SSH as `dcm`, with no `sudo` by the agent.
+`main@420f499` runs on `prod-host`. The user authorized this deployment over SSH as `user`, with no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `3206275`, clean, migration `c9e3a5b7d1f4`; 0 nonconformities stored |
-| Backups | `~/work/backups/calidad-*-pre-420f499.dump` (`pg_dump -Fc`, 217 entries listed by `pg_restore -l`) and `iso9001-code-*-pre-420f499.tar.gz`, both mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-420f499.dump` (`pg_dump -Fc`, 217 entries listed by `pg_restore -l`) and `code-pre-420f499.tar.gz`, both mode 600 |
 | Code | Incremental git bundle `3206275..main`, fast-forward to `420f499`; `pip check` clean, no dependency changes |
 | Database | `flask db upgrade` `c9e3a5b7d1f4` → `e7a9c1d3f5b8` (log: "Rewrote 0 nonconformity states … 0 unrecognised") → `f8b2d4a6c9e1`; `flask db check` clean |
 | Restart (user, with sudo) | All four services, right after the migration |

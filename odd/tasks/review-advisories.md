@@ -1,6 +1,6 @@
 # Review advisories follow-up
 
-Objective: close the non-blocking advisories left by the Phase 3 reviews and verifiers in one small corrections PR. Branch: `fix/review-advisories` from `300cd32` · Delivery: single PR (≤ ~600 changed lines) · Runner: `/home/dcm/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m unittest discover -s tests -p '...'` (PostgreSQL tests skip locally; CI runs them).
+Objective: close the non-blocking advisories left by the Phase 3 reviews and verifiers in one small corrections PR. Branch: `fix/review-advisories` from `300cd32` · Delivery: single PR (≤ ~600 changed lines) · Runner: `/home/user/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m unittest discover -s tests -p '...'` (PostgreSQL tests skip locally; CI runs them).
 
 ## Specs
 

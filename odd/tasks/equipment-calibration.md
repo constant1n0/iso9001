@@ -1,6 +1,6 @@
 # Equipment and Calibration — Phase 3, first delivery
 Branch: `feat/equipment-calibration` · Baseline: `c9d6648` · Delivery: ask-on-risk (1,500-line session cap; push/PR/CI authorized; no merge/deployment).
-Runner: `/home/dcm/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v`
+Runner: `/home/user/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v`
 
 ## Specs
 - **S1** — User: «ok, adelante con la siguiente fase». Selected «Todos los módulos — recomendado»: «Aplicación generalista: desarrollar las seis áreas, empezando por equipos y calibraciones (7.1.5).»
@@ -31,7 +31,7 @@ Runner: `/home/dcm/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m uni
 
 - **L14** CI result observed from job-13: both exact-head existing runs succeeded — pull_request 41445601251 and push 41445593712, both at 2c56e8dcb5216964bd931edf3234104725ad384e. PR_RUN_EXIT=0 and PUSH_RUN_EXIT=0; final PR metadata confirms OPEN, isDraft=true and both Python 3.11 tests COMPLETED/SUCCESS. The workflow uses PostgreSQL 17 and runs the full unittest suite. This resolves the standard CI/migration/constraint proof gap, not live concurrent recovery under contention. Native assessment remains unavailable (package-local-binary-missing). EC1 stays verification_pending and requires an operator decision on those two remaining proof gaps; no merge, deployment or additional verification sweep performed. This local documentation record is not pushed merely to trigger another CI run.
 
-- **L15** User continuation verbatim: «si» in response to resolving the native-review and live-concurrency proof gaps before fusion. Separately selected «Autorizar la inspección de solo lectura» for `/home/dcm/.npm-global/lib/node_modules/gentle-pi`. No installation/package/config/RDD changes authorized. Read-only diagnosis found the current private v4.3.1 runtime regular/executable with SHA-256 matching both manifest and installer pin; package resolver does not use PATH and maps multiple validation failures to the generic missing-binary code. This does not prove the earlier live controller used the same loaded code or that native review is available now.
+- **L15** User continuation verbatim: «si» in response to resolving the native-review and live-concurrency proof gaps before fusion. Separately selected «Autorizar la inspección de solo lectura» for `/home/user/.npm-global/lib/node_modules/gentle-pi`. No installation/package/config/RDD changes authorized. Read-only diagnosis found the current private v4.3.1 runtime regular/executable with SHA-256 matching both manifest and installer pin; package resolver does not use PATH and maps multiple validation failures to the generic missing-binary code. This does not prove the earlier live controller used the same loaded code or that native review is available now.
 - **L16** EC2 plan before source write: use two real PostgreSQL sessions and observe `pg_blocking_pids` to prove recovery waits on the equipment row held by an uncommitted failure; then commit failure and assert a backdated recovery is rejected without extra evidence/audit rows, whereas a same-day newly inserted successful check restores suitability. Unique disposable schema, bounded synchronization/statement timeouts, full thread join and cleanup. No mock-lock substitute and no claim of local live proof while TEST_POSTGRES_URI is unset. Forecast ~180 additional lines, still within the session 1,500-line budget; existing behavior and source unchanged unless the probe reproduces a defect.
 
 - **L17** EC2 implemented in `tests/test_equipment_concurrency.py` (159 lines): two real PostgreSQL sessions, observed `pg_blocking_pids`, uncommitted failure/blocked recovery, exact history and audit counts, rejection after stale backdating, successful same-day recovery retaining failure. Private schema and bounded worker/SQL timeouts. Local discovery exits 0 with both tests SKIPPED (no PostgreSQL), not runtime proof. Independent EC2 static review found no blocker and confirmed mutation sensitivity, isolation, and cleanup statically; no live execution claimed. This is additional user-authorized proof, not another full EC1 correction sweep. App source unchanged. Reuse existing PostgreSQL17 CI; no service/dependency/native-package mutation. Read-only native package diagnosis confirmed present regular executable with matching pin/manifest SHA; no conclusion yet about current facade availability or review approval.
@@ -56,12 +56,12 @@ Runner: `/home/dcm/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m uni
 
 ## Production deployment (2026-11-07)
 
-`main@65c400d` runs on `vulcano`. Authorized over SSH to `192.168.101.46` as `dcm`, no `sudo` by the agent.
+`main@65c400d` runs on `prod-host`. Authorized over SSH to `192.0.2.10` as `user`, no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `1aa6a03`, clean, migration `c6e8f0a2b4d6`; four services active |
-| Backups | `~/work/backups/calidad-2026-11-07-pre-65c400d.dump` (556 entries, via `docker exec iso9001-db pg_dump`; `pg_dump` is not on the host PATH) and `iso9001-code-2026-11-07-pre-65c400d.tar.gz`, mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-65c400d.dump` (556 entries, via `docker exec iso9001-db pg_dump`; `pg_dump` is not on the host PATH) and `code-pre-65c400d.tar.gz`, mode 600 |
 | Code | Incremental git bundle `1aa6a03..main`, fast-forward to `65c400d`; no dependency changes |
 | Database | `flask db upgrade` `c6e8f0a2b4d6` → `d7f9a1b3c5e7` (equipment and calibration history); `flask db check` clean |
 | Restart (user, with sudo) | All four services, 2026-11-07 20:26–20:27 CET |
@@ -69,12 +69,12 @@ Runner: `/home/dcm/workspace/iso9001-worktrees/fixes-2026/venv/bin/python -m uni
 
 ## Production deployment (2026-11-08)
 
-`main@7fe0a9f` (PR #180, review advisories R3-MCP-SNAPSHOT and R4-replayed-success) runs on `vulcano`. Authorized over SSH to `192.168.101.46` as `dcm`, no `sudo` by the agent.
+`main@7fe0a9f` (PR #180, review advisories R3-MCP-SNAPSHOT and R4-replayed-success) runs on `prod-host`. Authorized over SSH to `192.0.2.10` as `user`, no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `65c400d`, clean, migration `d7f9a1b3c5e7`; four services active |
-| Backups | `~/work/backups/calidad-2026-11-08-pre-7fe0a9f.dump` (579 entries, via `docker exec iso9001-db pg_dump`) and `iso9001-code-2026-11-08-pre-7fe0a9f.tar.gz`, mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-7fe0a9f.dump` (579 entries, via `docker exec iso9001-db pg_dump`) and `code-pre-7fe0a9f.tar.gz`, mode 600 |
 | Code | Incremental git bundle `65c400d..main`, fast-forward to `7fe0a9f`; no dependency changes |
 | Database | No migration; `flask db check` clean |
 | Restart (user, with sudo) | All four services, 2026-11-08 21:07 CET |

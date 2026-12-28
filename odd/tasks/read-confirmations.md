@@ -95,12 +95,12 @@ verification runs in CI. Single PR.
 
 ## Production deployment (2026-10-31)
 
-`main@885012c` runs on `vulcano`. Authorized over SSH to `192.168.101.46` as `dcm`, no `sudo` by the agent.
+`main@885012c` runs on `prod-host`. Authorized over SSH to `192.0.2.10` as `user`, no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `51efca2`, clean, migration `9a2c4e6f8b10`; four services active |
-| Backups | `~/work/backups/calidad-2026-10-31-pre-885012c.dump` (542 entries) and `iso9001-code-2026-10-31-pre-885012c.tar.gz`, mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-885012c.dump` (542 entries) and `code-pre-885012c.tar.gz`, mode 600 |
 | Code | Incremental git bundle `51efca2..main`, fast-forward to `885012c`; no dependency changes |
 | Database | `flask db upgrade` `9a2c4e6f8b10` → `ab4c6e8f0a12` (documentcategory enum reconciled to 13 values); `flask db check` clean |
 | Restart (user, with sudo) | All four services |

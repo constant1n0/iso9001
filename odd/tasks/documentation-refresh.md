@@ -30,7 +30,7 @@ Bring the documentation in line with the delivered system: a short English READM
 Route for every task: **delegated direct** (each needs reading beyond the inline budget).
 
 - [x] **DOC-1 — README and operations guide.** Forecast 900-1,400 (mostly moved lines).
-  - Short English `README.md` (what it is, ISO 9001:2026 scope, quick start, links); `docs/operations.md` (requirements, installation, configuration and environment variables, database and migrations, Redis and Celery, Gunicorn, Nginx and systemd, the production deployment procedure used for `vulcano` without host names or secrets, backups including `instance/documents`, restore, monitoring, security notes, CI); fix tests that pin README text.
+  - Short English `README.md` (what it is, ISO 9001:2026 scope, quick start, links); `docs/operations.md` (requirements, installation, configuration and environment variables, database and migrations, Redis and Celery, Gunicorn, Nginx and systemd, the production deployment procedure used for `prod-host` without host names or secrets, backups including `instance/documents`, restore, monitoring, security notes, CI); fix tests that pin README text.
 - [x] **DOC-2 — English user guide.** Forecast 600-1,000.
   - `docs/user-guide.md`: roles and access, dashboard, every module (users and profile, people and competence, nonconformities and corrective actions, document control, audit programme and findings, quality objectives, management review, and the older registers), PDFs and the monthly report, API tokens for agents (pointing to `docs/mcp.md`).
 - [x] **DOC-3 — Spanish user guide.** Forecast 600-1,000.

@@ -127,12 +127,12 @@ $ venv/bin/python -m unittest discover -s tests -p 'test_*.py'
 
 ## Production deployment (2026-10-05)
 
-`main@e378bb9` runs on `vulcano`. The user authorized this deployment over SSH as `dcm`, with no `sudo` by the agent.
+`main@e378bb9` runs on `prod-host`. The user authorized this deployment over SSH as `user`, with no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `fc8c913`, migration `e6b1a4c8d3f7`; services active; working tree clean |
-| Backups | `~/work/backups/calidad-*-pre-e378bb9.dump` (`pg_dump -Fc` from `iso9001-db`, 164 entries listed by `pg_restore -l`) and `iso9001-code-*-pre-e378bb9.tar.gz`, both mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-e378bb9.dump` (`pg_dump -Fc` from `iso9001-db`, 164 entries listed by `pg_restore -l`) and `code-pre-e378bb9.tar.gz`, both mode 600 |
 | Code | Incremental git bundle `fc8c913..main`, fast-forward to `e378bb9`; `pip check` clean, no dependency changes |
 | Database | `flask db upgrade` to `f2c7a9e4b1d6` (`users.active`) before the restart; `flask db check` clean; the one existing user is active |
 | Restart (user, with sudo) | `iso9001`, `iso9001-celery-worker`, `iso9001-celery-beat`, `iso9001-mcp` |

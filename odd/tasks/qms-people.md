@@ -97,12 +97,12 @@ Baseline at `69bcfa7`: 734 tests. Migrations are tested on PostgreSQL (`TEST_POS
 
 ## Production deployment (2026-10-09)
 
-`main@3206275` runs on `vulcano`. The user authorized this deployment over SSH as `dcm`, with no `sudo` by the agent.
+`main@3206275` runs on `prod-host`. The user authorized this deployment over SSH as `user`, with no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `69bcfa7` (platform hardening copied but not yet restarted), clean, migration `f2c7a9e4b1d6` |
-| Backups | `~/work/backups/calidad-*-pre-3206275.dump` (`pg_dump -Fc`, 164 entries listed by `pg_restore -l`) and `iso9001-code-*-pre-3206275.tar.gz`, both mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-3206275.dump` (`pg_dump -Fc`, 164 entries listed by `pg_restore -l`) and `code-pre-3206275.tar.gz`, both mode 600 |
 | Code | Incremental git bundle `69bcfa7..main`, fast-forward to `3206275`; `pip check` clean, no dependency changes |
 | Database | `flask db upgrade` `f2c7a9e4b1d6` → `a3c5e7f9b2d4` → `b8d2f4a6c1e3` → `c9e3a5b7d1f4` before the restart; `flask db check` clean |
 | Restart (user, with sudo) | `iso9001`, `iso9001-celery-worker`, `iso9001-celery-beat`, `iso9001-mcp` (also activates the platform hardening) |

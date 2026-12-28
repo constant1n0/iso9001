@@ -61,16 +61,16 @@ Baseline at `3fafdda`: 659 tests. RDD on: assess each work-unit commit.
 
 ## Production deployment (2026-10-06)
 
-The user authorized this deployment to `vulcano` over SSH as `dcm`, with no `sudo` by the agent.
+The user authorized this deployment to `prod-host` over SSH as `user`, with no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `e378bb9`, clean; no migrations or dependency changes |
-| Backups | `~/work/backups/iso9001-code-*-pre-86275f9.tar.gz` and `env-*-pre-86275f9`, both mode 600 |
+| Backups | `$BACKUP_DIR/code-pre-86275f9.tar.gz` and `env-*-pre-86275f9`, both mode 600 |
 | Code | Incremental git bundle `e378bb9..main`, fast-forward to `86275f9` |
 | Configuration | `.env` gained `TRUSTED_PROXIES=172.18.0.0/16` and `RATELIMIT_STORAGE_URI` on Celery's Redis (`127.0.0.1:6380`, same password) in database index 2, which was empty and answered `PING`; the app loads both, with key prefix `iso9001` and 1 s Redis timeouts |
 | Restart (user, with sudo) | `iso9001`, `iso9001-celery-worker`, `iso9001-celery-beat`, `iso9001-mcp` |
-| Smoke tests | Services active, no error entries in the journal; `/login` 200; `/mcp` 401 with `WWW-Authenticate: Bearer`; five wrong logins for a made-up user answered 302 and the sixth 429; the security log shows the workstation's real LAN address (`192.168.101.x`) instead of the Traefik address (`172.18.x.x`) and a `RATE_LIMIT_EXCEEDED` line; Redis database 2 holds the `LIMITER/iso9001/<client>/auth.login/5/1/minute` counter |
+| Smoke tests | Services active, no error entries in the journal; `/login` 200; `/mcp` 401 with `WWW-Authenticate: Bearer`; five wrong logins for a made-up user answered 302 and the sixth 429; the security log shows the workstation's real LAN address (`192.0.2.x`) instead of the Traefik address (`172.18.x.x`) and a `RATE_LIMIT_EXCEEDED` line; Redis database 2 holds the `LIMITER/iso9001/<client>/auth.login/5/1/minute` counter |
 
 A POST over HTTPS now needs a matching `Referer`, because Flask-WTF sees the real `https` scheme; browsers send it, scripted clients must too.
 

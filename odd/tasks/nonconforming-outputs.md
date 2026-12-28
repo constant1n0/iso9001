@@ -74,7 +74,7 @@ link and its display on the process page. Out of scope: product/lot identificati
 ## Verification
 
 - `python -m unittest discover -s tests -p 'test_*.py' -v` green (venv
-  `/home/dcm/workspace/iso9001-worktrees/fixes-2026/venv/bin/python`).
+  `/home/user/workspace/iso9001-worktrees/fixes-2026/venv/bin/python`).
 
 ## Delivery
 
@@ -91,12 +91,12 @@ Single PR (well under the 1,500-line cap); push/PR are the user's decision.
 
 ## Production deployment (2026-10-31)
 
-`main@51efca2` runs on `vulcano`. Authorized over SSH to `192.168.101.46` as `dcm`, no `sudo` by the agent.
+`main@51efca2` runs on `prod-host`. Authorized over SSH to `192.0.2.10` as `user`, no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `06b66fb`, clean, migration `7c4e9a2b6d10`; four services active |
-| Backups | `~/work/backups/calidad-2026-10-31-pre-51efca2.dump` (538 entries) and `iso9001-code-2026-10-31-pre-51efca2.tar.gz`, mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-51efca2.dump` (538 entries) and `code-pre-51efca2.tar.gz`, mode 600 |
 | Code | Incremental git bundle `06b66fb..main`, fast-forward to `51efca2`; no dependency changes |
 | Database | `flask db upgrade` `7c4e9a2b6d10` → `9a2c4e6f8b10`; `flask db check` clean |
 | Restart (user, with sudo) | All four services |

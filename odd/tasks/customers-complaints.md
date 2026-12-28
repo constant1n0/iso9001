@@ -116,7 +116,7 @@ Recorded for the writer; see the delegated implementation prompt for the full sp
 
 - `python -m unittest discover -s tests -p 'test_*.py' -v` green:
   **1820 tests, 1728 passed, 0 failed, 92 skipped** (venv:
-  `/home/dcm/workspace/iso9001-worktrees/fixes-2026/venv/bin/python`).
+  `/home/user/workspace/iso9001-worktrees/fixes-2026/venv/bin/python`).
 - `git diff --check` clean; secret-scan pre-commit hook reported no leaks.
 
 ## Delivery
@@ -140,13 +140,13 @@ service, web and MCP layers):
 
 ## Production deployment (2026-10-31)
 
-`main@06b66fb` runs on `vulcano`. The user authorized this deployment over SSH to
-`192.168.101.46` as `dcm`, with no `sudo` by the agent.
+`main@06b66fb` runs on `prod-host`. The user authorized this deployment over SSH to
+`192.0.2.10` as `user`, with no `sudo` by the agent.
 
 | Step | Result |
 |---|---|
 | Preflight | Was `63a1596`, clean, migration `29637060aaf0`; the four services active |
-| Backups | `~/work/backups/calidad-2026-10-31-pre-06b66fb.dump` (512 entries via `pg_restore -l`) and `iso9001-code-2026-10-31-pre-06b66fb.tar.gz`, both mode 600 |
+| Backups | `$BACKUP_DIR/db-pre-06b66fb.dump` (512 entries via `pg_restore -l`) and `code-pre-06b66fb.tar.gz`, both mode 600 |
 | Code | Incremental git bundle `63a1596..main`, fast-forward to `06b66fb`; no dependency changes |
 | Database | `flask db upgrade` `29637060aaf0` → `7c4e9a2b6d10`; `flask db check` clean; 0 clientes / 0 reclamaciones / 0 satisfaction rows (no backfill data; no orphans) |
 | Restart (user, with sudo) | All four services |
