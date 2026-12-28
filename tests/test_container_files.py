@@ -321,6 +321,22 @@ class DatabasePasswordTestCase(ComposeCase):
                 self.assertNotEqual(status, 0)
                 self.assertFalse((state / "statements").exists())
 
+    def test_other_failures_say_why(self) -> None:
+        # Docker keeps the output of the check, the only place that explains an
+        # unhealthy db. The answer of the database never holds the password.
+        for error in ("Connection refused", "FATAL:  the database system is starting up"):
+            with self.subTest(error=error):
+                _, state = self.check("stored secret", "stored secret", error=error)
+                output = (state / "output").read_text()
+                self.assertIn(error, output)
+                self.assertNotIn("stored secret", output)
+
+    def test_a_missing_or_empty_password_file_is_named(self) -> None:
+        for stored in ("", None):
+            with self.subTest(stored=stored):
+                _, state = self.check(stored, "an earlier one")
+                self.assertIn("postgres_password is missing or empty", (state / "output").read_text())
+
     def test_an_empty_password_is_never_applied(self) -> None:
         # PostgreSQL would clear the password of the role.
         for stored in ("", None):

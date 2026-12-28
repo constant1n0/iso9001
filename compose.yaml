@@ -136,19 +136,25 @@ services:
       # psql gets the password in PGPASSWORD or reads the file itself: a command
       # line would show it to every account of the host. Statement logging is
       # off for the change, so a failure cannot write it to the server log.
+      #
+      # Docker keeps what the check prints (docker inspect), the only place
+      # that explains an unhealthy db: every failure says why. The answer of
+      # the database is kept in the positional parameter, because a named
+      # shell variable would read here like one that Compose interpolates.
       test:
         - CMD-SHELL
         - |
+          [ -s /run/iso9001/postgres_password ] || { echo "The password file /run/iso9001/postgres_password is missing or empty."; exit 1; }
           accepted() {
             PGPASSWORD="$$(cat /run/iso9001/postgres_password)" \
               psql -X -w -q -h "$$(hostname)" -U iso9001 -d iso9001 -c "SELECT 1" 2>&1 > /dev/null
           }
-          case "$$(accepted && echo "password accepted")" in
+          set -- "$$(accepted && echo "password accepted")"
+          case "$$1" in
             *"password accepted") exit 0 ;;
             *"password authentication failed"*) ;;
-            *) exit 1 ;;
+            *) echo "$$1"; exit 1 ;;
           esac
-          [ -s /run/iso9001/postgres_password ] || exit 1
           psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U iso9001 -d iso9001 > /dev/null 2>&1 <<'SQL' || { echo "The database refuses the stored password and the role could not be changed: see the database log."; exit 1; }
           SET log_statement = none;
           SET log_min_duration_statement = -1;
@@ -156,7 +162,7 @@ services:
           \set password `cat /run/iso9001/postgres_password`
           ALTER ROLE iso9001 PASSWORD :'password';
           SQL
-          accepted > /dev/null && echo "The role iso9001 was given the stored password."
+          accepted && echo "The role iso9001 was given the stored password."
       interval: 5s
       timeout: 5s
       retries: 20

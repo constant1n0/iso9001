@@ -163,6 +163,29 @@ base de datos creada con otra contraseña (por ejemplo, si se pierde el volumen
 `secrets-data` y se conserva `db-data`) vuelve a aceptar a la aplicación en
 unos segundos, y la contraseña anterior deja de valer.
 
+Para cambiar las contraseñas de la base de datos y de Redis, detenga la
+instalación, borre las guardadas y arránquela de nuevo: se generan otras, y
+`db` asigna la suya a su usuario.
+
+```bash
+docker compose --profile mcp down
+docker compose run --rm --no-deps --entrypoint sh secrets -c 'rm -f /run/iso9001/*'
+docker compose up -d --wait
+```
+
+Si usa el servidor MCP, la última orden es
+`docker compose --profile mcp up -d --wait`. Si define `POSTGRES_PASSWORD`, en
+ese arranque se guarda la que indique. No cambie la contraseña con
+`ALTER ROLE` en la base de datos: la comprobación de estado repone la guardada
+en unos segundos.
+
+Cuando `db` no alcanza el estado `healthy`, la comprobación deja escrito el
+motivo:
+
+```bash
+docker inspect --format '{{range .State.Health.Log}}{{.Output}}{{end}}' "$(docker compose ps -q db)"
+```
+
 `db` y `redis` no publican ningún puerto, pero eso no los oculta a las demás
 cuentas del mismo equipo: en Linux, cualquiera de ellas puede conectar con la
 dirección de un contenedor en la red de Compose. Por eso ambos exigen

@@ -120,6 +120,20 @@ jobs:
           docker compose up -d --wait --wait-timeout 300
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8000/login
 
+      - name: Check a database password with reserved characters
+        # The operator's password is read when none is stored. It reaches the
+        # application inside a URL and the database through psql, so no
+        # character of it may be taken for syntax.
+        env:
+          POSTGRES_PASSWORD: "ci @:/?#[]%&+=$ 'single' \"double\" \\back"
+        run: |
+          docker compose down
+          docker compose run --rm --no-deps --entrypoint sh secrets -c 'rm -f /run/iso9001/*'
+          docker compose up -d --wait --wait-timeout 300
+          docker compose exec -T -e EXPECTED="$POSTGRES_PASSWORD" web \
+            sh -c 'test "$(cat /run/iso9001/postgres_password)" = "$EXPECTED"'
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8000/login
+
       - name: Check that the stack restarts
         run: |
           docker compose restart
