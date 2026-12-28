@@ -18,11 +18,13 @@ RUN apt-get update \
         libharfbuzz-subset0 \
     && rm -rf /var/lib/apt/lists/*
 
-# Unprivileged user that runs every process. /data is created with that owner,
-# so a new named volume mounted there is writable by it.
+# Unprivileged user that runs every process. /data and /run/iso9001 are created
+# with that owner, so a new named volume mounted there is writable by it.
+# /run/iso9001 holds the generated passwords (the secrets service).
 RUN groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --create-home app \
-    && install --directory --owner app --group app --mode 700 /data
+    && install --directory --owner app --group app --mode 700 /data \
+    && install --directory --owner app --group app --mode 755 /run/iso9001
 
 WORKDIR /app
 

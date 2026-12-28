@@ -41,7 +41,9 @@ def with_defaults(value: str) -> str:
     return re.sub(r"\$\{[A-Z0-9_]+(?::-([^}]*))?\}", lambda m: m.group(1) or "", value)
 
 
-class ComposeFileTestCase(unittest.TestCase):
+class ComposeCase(unittest.TestCase):
+    """Access to the services of compose.yaml; it holds no test of its own."""
+
     def setUp(self) -> None:
         self.text = read("compose.yaml")
         self.services = block(code_lines(self.text), "services", 0)
@@ -55,6 +57,7 @@ class ComposeFileTestCase(unittest.TestCase):
         items = block(self.service(name), "ports", 4)
         return [with_defaults(item.strip().removeprefix("- ").strip("\"'")) for item in items]
 
+class ComposeFileTestCase(ComposeCase):
     def test_database_and_redis_publish_no_port(self) -> None:
         for name in ("db", "redis"):
             with self.subTest(service=name):
@@ -75,6 +78,62 @@ class ComposeFileTestCase(unittest.TestCase):
         names = set(re.findall(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)", "\n".join(code_lines(self.text))))
         allowed = {n for n in names if n.startswith("ISO9001_")} | {"POSTGRES_PASSWORD"}
         self.assertEqual(names - allowed, set())
+
+
+class CredentialsTestCase(ComposeCase):
+    """No credential of the quick install has a known default."""
+
+    def lines_of(self, name: str, key: str) -> str:
+        return "\n".join(block(self.service(name), key, 4))
+
+    def mounts(self, name: str) -> list[str]:
+        items = block(self.service(name), "volumes", 4)
+        if not items and any(line.strip() == "<<: *app" for line in self.service(name)):
+            items = block(block(code_lines(self.text), "x-app", 0), "volumes", 2)
+        return [item.strip().removeprefix("- ") for item in items]
+
+    def test_no_password_literal_or_default(self) -> None:
+        code = "\n".join(code_lines(self.text))
+        self.assertNotIn("iso9001-internal-only", self.text)
+        for default in re.findall(r"\$\{POSTGRES_PASSWORD:?-([^}]*)\}", code):
+            self.assertEqual(default, "")
+        for value in re.findall(r"\bPOSTGRES_PASSWORD: *(\S+)", code):
+            self.assertEqual(value, "${POSTGRES_PASSWORD:-}")
+
+    def test_the_database_reads_its_password_from_a_file(self) -> None:
+        environment = self.lines_of("db", "environment")
+        self.assertIn("POSTGRES_PASSWORD_FILE: /run/iso9001/postgres_password", environment)
+        self.assertNotRegex(environment, r"POSTGRES_PASSWORD:")
+
+    def test_redis_requires_the_password(self) -> None:
+        self.assertIn('command: ["redis-server", "/run/iso9001/redis.conf"]', "\n".join(self.service("redis")))
+        self.assertIn("requirepass", self.lines_of("secrets", "command"))
+        check = self.lines_of("redis", "healthcheck")
+        self.assertIn('REDISCLI_AUTH="$$(cat /run/iso9001/redis_password)"', check)
+        self.assertIn("= PONG", check)
+
+    def test_database_and_redis_wait_for_the_secrets(self) -> None:
+        for name in ("db", "redis"):
+            with self.subTest(service=name):
+                waited = block(block(self.service(name), "depends_on", 4), "secrets", 6)
+                self.assertIn("service_completed_successfully", " ".join(waited))
+
+    def test_only_the_secrets_service_can_write_the_passwords(self) -> None:
+        for name in ("db", "redis", "web", "worker", "beat", "mcp"):
+            with self.subTest(service=name):
+                self.assertIn("secrets-data:/run/iso9001:ro", self.mounts(name))
+        self.assertEqual(self.mounts("secrets"), ["secrets-data:/run/iso9001"])
+        names = [line.strip().rstrip(":") for line in self.services if re.match(r"  \S", line)]
+        self.assertEqual(sorted(names), ["beat", "db", "mcp", "redis", "secrets", "web", "worker"])
+
+    def test_no_redis_url_without_credentials(self) -> None:
+        self.assertNotRegex("\n".join(code_lines(self.text)), r"redis://(?![^/\s]*@)")
+
+    def test_web_has_time_to_finish_its_requests(self) -> None:
+        graceful = re.search(r"^graceful_timeout = (\d+)", read("gunicorn.conf.py"), re.MULTILINE)
+        period = re.search(r"stop_grace_period: (\d+)s", "\n".join(self.service("web")))
+        self.assertIsNotNone(period, "web sets no stop_grace_period")
+        self.assertGreater(int(period.group(1)), int(graceful.group(1)))
 
 
 class ImageTestCase(unittest.TestCase):

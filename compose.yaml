@@ -8,7 +8,11 @@
 #   ISO9001_GUNICORN_WORKERS  Gunicorn worker processes (2)
 #   ISO9001_SECRET_KEY        secret key; generated in the data volume if unset
 #   ISO9001_TRUSTED_PROXIES   reverse proxies in front (see the operations guide)
-#   POSTGRES_PASSWORD         database password, fixed when its volume is created
+#   POSTGRES_PASSWORD         database password, generated if unset; only read
+#                             on the first start
+#
+# No credential has a default: the secrets service generates the database and
+# Redis passwords on the first start and keeps them in the secrets-data volume.
 #
 # Only these names are interpolated, so a development .env with SECRET_KEY or
 # DATABASE_URI does not reach the containers.
@@ -32,32 +36,73 @@ x-app: &app
     - ALL
   volumes:
     - app-data:/data
+    - secrets-data:/run/iso9001:ro
   logging: *logging
 
 x-app-environment: &app-environment
   # Empty means: use the key generated in /data (docker/entrypoint.sh).
   SECRET_KEY: ${ISO9001_SECRET_KEY:-}
-  # The default password is acceptable only because the database publishes no
-  # port and is reachable from the compose network alone. The entrypoint builds
-  # DATABASE_URI from it.
-  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-iso9001-internal-only}
-  CELERY_BROKER_URL: redis://redis:6379/0
-  RATELIMIT_STORAGE_URI: redis://redis:6379/2
   DOCUMENT_STORAGE_DIR: /data/documents
   SECURITY_LOG_FILE: /data/logs/security.log
   TRUSTED_PROXIES: ${ISO9001_TRUSTED_PROXIES:-}
 
 services:
+  # One shot: creates the passwords of the database and of Redis on the first
+  # start. An existing file is never rewritten.
+  #
+  # Least privilege: it runs as the application user with no capability and no
+  # network. The files are owned by that user (uid 10001) and have mode 400: the
+  # application reads them as owner, and the PostgreSQL entrypoint and the Redis
+  # health check as root. Only the Redis server runs as another user, so
+  # redis.conf has mode 440 and the group of `redis` in redis:7-alpine (1000),
+  # which this service joins to be allowed to assign it.
+  secrets:
+    <<: *app
+    restart: "no"
+    network_mode: none
+    group_add:
+      - "1000"
+    volumes:
+      - secrets-data:/run/iso9001
+    environment:
+      # Empty means: generate one.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    entrypoint: ["python", "-c"]
+    command:
+      - |
+        import os, secrets, tempfile
+
+        def create(name, value, mode=0o400, group=-1):
+            path = f"/run/iso9001/{name}"
+            if not os.path.exists(path):
+                # Written aside and renamed: a file is complete or absent.
+                handle, partial = tempfile.mkstemp(dir="/run/iso9001")
+                with os.fdopen(handle, "w") as file:
+                    file.write(value)
+                os.chown(partial, -1, group)
+                os.chmod(partial, mode)
+                os.replace(partial, path)
+                print(f"Created {path}.")
+
+        # Hexadecimal: safe in a URL and in a Redis configuration file.
+        create("postgres_password", os.environ.get("POSTGRES_PASSWORD") or secrets.token_hex(32))
+        create("redis_password", secrets.token_hex(32))
+        with open("/run/iso9001/redis_password") as file:
+            create("redis.conf", f"requirepass {file.read()}\n", mode=0o440, group=1000)
+
   db:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: iso9001
       POSTGRES_DB: iso9001
-      # Same default and same reason as in x-app-environment above.
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-iso9001-internal-only}
+      POSTGRES_PASSWORD_FILE: /run/iso9001/postgres_password
     volumes:
       - db-data:/var/lib/postgresql/data
+      - secrets-data:/run/iso9001:ro
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
     healthcheck:
       # -h: the temporary server of the first initialisation has no TCP socket.
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "iso9001", "-d", "iso9001"]
@@ -66,11 +111,23 @@ services:
       retries: 20
     logging: *logging
 
+  # An unpublished port is still reachable from the host: Redis needs its
+  # password. The image entrypoint drops to the redis user for this command.
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    command: ["redis-server", "/run/iso9001/redis.conf"]
+    volumes:
+      - secrets-data:/run/iso9001:ro
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      # REDISCLI_AUTH keeps the password out of the process list. redis-cli
+      # exits 0 on an error reply, so the answer itself is checked.
+      test:
+        - CMD-SHELL
+        - test "$$(REDISCLI_AUTH="$$(cat /run/iso9001/redis_password)" redis-cli ping)" = PONG
       interval: 5s
       timeout: 5s
       retries: 20
@@ -80,6 +137,8 @@ services:
   web:
     <<: *app
     command: ["gunicorn", "-c", "gunicorn.conf.py", "wsgi:app"]
+    # Longer than Gunicorn's graceful_timeout (gunicorn.conf.py).
+    stop_grace_period: 40s
     environment:
       <<: *app-environment
       GUNICORN_WORKERS: ${ISO9001_GUNICORN_WORKERS:-2}
@@ -163,3 +222,4 @@ services:
 volumes:
   app-data:
   db-data:
+  secrets-data:
