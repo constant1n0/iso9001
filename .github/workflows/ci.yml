@@ -106,6 +106,11 @@ jobs:
           test "$status" -ne 0
           grep --quiet "An account already exists" <<< "$output"
 
+      - name: Leave a value in Redis
+        # It stands for a queued task that no worker has taken.
+        run: |
+          docker compose exec -T redis sh -c 'REDISCLI_AUTH="$(cat /run/iso9001/redis_password)" redis-cli set ci:kept yes'
+
       - name: Check that the application starts again after losing the secrets volume
         # New passwords are generated, and PostgreSQL keeps the one its data
         # volume was created with.
@@ -120,6 +125,12 @@ jobs:
           docker compose restart
           docker compose up -d --wait --wait-timeout 300
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8000/login
+
+      - name: Check that Redis kept its data
+        # Since the value was written, the stack went down and up and restarted.
+        run: |
+          kept=$(docker compose exec -T redis sh -c 'REDISCLI_AUTH="$(cat /run/iso9001/redis_password)" redis-cli get ci:kept')
+          test "$kept" = yes
 
       - name: Show the service logs
         if: failure()

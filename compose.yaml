@@ -167,12 +167,13 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "/run/iso9001/redis.conf"]
+    # The append-only file keeps the queue and the rate limit counters across a
+    # restart: a scheduled notification that no worker has taken is not lost.
+    command: ["redis-server", "/run/iso9001/redis.conf", "--appendonly", "yes"]
     volumes:
       - secrets-data:/run/iso9001:ro
-    # Nothing here is durable. It also replaces the volume the image declares.
-    tmpfs:
-      - /data
+      # Named, so it also takes the place of the volume the image declares.
+      - redis-data:/data
     depends_on:
       secrets:
         condition: service_completed_successfully
@@ -277,4 +278,5 @@ services:
 volumes:
   app-data:
   db-data:
+  redis-data:
   secrets-data:

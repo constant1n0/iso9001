@@ -191,18 +191,20 @@ El servidor de correo saliente no necesita variables: se guarda en
 
 ### Datos, registros y parada
 
-- Los datos están en tres volúmenes: `db-data` (PostgreSQL), `app-data`,
+- Los datos están en cuatro volúmenes: `db-data` (PostgreSQL), `app-data`,
   montado en `/data` (documentos adjuntos, registro de seguridad, estado de
-  *beat* y clave secreta), y `secrets-data` (contraseñas de la base de datos y
-  de Redis). La [copia de seguridad](#copia-de-seguridad-con-compose) recoge la
-  base de datos y `app-data`.
+  *beat* y clave secreta), `secrets-data` (contraseñas de la base de datos y
+  de Redis) y `redis-data` (tareas en cola y contadores del límite de
+  peticiones). La [copia de seguridad](#copia-de-seguridad-con-compose) recoge
+  la base de datos y `app-data`. `redis-data` no necesita copia: los avisos
+  programados se vuelven a encolar a su hora y los contadores empiezan de
+  nuevo.
 - Los registros de Gunicorn van a la salida de los contenedores:
   `docker compose logs -f web`.
-- `docker compose down` detiene los servicios y conserva los datos de los tres
-  volúmenes. Redis guarda sus datos solo en memoria: al detener o reiniciar su
-  contenedor (`stop`, `restart` o `down`) se descartan las tareas en cola que
-  ningún *worker* haya recogido y se ponen a cero los contadores del límite de
-  peticiones.
+- `docker compose down` detiene los servicios y conserva los datos de los
+  cuatro volúmenes. Redis escribe sus cambios en `redis-data`, de modo que un
+  aviso en cola que ningún *worker* haya recogido sigue ahí cuando Redis
+  vuelve a arrancar; ante un corte brusco puede perderse el último segundo.
   **`docker compose down -v` borra los volúmenes, es decir, todos los datos.**
 - `compose.override.yaml` no entra en la imagen, de modo que lo que escriba en
   él no queda guardado en ella.

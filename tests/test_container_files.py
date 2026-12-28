@@ -112,7 +112,7 @@ class CredentialsTestCase(ComposeCase):
         self.assertNotRegex(environment, r"POSTGRES_PASSWORD:")
 
     def test_redis_requires_the_password(self) -> None:
-        self.assertIn('command: ["redis-server", "/run/iso9001/redis.conf"]', "\n".join(self.service("redis")))
+        self.assertIn('command: ["redis-server", "/run/iso9001/redis.conf", ', "\n".join(self.service("redis")))
         self.assertIn("requirepass", self.lines_of("secrets", "command"))
         check = self.lines_of("redis", "healthcheck")
         self.assertIn('REDISCLI_AUTH="$$(cat /run/iso9001/redis_password)"', check)
@@ -367,11 +367,20 @@ class RedisServiceTestCase(ComposeCase):
     def test_the_health_check_rejects_an_open_redis(self) -> None:
         self.assertNotEqual(self.health_check("open"), 0)
 
-    def test_redis_data_stays_in_memory(self) -> None:
-        # The image declares a volume for /data: without this, every `down`
-        # leaves an unnamed volume behind.
-        items = block(self.service("redis"), "tmpfs", 4)
-        self.assertIn("- /data", [item.strip() for item in items])
+    def test_redis_keeps_its_data_in_a_named_volume(self) -> None:
+        # The queue and the rate limit counters survive a restart. A named
+        # volume also takes the place of the one the image declares for /data,
+        # which would leave an unnamed volume behind on every `down`.
+        mounts = [item.strip() for item in block(self.service("redis"), "volumes", 4)]
+        self.assertIn("- redis-data:/data", mounts)
+        self.assertEqual(block(self.service("redis"), "tmpfs", 4), [])
+        volumes = [line.strip() for line in block(code_lines(self.text), "volumes", 0)]
+        self.assertIn("redis-data:", volumes)
+
+    def test_redis_writes_each_change_to_the_volume(self) -> None:
+        # Without the append-only file Redis saves a snapshot only now and then.
+        command = next(line.strip() for line in self.service("redis") if line.strip().startswith("command:"))
+        self.assertTrue(command.endswith('"--appendonly", "yes"]'), command)
 
 
 class ImageTestCase(unittest.TestCase):
