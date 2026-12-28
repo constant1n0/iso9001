@@ -48,7 +48,8 @@ x-app-environment: &app-environment
 
 services:
   # One shot: creates the passwords of the database and of Redis on the first
-  # start. An existing file is never rewritten.
+  # start. A password file is never rewritten, unless it is empty; redis.conf
+  # follows the Redis password.
   #
   # Least privilege: it runs as the application user with no capability and no
   # network. The files are owned by that user (uid 10001) and have mode 400: the
@@ -72,23 +73,38 @@ services:
       - |
         import os, secrets, tempfile
 
-        def create(name, value, mode=0o400, group=-1):
-            path = f"/run/iso9001/{name}"
-            if not os.path.exists(path):
-                # Written aside and renamed: a file is complete or absent.
-                handle, partial = tempfile.mkstemp(dir="/run/iso9001")
-                with os.fdopen(handle, "w") as file:
-                    file.write(value)
+        def read(name):
+            try:
+                with open(f"/run/iso9001/{name}") as file:
+                    return file.read()
+            except FileNotFoundError:
+                return ""
+
+        def write(name, value, mode=0o400, group=-1):
+            # Written aside, flushed to disk and renamed: a file is complete or absent.
+            handle, partial = tempfile.mkstemp(prefix="tmp", dir="/run/iso9001")
+            with os.fdopen(handle, "w") as file:
+                file.write(value)
+                file.flush()
                 os.chown(partial, -1, group)
                 os.chmod(partial, mode)
-                os.replace(partial, path)
-                print(f"Created {path}.")
+                os.fsync(file.fileno())
+            os.replace(partial, f"/run/iso9001/{name}")
+            print(f"Created /run/iso9001/{name}.")
+
+        # An interrupted run can leave a temporary file holding a password.
+        for name in os.listdir("/run/iso9001"):
+            if name.startswith("tmp"):
+                os.remove(f"/run/iso9001/{name}")
 
         # Hexadecimal: safe in a URL and in a Redis configuration file.
-        create("postgres_password", os.environ.get("POSTGRES_PASSWORD") or secrets.token_hex(32))
-        create("redis_password", secrets.token_hex(32))
-        with open("/run/iso9001/redis_password") as file:
-            create("redis.conf", f"requirepass {file.read()}\n", mode=0o440, group=1000)
+        if not read("postgres_password"):
+            write("postgres_password", os.environ.get("POSTGRES_PASSWORD") or secrets.token_hex(32))
+        if not read("redis_password"):
+            write("redis_password", secrets.token_hex(32))
+        configuration = f"requirepass {read('redis_password')}\n"
+        if read("redis.conf") != configuration:
+            write("redis.conf", configuration, mode=0o440, group=1000)
 
   db:
     image: postgres:17-alpine
@@ -119,15 +135,19 @@ services:
     command: ["redis-server", "/run/iso9001/redis.conf"]
     volumes:
       - secrets-data:/run/iso9001:ro
+    # Nothing here is durable. It also replaces the volume the image declares.
+    tmpfs:
+      - /data
     depends_on:
       secrets:
         condition: service_completed_successfully
     healthcheck:
       # REDISCLI_AUTH keeps the password out of the process list. redis-cli
-      # exits 0 on an error reply, so the answer itself is checked.
+      # exits 0 on an error reply, so the answer itself is checked. The second
+      # PING, with no password, fails the check if Redis is open.
       test:
         - CMD-SHELL
-        - test "$$(REDISCLI_AUTH="$$(cat /run/iso9001/redis_password)" redis-cli ping)" = PONG
+        - test "$$(REDISCLI_AUTH="$$(cat /run/iso9001/redis_password)" redis-cli ping)" = PONG && test "$$(redis-cli ping 2>/dev/null)" != PONG
       interval: 5s
       timeout: 5s
       retries: 20

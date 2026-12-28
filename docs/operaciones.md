@@ -147,7 +147,7 @@ a los contenedores, y ningún `.env` se copia en la imagen.
 | `ISO9001_GUNICORN_WORKERS` | `2` | Número de procesos *worker* de Gunicorn |
 | `ISO9001_SECRET_KEY` | se genera | Clave secreta. Si no se define, `web` genera una en el primer arranque y la guarda en el volumen de datos con modo `600` |
 | `ISO9001_TRUSTED_PROXIES` | vacío | Valor de `TRUSTED_PROXIES` cuando haya un proxy inverso delante: direcciones o redes CIDR. Un proxy que se ejecuta en el propio equipo llega a `web` con la dirección de la puerta de enlace de la red de Compose (véala con `docker network inspect`). Con un valor que no sea una dirección, `web` no arranca |
-| `POSTGRES_PASSWORD` | se genera | Contraseña de la base de datos. Es opcional y solo se lee en el primer arranque; después, cambiarla o quitarla no tiene efecto. En `.env`, escríbala entre comillas simples si contiene `$` |
+| `POSTGRES_PASSWORD` | se genera | Contraseña de la base de datos. Es opcional y solo se lee en el primer arranque; después, cambiarla o quitarla no tiene efecto. Prefiera la generada: la que indique queda visible en `docker compose config` y en `docker inspect` del contenedor `secrets`, así que use la variable solo cuando otra herramienta necesite conocerla de antemano. En `.env`, escríbala entre comillas simples si contiene `$` |
 
 Ninguna credencial tiene un valor conocido de antemano. En el primer arranque
 se genera:
@@ -187,14 +187,15 @@ El servidor de correo saliente no necesita variables: se guarda en
 - Los datos están en tres volúmenes: `db-data` (PostgreSQL), `app-data`,
   montado en `/data` (documentos adjuntos, registro de seguridad, estado de
   *beat* y clave secreta), y `secrets-data` (contraseñas de la base de datos y
-  de Redis). Inclúyalos en las
-  [copias de seguridad](#copia-de-seguridad-con-compose).
+  de Redis). La [copia de seguridad](#copia-de-seguridad-con-compose) recoge la
+  base de datos y `app-data`.
 - Los registros de Gunicorn van a la salida de los contenedores:
   `docker compose logs -f web`.
 - `docker compose down` detiene los servicios y conserva los datos de los tres
-  volúmenes. Redis no conserva nada de forma duradera: esa orden descarta las
-  tareas en cola que ningún *worker* haya recogido y pone a cero los contadores
-  del límite de peticiones.
+  volúmenes. Redis guarda sus datos solo en memoria: al detener o reiniciar su
+  contenedor (`stop`, `restart` o `down`) se descartan las tareas en cola que
+  ningún *worker* haya recogido y se ponen a cero los contadores del límite de
+  peticiones.
   **`docker compose down -v` borra los volúmenes, es decir, todos los datos.**
 - `compose.override.yaml` no entra en la imagen, de modo que lo que escriba en
   él no queda guardado en ella.
@@ -204,7 +205,7 @@ El servidor de correo saliente no necesita variables: se guarda en
 Haga una copia antes de cada actualización, además de las periódicas. Estas
 órdenes detienen la aplicación, para que la base de datos y los ficheros
 correspondan al mismo momento, y dejan la copia en un directorio nuevo, fuera
-del repositorio (dentro, las contraseñas podrían acabar en la imagen):
+del directorio del proyecto (dentro, podría acabar en la imagen):
 
 ```bash
 copia="$HOME/copia-iso9001-$(date +%F-%H%M%S)"
@@ -212,8 +213,8 @@ mkdir -m 700 "$copia"
 docker compose --profile mcp stop mcp web worker beat
 docker compose exec -T db pg_dump -U iso9001 -Fc iso9001 > "$copia/iso9001.dump"
 docker compose exec -T db pg_restore -l < "$copia/iso9001.dump" > /dev/null
-docker compose cp web:/data "$copia/app-data"
-docker compose cp web:/run/iso9001 "$copia/secrets-data"
+docker compose run --rm -T --no-deps --entrypoint tar web -C /data -cf - . > "$copia/app-data.tar"
+tar -tf "$copia/app-data.tar" > /dev/null
 docker compose up -d --wait
 ```
 
@@ -221,14 +222,37 @@ Si usa el servidor MCP, la última orden es
 `docker compose --profile mcp up -d --wait`. Si alguna orden falla, la copia no
 es válida.
 
-Conserve juntos el volcado, `app-data` y `secrets-data`. Una base de datos
-restaurada no sirve sin la clave secreta (se pierden la contraseña de correo
-guardada y los tokens de API), y una copia del volumen `db-data` no se puede
-usar sin su contraseña. Si define `ISO9001_SECRET_KEY`, guarde también ese
-valor. La copia contiene credenciales: protéjala.
+La copia consta de `iso9001.dump` (la base de datos) y `app-data.tar` (el
+volumen `app-data`): consérvelos juntos, porque una base de datos restaurada no
+sirve sin la clave secreta (se pierden la contraseña de correo guardada y los
+tokens de API). Si define `ISO9001_SECRET_KEY`, guarde también ese valor. La
+copia contiene credenciales: protéjala.
 
-En lugar del volcado, puede detenerlo todo con
-`docker compose --profile mcp stop` y copiar los tres volúmenes.
+#### Restauración con Compose
+
+La restauración necesita el volcado, que sustituye al volumen `db-data`, y el
+contenido de `app-data`. No necesita `secrets-data`: la instalación de destino
+usa sus propias contraseñas.
+
+**Se borran la base de datos y los ficheros de la instalación de destino.**
+Ejecute las órdenes en el directorio del proyecto, con el mismo código con el
+que hizo la copia o uno posterior, y detenga la secuencia si alguna falla. En
+la primera línea, indique el directorio de su copia:
+
+```bash
+copia="$HOME/copia-iso9001-AAAA-MM-DD-HHMMSS"
+docker compose up -d --build --wait
+docker compose --profile mcp stop mcp web worker beat
+docker compose exec -T db dropdb -U iso9001 iso9001
+docker compose exec -T db createdb -U iso9001 iso9001
+docker compose exec -T db pg_restore -U iso9001 -d iso9001 --no-owner --exit-on-error < "$copia/iso9001.dump"
+docker compose run --rm -T --no-deps --entrypoint sh web -c 'find /data -mindepth 1 -delete && tar -C /data -xf -' < "$copia/app-data.tar"
+docker compose up -d --wait
+```
+
+Si usa el servidor MCP, la última orden es
+`docker compose --profile mcp up -d --wait`. Después, inicie sesión con los
+usuarios y contraseñas que tenía al hacer la copia.
 
 ### Actualización con Compose
 

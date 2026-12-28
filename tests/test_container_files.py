@@ -6,9 +6,15 @@ dependencies. The compose file uses two-space indentation throughout.
 
 from __future__ import annotations
 
+import os
 import re
+import stat
+import subprocess
+import tempfile
+import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -134,6 +140,121 @@ class CredentialsTestCase(ComposeCase):
         period = re.search(r"stop_grace_period: (\d+)s", "\n".join(self.service("web")))
         self.assertIsNotNone(period, "web sets no stop_grace_period")
         self.assertGreater(int(period.group(1)), int(graceful.group(1)))
+
+
+class SecretsGeneratorTestCase(ComposeCase):
+    """Runs the generator embedded in compose.yaml on a temporary directory."""
+
+    NAMES = ("postgres_password", "redis_password", "redis.conf")
+
+    def setUp(self) -> None:
+        super().setUp()
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name)
+
+    def generate(self, **env: str) -> None:
+        body = block(self.service("secrets"), "command", 4)[1:]
+        source = textwrap.dedent("\n".join(body)).replace("/run/iso9001", str(self.directory))
+        # The group of redis.conf cannot be assigned outside the container.
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch("os.chown"), mock.patch("builtins.print"):
+            exec(compile(source, "secrets", "exec"), {})
+
+    def contents(self) -> dict[str, str]:
+        paths = ((name, self.directory / name) for name in self.NAMES)
+        return {name: path.read_text() for name, path in paths if path.exists()}
+
+    def listing(self) -> list[str]:
+        return sorted(path.name for path in self.directory.iterdir())
+
+    def empty(self, name: str) -> None:
+        (self.directory / name).chmod(0o600)
+        (self.directory / name).write_text("")
+
+    def test_generates_once_and_the_file_wins(self) -> None:
+        self.generate()
+        first = self.contents()
+        self.generate(POSTGRES_PASSWORD="other")
+        self.assertEqual(self.contents(), first)
+        self.assertRegex(first["postgres_password"], r"^[0-9a-f]{64}$")
+        self.assertEqual(first["redis.conf"], f"requirepass {first['redis_password']}\n")
+        modes = [stat.S_IMODE((self.directory / name).stat().st_mode) for name in self.NAMES]
+        self.assertEqual(modes, [0o400, 0o400, 0o440])
+
+    def test_an_interrupted_run_leaves_each_file_complete_or_absent(self) -> None:
+        real = os.replace
+        for step in (1, 2, 3):
+            with self.subTest(step=step):
+                for path in self.directory.iterdir():
+                    path.unlink()
+                calls: list[int] = []
+
+                def replace(*args):
+                    calls.append(1)
+                    if len(calls) == step:
+                        raise KeyboardInterrupt
+                    real(*args)
+
+                with mock.patch("os.replace", replace), self.assertRaises(KeyboardInterrupt):
+                    self.generate()
+                self.assertEqual(list(self.contents()), list(self.NAMES[: step - 1]))
+                self.generate()
+                self.assertEqual(self.listing(), sorted(self.NAMES))
+
+    def test_an_empty_file_counts_as_absent(self) -> None:
+        # An empty redis.conf would start Redis with no password.
+        self.generate()
+        for name in self.NAMES:
+            with self.subTest(file=name):
+                self.empty(name)
+                self.generate()
+                files = self.contents()
+                self.assertTrue(files[name])
+                self.assertEqual(files["redis.conf"], f"requirepass {files['redis_password']}\n")
+
+    def test_each_file_is_on_disk_before_it_gets_its_name(self) -> None:
+        events: list[str] = []
+        fsync, replace = os.fsync, os.replace
+        with mock.patch("os.fsync", lambda fd: (events.append("fsync"), fsync(fd))), \
+                mock.patch("os.replace", lambda *a: (events.append("replace"), replace(*a))):
+            self.generate()
+        self.assertEqual(events, ["fsync", "replace"] * len(self.NAMES))
+
+    def test_temporary_files_of_an_interrupted_run_are_removed(self) -> None:
+        (self.directory / "tmpleftover").write_text("half a password")
+        self.generate()
+        self.assertEqual(self.listing(), sorted(self.NAMES))
+
+
+class RedisServiceTestCase(ComposeCase):
+    def health_check(self, server: str) -> int:
+        """Exit status of the health check against a stand-in redis-cli."""
+        line = block(self.service("redis"), "healthcheck", 4)
+        script = next(item.strip() for item in line if item.strip().startswith("- test "))
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "redis_password").write_text("right")
+            cli = Path(directory, "redis-cli")
+            cli.write_text(
+                "#!/bin/sh\n"
+                f'if [ {server} = open ] || [ "${{REDISCLI_AUTH:-}}" = right ]; then echo PONG\n'
+                "else echo 'NOAUTH Authentication required.'; fi\n"
+            )
+            cli.chmod(0o755)
+            command = script.removeprefix("- ").replace("$$", "$").replace("/run/iso9001", directory)
+            env = {"PATH": f"{directory}:{os.environ['PATH']}"}
+            return subprocess.run(["sh", "-c", command], env=env, capture_output=True).returncode
+
+    def test_the_health_check_accepts_a_protected_redis(self) -> None:
+        self.assertEqual(self.health_check("protected"), 0)
+
+    def test_the_health_check_rejects_an_open_redis(self) -> None:
+        self.assertNotEqual(self.health_check("open"), 0)
+
+    def test_redis_data_stays_in_memory(self) -> None:
+        # The image declares a volume for /data: without this, every `down`
+        # leaves an unnamed volume behind.
+        items = block(self.service("redis"), "tmpfs", 4)
+        self.assertIn("- /data", [item.strip() for item in items])
 
 
 class ImageTestCase(unittest.TestCase):
