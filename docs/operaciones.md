@@ -156,12 +156,12 @@ se genera:
 - las contraseñas de la base de datos y de Redis, en el volumen
   `secrets-data`.
 
-PostgreSQL solo lee su contraseña al crear el volumen `db-data`. Por eso, en
-cada arranque, el servicio `db-password` asigna al usuario de la base de datos
-la contraseña guardada en `secrets-data`: una base de datos creada con otra
-contraseña (por ejemplo, si se pierde el volumen `secrets-data` y se conserva
-`db-data`) vuelve a aceptar a la aplicación, y la contraseña anterior deja de
-valer.
+PostgreSQL solo lee su contraseña al crear el volumen `db-data`. Por eso la
+comprobación de estado de `db` exige que la base de datos acepte la contraseña
+guardada en `secrets-data` y, si la rechaza, se la asigna a su usuario: una
+base de datos creada con otra contraseña (por ejemplo, si se pierde el volumen
+`secrets-data` y se conserva `db-data`) vuelve a aceptar a la aplicación en
+unos segundos, y la contraseña anterior deja de valer.
 
 `db` y `redis` no publican ningún puerto, pero eso no los oculta a las demás
 cuentas del mismo equipo: en Linux, cualquiera de ellas puede conectar con la
@@ -278,7 +278,7 @@ Si usa el servidor MCP, la última orden es
 `docker compose --profile mcp up -d --build --wait`. Si una migración tarda más
 de unos siete minutos, la orden termina con error antes de arrancar `worker` y
 `beat`: repítala cuando `web` haya terminado. Si la base de datos se creó con
-otra contraseña, no hace falta ningún paso: `db-password` le asigna la guardada.
+otra contraseña, no hace falta ningún paso: `db` le asigna la guardada.
 
 ### Servidor MCP (opcional)
 
