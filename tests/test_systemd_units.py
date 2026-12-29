@@ -38,6 +38,16 @@ class NeutralLayoutTestCase(unittest.TestCase):
                 self.assertEqual(unit["EnvironmentFile"], f"{CHECKOUT}/.env")
                 self.assertNotRegex(text, r"/home/|/Users/")
 
+    def test_the_headers_send_the_installer_to_the_guide(self) -> None:
+        # A plain copy would put the neutral checkout and account over the
+        # values of a server whose units are already installed.
+        for name in (*UNITS, TIMER):
+            with self.subTest(unit=name):
+                text = (ROOT / name).read_text(encoding="utf-8")
+                header = text[: text.index("[Unit]")]
+                self.assertNotIn("sudo cp", header)
+                self.assertIn("docs/operaciones.md", header)
+
 
 @unittest.skipUnless(sys.platform == "linux", "the units are installed on Linux")
 class InstallCommandTestCase(unittest.TestCase):

@@ -8,13 +8,11 @@
 # Usa el Python del sistema, no el entorno virtual de la aplicación, para
 # seguir avisando aunque ese entorno se rompa.
 #
-# Supone la copia de trabajo en /opt/iso9001 y la cuenta iso9001. Para otra
-# ubicación u otra cuenta, véase «Unidades de systemd» en docs/operaciones.md.
+# Supone la copia de trabajo en /opt/iso9001 y la cuenta iso9001.
 #
-# Instalación (junto con iso9001-uptime.timer):
-#   sudo cp iso9001-uptime.service iso9001-uptime.timer /etc/systemd/system/
-#   sudo systemctl daemon-reload
-#   sudo systemctl enable --now iso9001-uptime.timer
+# Instalación: siga «Unidades de systemd» en docs/operaciones.md, que pone en
+# la unidad la copia de trabajo y la cuenta de su servidor. Copiar este
+# archivo tal cual dejaría los valores de arriba.
 #
 # Comandos útiles:
 #   systemctl list-timers iso9001-uptime.timer

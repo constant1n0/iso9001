@@ -1,7 +1,7 @@
 # Este archivo es parte de "ISO9001 QMS".
 #
 # Temporizador systemd que ejecuta iso9001-uptime.service cada 5 minutos.
-# La instalación está en la cabecera de iso9001-uptime.service.
+# La instalación está en «Unidades de systemd», en docs/operaciones.md.
 
 [Unit]
 Description=ISO9001 QMS - Aviso de disponibilidad cada 5 minutos

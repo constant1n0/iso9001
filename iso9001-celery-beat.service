@@ -2,13 +2,11 @@
 #
 # Servicio systemd para el beat (scheduler) de Celery de ISO9001 QMS
 #
-# Supone la copia de trabajo en /opt/iso9001 y la cuenta iso9001. Para otra
-# ubicación u otra cuenta, véase «Unidades de systemd» en docs/operaciones.md.
+# Supone la copia de trabajo en /opt/iso9001 y la cuenta iso9001.
 #
-# Instalación:
-#   sudo cp iso9001-celery-beat.service /etc/systemd/system/
-#   sudo systemctl daemon-reload
-#   sudo systemctl enable --now iso9001-celery-beat
+# Instalación: siga «Unidades de systemd» en docs/operaciones.md, que pone en
+# la unidad la copia de trabajo y la cuenta de su servidor. Copiar este
+# archivo tal cual dejaría los valores de arriba.
 #
 # Comandos útiles:
 #   sudo systemctl status iso9001-celery-beat

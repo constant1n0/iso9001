@@ -3,14 +3,11 @@
 # Archivo de servicio systemd para el servidor MCP de ISO9001 QMS
 # (los agentes de IA operan el QMS con un token de API; ver docs/mcp.md)
 #
-# Supone la copia de trabajo en /opt/iso9001 y la cuenta iso9001. Para otra
-# ubicación u otra cuenta, véase «Unidades de systemd» en docs/operaciones.md.
+# Supone la copia de trabajo en /opt/iso9001 y la cuenta iso9001.
 #
-# Instalación:
-#   sudo cp iso9001-mcp.service /etc/systemd/system/
-#   sudo systemctl daemon-reload
-#   sudo systemctl enable iso9001-mcp
-#   sudo systemctl start iso9001-mcp
+# Instalación: siga «Unidades de systemd» en docs/operaciones.md, que pone en
+# la unidad la copia de trabajo y la cuenta de su servidor. Copiar este
+# archivo tal cual dejaría los valores de arriba.
 #
 # Comandos útiles:
 #   sudo systemctl status iso9001-mcp
