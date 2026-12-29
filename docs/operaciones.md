@@ -772,7 +772,8 @@ trabajo), `Restart=on-failure` y el endurecimiento: `PrivateTmp`,
 de escritura solo en la copia de trabajo. Suponen la copia de trabajo en
 `/opt/iso9001` y la cuenta y el grupo `iso9001`. Las órdenes siguientes las
 instalan y sustituyen esos valores por los suyos: indíquelos en las tres
-primeras líneas (la ruta, sin espacios) y ejecútelas en la copia de trabajo.
+primeras líneas, solo con letras, cifras y los signos `/`, `.`, `_` y `-`, y
+ejecútelas en la copia de trabajo.
 
 ```bash
 copia=/opt/iso9001
