@@ -1,7 +1,8 @@
 # Cómo contribuir
 
 Gracias por su interés en el proyecto. Esta guía explica cómo proponer un
-cambio y qué debe cumplir para incorporarse.
+cambio y qué debe cumplir para incorporarse. Quien participa en el proyecto
+se compromete a respetar su [código de conducta](CODE_OF_CONDUCT.md).
 
 ## Por dónde empezar
 
@@ -11,6 +12,7 @@ cambio y qué debe cumplir para incorporarse.
 | Proponer una mejora | Abra una incidencia con la plantilla «Propuesta» antes de escribir código |
 | Corregir la documentación | Envíe directamente una *pull request* |
 | Comunicar una vulnerabilidad | No abra una incidencia pública: siga la [política de seguridad](SECURITY.md) |
+| Comunicar una conducta inaceptable | No abra una incidencia pública: siga el [código de conducta](CODE_OF_CONDUCT.md) |
 
 Si el cambio no es pequeño, abra antes una incidencia y espere respuesta. Así
 no trabajará en algo que luego no encaje en el proyecto.
