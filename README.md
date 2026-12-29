@@ -151,6 +151,9 @@ Las incidencias y las *pull requests* son bienvenidas. La
 está organizado el código y qué debe cumplir un cambio. Para comunicar una
 vulnerabilidad, siga la [política de seguridad](SECURITY.md).
 
+Quien participa en el proyecto se compromete a respetar su
+[código de conducta](CODE_OF_CONDUCT.md).
+
 ## Licencia
 
 GNU General Public License v3.0; véase [LICENSE](LICENSE).

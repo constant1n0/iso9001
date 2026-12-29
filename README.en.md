@@ -152,6 +152,9 @@ Issues and pull requests are welcome. The
 environment, how the code is organized and what a change must meet. To report
 a vulnerability, follow the [security policy](SECURITY.md).
 
+Everyone who takes part agrees to follow the
+[code of conduct](CODE_OF_CONDUCT.md) (in Spanish).
+
 ## Licence
 
 GNU General Public License v3.0; see [LICENSE](LICENSE).
