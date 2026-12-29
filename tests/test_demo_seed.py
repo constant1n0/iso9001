@@ -225,6 +225,7 @@ class DatabaseFailureTestCase(SeedBase):
                       "constraint uq_users_username, table users)", result.output)
         for value in ("lucia", "hash-of-the-demo-password", "INSERT INTO", "DETAIL"):
             self.assertNotIn(value, result.output)
+        self.assertNotIn("Check that the database", result.output)
 
     def test_a_database_without_its_tables_says_what_kind_of_error_stopped_the_check(self) -> None:
         with self.app.app_context():
@@ -233,6 +234,9 @@ class DatabaseFailureTestCase(SeedBase):
         self.assertNotEqual(0, result.exit_code)
         self.assertIn("Existing accounts could not be checked: OperationalError (OperationalError).",
                       result.output)
+        # Without a code from the server, the message says what to look at.
+        self.assertIn("Check that the database is running, that its address and credentials are "
+                      "right and that the migrations were applied.", result.output)
         for value in ("SELECT", "no such table"):
             self.assertNotIn(value, result.output)
 

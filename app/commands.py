@@ -13,7 +13,7 @@ import click
 from flask import Flask, current_app
 from flask.cli import with_appcontext
 from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from werkzeug.security import generate_password_hash
 
 from . import demo
@@ -85,7 +85,12 @@ def _database_error_summary(error: SQLAlchemyError) -> str:
         if name:
             details.append(f"{label} {name}")
     kind = type(error).__name__
-    return f"{kind} ({', '.join(details)})" if details else kind
+    summary = f"{kind} ({', '.join(details)})" if details else kind
+    if isinstance(error, OperationalError) and not code:
+        # The server gave no code: it was not reached, or it is not ready.
+        return (f"{summary}. Check that the database is running, that its address and "
+                "credentials are right and that the migrations were applied")
+    return summary
 
 
 @click.command("create-admin")
