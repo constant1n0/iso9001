@@ -163,6 +163,29 @@ base de datos creada con otra contraseña (por ejemplo, si se pierde el volumen
 `secrets-data` y se conserva `db-data`) vuelve a aceptar a la aplicación en
 unos segundos, y la contraseña anterior deja de valer.
 
+Para cambiar las contraseñas de la base de datos y de Redis, detenga la
+instalación, borre las guardadas y arránquela de nuevo: se generan otras, y
+`db` asigna la suya a su usuario.
+
+```bash
+docker compose --profile mcp down
+docker compose run --rm --no-deps --entrypoint sh secrets -c 'rm -f /run/iso9001/*'
+docker compose up -d --wait
+```
+
+Si usa el servidor MCP, la última orden es
+`docker compose --profile mcp up -d --wait`. Si define `POSTGRES_PASSWORD`, en
+ese arranque se guarda la que indique. No cambie la contraseña con
+`ALTER ROLE` en la base de datos: la comprobación de estado repone la guardada
+en unos segundos.
+
+Cuando `db` no alcanza el estado `healthy`, la comprobación deja escrito el
+motivo:
+
+```bash
+docker inspect --format '{{range .State.Health.Log}}{{.Output}}{{end}}' "$(docker compose ps -q db)"
+```
+
 `db` y `redis` no publican ningún puerto, pero eso no los oculta a las demás
 cuentas del mismo equipo: en Linux, cualquiera de ellas puede conectar con la
 dirección de un contenedor en la red de Compose. Por eso ambos exigen
@@ -191,18 +214,20 @@ El servidor de correo saliente no necesita variables: se guarda en
 
 ### Datos, registros y parada
 
-- Los datos están en tres volúmenes: `db-data` (PostgreSQL), `app-data`,
+- Los datos están en cuatro volúmenes: `db-data` (PostgreSQL), `app-data`,
   montado en `/data` (documentos adjuntos, registro de seguridad, estado de
-  *beat* y clave secreta), y `secrets-data` (contraseñas de la base de datos y
-  de Redis). La [copia de seguridad](#copia-de-seguridad-con-compose) recoge la
-  base de datos y `app-data`.
+  *beat* y clave secreta), `secrets-data` (contraseñas de la base de datos y
+  de Redis) y `redis-data` (tareas en cola y contadores del límite de
+  peticiones). La [copia de seguridad](#copia-de-seguridad-con-compose) recoge
+  la base de datos y `app-data`. `redis-data` no necesita copia: los avisos
+  programados se vuelven a encolar a su hora y los contadores empiezan de
+  nuevo.
 - Los registros de Gunicorn van a la salida de los contenedores:
   `docker compose logs -f web`.
-- `docker compose down` detiene los servicios y conserva los datos de los tres
-  volúmenes. Redis guarda sus datos solo en memoria: al detener o reiniciar su
-  contenedor (`stop`, `restart` o `down`) se descartan las tareas en cola que
-  ningún *worker* haya recogido y se ponen a cero los contadores del límite de
-  peticiones.
+- `docker compose down` detiene los servicios y conserva los datos de los
+  cuatro volúmenes. Redis escribe sus cambios en `redis-data`, de modo que un
+  aviso en cola que ningún *worker* haya recogido sigue ahí cuando Redis
+  vuelve a arrancar; ante un corte brusco puede perderse el último segundo.
   **`docker compose down -v` borra los volúmenes, es decir, todos los datos.**
 - `compose.override.yaml` no entra en la imagen, de modo que lo que escriba en
   él no queda guardado en ella.
@@ -744,17 +769,29 @@ Comparten el mismo usuario y grupo, `WorkingDirectory` (la copia de trabajo),
 el `PATH` del entorno virtual, `EnvironmentFile` (el `.env` de la copia de
 trabajo), `Restart=on-failure` y el endurecimiento: `PrivateTmp`,
 `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome=read-only` y permiso
-de escritura solo en la copia de trabajo. Contienen la ruta de la copia de
-trabajo y la cuenta de producción: para otra organización de directorios,
-edite `User`, `Group`, `WorkingDirectory`, `PATH`, `EnvironmentFile`,
-`ExecStart` y `ReadWritePaths` y, después, instálelas:
+de escritura solo en la copia de trabajo. Suponen la copia de trabajo en
+`/opt/iso9001` y la cuenta y el grupo `iso9001`. Las órdenes siguientes las
+instalan y sustituyen esos valores por los suyos: indíquelos en las tres
+primeras líneas, solo con letras, cifras y los signos `/`, `.`, `_` y `-`, y
+ejecútelas en la copia de trabajo.
 
 ```bash
+copia=/opt/iso9001
+cuenta=iso9001
+grupo=iso9001
 sudo cp iso9001*.service iso9001-uptime.timer /etc/systemd/system/
+sudo sed -i \
+  -e "s#/opt/iso9001#$copia#g" \
+  -e "s#^User=iso9001\$#User=$cuenta#" \
+  -e "s#^Group=iso9001\$#Group=$grupo#" \
+  /etc/systemd/system/iso9001*.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now iso9001 iso9001-celery-worker iso9001-celery-beat iso9001-mcp
 sudo systemctl enable --now iso9001-uptime.timer
 ```
+
+Cuando una versión cambie alguna unidad, repita las órdenes hasta
+`daemon-reload` y reinicie los servicios.
 
 Si PostgreSQL o Redis se ejecutan en contenedores, ordene las unidades después
 de `docker.service` (las unidades de Celery ya lo hacen). La unidad MCP escucha
@@ -969,13 +1006,11 @@ con un código distinto de cero, así que la unidad aparece en
 No avisa si el propio servidor se apaga o pierde la red; para eso hace falta
 una comprobación desde fuera.
 
-Instalación y prueba del correo, desde la copia de trabajo (el mensaje de
-prueba no cambia el estado):
+La unidad y su temporizador se instalan con las demás
+[unidades de systemd](#unidades-de-systemd). Prueba del correo, desde la copia
+de trabajo (el mensaje de prueba no cambia el estado):
 
 ```bash
-sudo cp iso9001-uptime.service iso9001-uptime.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now iso9001-uptime.timer
 /usr/bin/python3 ops/uptime_check.py --env-file .env --test-mail
 systemctl list-timers iso9001-uptime.timer
 ```

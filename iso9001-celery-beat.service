@@ -2,10 +2,11 @@
 #
 # Servicio systemd para el beat (scheduler) de Celery de ISO9001 QMS
 #
-# Instalación:
-#   sudo cp iso9001-celery-beat.service /etc/systemd/system/
-#   sudo systemctl daemon-reload
-#   sudo systemctl enable --now iso9001-celery-beat
+# Supone la copia de trabajo en /opt/iso9001 y la cuenta iso9001.
+#
+# Instalación: siga «Unidades de systemd» en docs/operaciones.md, que pone en
+# la unidad la copia de trabajo y la cuenta de su servidor. Copiar este
+# archivo tal cual dejaría los valores de arriba.
 #
 # Comandos útiles:
 #   sudo systemctl status iso9001-celery-beat
@@ -19,12 +20,12 @@ Wants=docker.service
 
 [Service]
 Type=simple
-User=dcm
-Group=dcm
-WorkingDirectory=/home/dcm/work/iso9001
-Environment="PATH=/home/dcm/work/iso9001/venv/bin"
-EnvironmentFile=/home/dcm/work/iso9001/.env
-ExecStart=/home/dcm/work/iso9001/venv/bin/celery -A celery_worker.celery beat --loglevel=info --schedule=/home/dcm/work/iso9001/celerybeat-schedule
+User=iso9001
+Group=iso9001
+WorkingDirectory=/opt/iso9001
+Environment="PATH=/opt/iso9001/venv/bin"
+EnvironmentFile=/opt/iso9001/.env
+ExecStart=/opt/iso9001/venv/bin/celery -A celery_worker.celery beat --loglevel=info --schedule=/opt/iso9001/celerybeat-schedule
 PrivateTmp=true
 Restart=on-failure
 RestartSec=10
@@ -35,7 +36,7 @@ TimeoutStopSec=30
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/home/dcm/work/iso9001
+ReadWritePaths=/opt/iso9001
 
 [Install]
 WantedBy=multi-user.target

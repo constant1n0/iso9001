@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 import unittest
 from datetime import date
+from pathlib import Path
 from unittest.mock import patch
 
 import test_auth_bootstrap as bootstrap
@@ -286,6 +287,32 @@ class ActionFormsTestCase(ScreensBase):
         self.assertIn("Otra acción", response.get_data(as_text=True))
         with self.app.app_context():
             self.assertEqual(1, AccionCorrectiva.query.count())
+
+
+class ActionsTableTestCase(ScreensBase):
+    """The actions cell of the table on the nonconformity page."""
+
+    LINE = r'<div class="table__actions">\s*'
+
+    def test_the_delete_form_has_its_own_line_in_the_actions_cell(self) -> None:
+        # In one line with the other buttons it made the table wider than a
+        # 1440 px window for an administrator, the only role that deletes.
+        self.seed_action()
+        self.login(ADMIN)
+        page = self.html(self.detail())
+        self.assertRegex(page, self.LINE + r'<a class="btn btn--sm" href="[^"]+">Editar</a>\s*</div>\s*'
+                         + self.LINE + r'<form class="inline-form delete-form"')
+        css = Path(self.app.static_folder, "css", "app.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"\.table__actions \+ \.table__actions \{ margin-top:")
+
+    def test_the_other_roles_keep_one_line_of_buttons(self) -> None:
+        self.seed_action(fecha_realizada=date(2026, 10, 21))
+        self.login(AUDITOR)
+        page = self.html(self.detail())
+        self.assertRegex(page, self.LINE + r'<a class="btn btn--sm" href="[^"]+">Editar</a>\s*'
+                         r'<a class="btn btn--sm btn--primary" href="[^"]+">Verificar</a>\s*</div>')
+        self.assertEqual(page.count('<div class="table__actions">'), 1)
+        self.assertNotIn("delete-form", page)
 
 
 @patch("app.routes.corrective_action_routes.local_today", return_value=TODAY)

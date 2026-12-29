@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "docs" / "mcp.md"
 EXEC_START = (
-    "/home/dcm/work/iso9001/venv/bin/python -m app.mcp_server "
+    "/opt/iso9001/venv/bin/python -m app.mcp_server "
     "--transport http --host 127.0.0.1 --port 8765"
 )
 

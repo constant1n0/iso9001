@@ -335,7 +335,7 @@ class DeploymentTestCase(unittest.TestCase):
     def test_the_service_runs_the_script_with_the_system_python(self) -> None:
         service = unit("iso9001-uptime.service")["Service"]
         self.assertEqual("oneshot", service["Type"])
-        self.assertEqual("/usr/bin/python3 /home/dcm/work/iso9001/ops/uptime_check.py", service["ExecStart"])
+        self.assertEqual("/usr/bin/python3 /opt/iso9001/ops/uptime_check.py", service["ExecStart"])
         self.assertNotIn("venv", service["ExecStart"])
         web = unit("iso9001.service")["Service"]
         for key in ("User", "WorkingDirectory", "EnvironmentFile"):

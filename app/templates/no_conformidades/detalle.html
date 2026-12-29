@@ -125,19 +125,26 @@
                         {% else %}—{% endif %}
                     </td>
                     <td>
-                        <div class="table__actions">
-                            {% if abierta %}
-                                {% if accion.resultado_verificacion is none and can('update', 'corrective_actions') %}
+                        {% if abierta %}
+                            {% set editable = accion.resultado_verificacion is none and can('update', 'corrective_actions') %}
+                            {% set verificable = accion.estado.name == 'realizada' and puede_verificar %}
+                            {% if editable or verificable %}
+                            <div class="table__actions">
+                                {% if editable %}
                                 <a class="btn btn--sm" href="{{ url_for('accion_correctiva.editar_accion', nc_id=nc.id, accion_id=accion.id) }}">Editar</a>
                                 {% endif %}
-                                {% if accion.estado.name == 'realizada' and puede_verificar %}
+                                {% if verificable %}
                                 <a class="btn btn--sm btn--primary" href="{{ url_for('accion_correctiva.verificar_accion', nc_id=nc.id, accion_id=accion.id) }}">Verificar</a>
                                 {% endif %}
-                                {% if can('delete', 'corrective_actions') %}
-                                {{ delete_form(url_for('accion_correctiva.eliminar_accion', nc_id=nc.id, accion_id=accion.id), '¿Eliminar esta acción correctiva?') }}
-                                {% endif %}
+                            </div>
                             {% endif %}
-                        </div>
+                            {# Its own line: beside the other buttons, the table did not fit a 1440 px window. #}
+                            {% if can('delete', 'corrective_actions') %}
+                            <div class="table__actions">
+                                {{ delete_form(url_for('accion_correctiva.eliminar_accion', nc_id=nc.id, accion_id=accion.id), '¿Eliminar esta acción correctiva?') }}
+                            </div>
+                            {% endif %}
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}
